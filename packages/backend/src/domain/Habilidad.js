@@ -10,6 +10,7 @@ class Habilidad {
     this.descripcion = descripcion;
   }
 
+  // Codigo = Titulo normalizado por enunciado (provisorio)
   static normalizarCodigo(titulo) {
     return titulo
       .trim()

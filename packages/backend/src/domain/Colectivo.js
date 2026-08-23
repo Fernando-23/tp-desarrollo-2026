@@ -9,9 +9,9 @@ class Colectivo {
     this.id = id;
     this.nombre = nombre;
     this.descripcion = descripcion;
-    this.tipo = tipo; 
-    this.pais = pais; // opcional
-    this.provincia = provincia; // opcional
+    this.tipo = tipo; // Instancia TipoColectivo
+    this.pais = pais; // Instancia Pais, opcional
+    this.provincia = provincia; // Instancia  Provincia, opcional
     this.ciudad = ciudad; // opcional
     this.proyectos = [];
   }

@@ -45,7 +45,7 @@ class Proyecto {
     this.fechaAlta = new Date();
     this.fechaCierre = null;
     this.colectivo = colectivo;
-    this.habilidadesRequeridas = habilidadesRequeridas;
+    this.habilidadesRequeridas = habilidadesRequeridas; // Instancias de Habilidad
     this.colaboraciones = [];
   }
 

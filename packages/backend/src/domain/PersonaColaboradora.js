@@ -25,8 +25,8 @@ class PersonaColaboradora {
     this.apellido = apellido;
     this.pronombres = pronombres;
     this.presentacion = presentacion;
-    this.cuentas = cuentas; 
-    this.habilidades = habilidades; 
+    this.cuentas = cuentas; // Instancias de Cuenta
+    this.habilidades = habilidades; // Instancias de Habilidad
     this.colaboraciones = [];
   }
 

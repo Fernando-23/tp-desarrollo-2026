@@ -5,7 +5,7 @@ class Provincia {
     if (!nombre) throw new DomainError('La provincia debe tener un nombre');
     this.id = id;
     this.nombre = nombre;
-    this.pais = pais || null;
+    this.pais = pais || null; // Referencia opcional a pais
   }
 }
 
