@@ -3,4 +3,4 @@ const TipoCuenta = Object.freeze({
   GITLAB: 'GITLAB',
 });
 
-module.exports = TipoCuenta;
+export default TipoCuenta;

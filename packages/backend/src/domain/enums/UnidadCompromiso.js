@@ -4,4 +4,4 @@ const UnidadCompromiso = Object.freeze({
   HORAS_MENSUALES: 'HORAS_MENSUALES',
 });
 
-module.exports = UnidadCompromiso;
+export default UnidadCompromiso;

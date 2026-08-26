@@ -1,6 +1,6 @@
-const DomainError = require('./errors/DomainError');
+import DomainError from './errors/DomainError';
 
-class Pais {
+export class Pais {
   constructor({ id, nombre }) {
     if (!nombre) throw new DomainError('El pais debe tener un nombre');
     this.id = id;
@@ -8,4 +8,3 @@ class Pais {
   }
 }
 
-module.exports = Pais;

@@ -3,4 +3,4 @@ const EstadoProyecto = Object.freeze({
   CERRADO: 'CERRADO',
 });
 
-module.exports = EstadoProyecto;
+export default EstadoProyecto;

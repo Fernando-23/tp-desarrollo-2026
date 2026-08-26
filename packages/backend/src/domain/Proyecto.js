@@ -1,13 +1,14 @@
 // domain/Proyecto.js
-const DomainError = require('./errors/DomainError');
-const HabilidadNoCumpleError = require('./errors/HabilidadNoCumpleError');
-const ProyectoCerradoError = require('./errors/ProyectoCerradoError');
-const EstadoProyecto = require('./enums/EstadoProyecto');
-const UnidadCompromiso = require('./enums/UnidadCompromiso');
-const ModalidadColaboracion = require('./enums/ModalidadColaboracion');
-const Colaboracion = require('./Colaboracion');
+import DomainError from './errors/DomainError';
+import HabilidadNoCumpleError from './errors/HabilidadNoCumpleError';
+import ProyectoCerradoError from './errors/ProyectoCerradoError';
+import EstadoProyecto from './enums/EstadoProyecto';
+import UnidadCompromiso from './enums/UnidadCompromiso';
+import ModalidadColaboracion from './enums/ModalidadColaboracion';
+import Colaboracion from './Colaboracion';
 
-class Proyecto {
+
+export class Proyecto {
   constructor({
     id,
     titulo,
@@ -78,4 +79,3 @@ class Proyecto {
   }
 }
 
-module.exports = Proyecto;

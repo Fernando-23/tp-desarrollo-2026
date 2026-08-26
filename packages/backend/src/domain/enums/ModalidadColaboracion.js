@@ -4,4 +4,4 @@ const ModalidadColaboracion = Object.freeze({
   CON_POSIBILIDAD_CONTRATACION: 'CON_POSIBILIDAD_CONTRATACION',
 });
 
-module.exports = ModalidadColaboracion;
+export default ModalidadColaboracion;
