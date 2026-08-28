@@ -1,4 +1,4 @@
-import DomainError from './errors/DomainError';
+import {DomainError} from './errors/DomainError';
 
 export class Provincia {
   constructor({ id, nombre, pais }) {

@@ -1,4 +1,4 @@
-import DatosIdentificacionRequeridosError from './errors/DatosIdentificacionRequeridosError';
+import {DatosIdentificacionRequeridosError} from './errors/DatosIdentificacionRequeridosError';
 
 export class PersonaColaboradora {
   constructor({

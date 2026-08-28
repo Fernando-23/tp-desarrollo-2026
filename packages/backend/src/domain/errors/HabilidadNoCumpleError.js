@@ -1,4 +1,4 @@
-import DomainError from './DomainError';
+import {DomainError} from './DomainError';
 
 export class HabilidadNoCumpleError extends DomainError {
   constructor(proyectoId) {

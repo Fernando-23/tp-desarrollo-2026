@@ -1,11 +1,11 @@
 // domain/Proyecto.js
-import DomainError from './errors/DomainError';
-import HabilidadNoCumpleError from './errors/HabilidadNoCumpleError';
-import ProyectoCerradoError from './errors/ProyectoCerradoError';
-import EstadoProyecto from './enums/EstadoProyecto';
-import UnidadCompromiso from './enums/UnidadCompromiso';
-import ModalidadColaboracion from './enums/ModalidadColaboracion';
-import Colaboracion from './Colaboracion';
+import {DomainError} from './errors/DomainError';
+import {HabilidadNoCumpleError} from './errors/HabilidadNoCumpleError';
+import {ProyectoCerradoError} from './errors/ProyectoCerradoError';
+import {EstadoProyecto} from './enums/EstadoProyecto';
+import {UnidadCompromiso} from './enums/UnidadCompromiso';
+import {ModalidadColaboracion} from './enums/ModalidadColaboracion';
+import {Colaboracion} from './Colaboracion';
 
 
 export class Proyecto {
