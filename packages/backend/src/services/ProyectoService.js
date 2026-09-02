@@ -1,5 +1,5 @@
 import { Proyecto } from '../domain/Proyecto.js';
-import { NotFoundError } from '../errors/NotFoundError.js';
+import { NotFoundError } from '../domain/errors/NotFoundError.js';
 
 export class ProyectoService {
     constructor(proyectoRepository) {

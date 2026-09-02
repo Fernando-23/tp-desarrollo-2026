@@ -1,4 +1,4 @@
-import {DomainError} from './errors/DomainError';
+import {DomainError} from './errors/DomainError.js';
 
 export class Habilidad {
   constructor({ id, titulo, codigo, descripcion }) {

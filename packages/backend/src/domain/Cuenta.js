@@ -1,5 +1,5 @@
-import {DomainError} from './errors/DomainError';
-import {TipoCuenta} from './enums/TipoCuenta';
+import {DomainError} from './errors/DomainError.js';
+import {TipoCuenta} from './enums/TipoCuenta.js';
 
 export class Cuenta {
   constructor({ nombreUsuario, tipo }) {

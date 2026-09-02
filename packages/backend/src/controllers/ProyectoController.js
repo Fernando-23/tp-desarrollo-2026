@@ -1,6 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
-import { NotFoundError } from '../errors/NotFoundError.js';
+import { NotFoundError } from '../domain/errors/NotFoundError.js';
 
 const proyectoSchema = z.object({
     titulo: z.string().min(3, "El título debe tener al menos 3 caracteres"),
