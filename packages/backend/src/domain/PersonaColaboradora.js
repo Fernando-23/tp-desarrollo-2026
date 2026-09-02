@@ -1,6 +1,6 @@
-const DatosIdentificacionRequeridosError = require('./errors/DatosIdentificacionRequeridosError');
+import {DatosIdentificacionRequeridosError} from './errors/DatosIdentificacionRequeridosError';
 
-class PersonaColaboradora {
+export class PersonaColaboradora {
   constructor({
     id,
     nombreFantasia = null,
@@ -41,5 +41,3 @@ class PersonaColaboradora {
     this.colaboraciones.push(colaboracion);
   }
 }
-
-module.exports = PersonaColaboradora;

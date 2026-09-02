@@ -1,6 +1,6 @@
-const DomainError = require('./errors/DomainError');
+import {DomainError} from './errors/DomainError';
 
-class Colectivo {
+export class Colectivo {
   constructor({ id, nombre, descripcion, tipo, pais = null, provincia = null, ciudad = null }) {
     if (!nombre) throw new DomainError('El colectivo debe tener un nombre');
     if (!descripcion) throw new DomainError('El colectivo debe tener una descripcion');
@@ -20,5 +20,3 @@ class Colectivo {
     this.proyectos.push(proyecto);
   }
 }
-
-module.exports = Colectivo;

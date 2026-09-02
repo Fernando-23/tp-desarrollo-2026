@@ -1,4 +1,4 @@
-class Colaboracion {
+export class Colaboracion {
   constructor({ id, personaColaboradora, proyecto, fechaInscripcion = new Date() }) {
     this.id = id;
     this.personaColaboradora = personaColaboradora;
@@ -6,5 +6,3 @@ class Colaboracion {
     this.fechaInscripcion = fechaInscripcion;
   }
 }
-
-module.exports = Colaboracion;
