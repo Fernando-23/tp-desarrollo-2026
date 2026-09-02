@@ -21,7 +21,9 @@ export class ProyectoController {
     configurarRutas() {
         const router = express.Router();
         router.post('/', this.crear.bind(this));
-        router.put('/:id/cierre', this.cerrar.bind(this));
+        router.get('/', this.obtenerTodos.bind(this));       // GET /api/proyectos
+        router.get('/:id', this.obtenerPorId.bind(this));   // GET /api/proyectos/:id
+        router.put('/:id/cierre', this.cerrar.bind(this));  // PUT /api/proyectos/:id/cierre
         return router;
     }
 
@@ -50,6 +52,25 @@ export class ProyectoController {
         try {
             const proyectoCerrado = await this.proyectoService.cerrarProyecto(req.params.id);
             res.status(200).json(proyectoCerrado);
+        } catch (error) {
+            const statusCode = error instanceof NotFoundError ? 404 : 400;
+            res.status(statusCode).json({ error: error.message });
+        }
+    }
+
+    async obtenerTodos(req, res) {
+        try {
+            const proyectos = await this.proyectoService.obtenerTodosLosProyectos();
+            res.status(200).json(proyectos);
+        } catch (error) {
+            res.status(500).json({ error: error.message });
+        }
+    }
+
+    async obtenerPorId(req, res) {
+        try {
+            const proyecto = await this.proyectoService.obtenerProyectoPorId(req.params.id);
+            res.status(200).json(proyecto);
         } catch (error) {
             const statusCode = error instanceof NotFoundError ? 404 : 400;
             res.status(statusCode).json({ error: error.message });
