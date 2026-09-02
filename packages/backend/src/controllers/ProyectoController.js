@@ -1,28 +1,58 @@
+import express from 'express';
 import { z } from 'zod';
-import * as proyectoService from '../services/proyectoService.js';
+import { NotFoundError } from '../errors/NotFoundError.js';
 
 const proyectoSchema = z.object({
-  titulo: z.string().min(3),
-  descripcion: z.string().min(10),
-  unidadCompromiso: z.enum(['HORAS_TOTALES', 'HORAS_SEMANALES', 'HORAS_MENSUALES']),
-  cantidadHoras: z.number().int().positive(),
-  modalidadesColaboracion: z.array(
-    z.enum(['GRATUITA', 'CON_INCENTIVO_ECONOMICO', 'CON_POSIBILIDAD_CONTRATACION'])
-  ).min(1),
-  colectivo: z.any() // Simplificado temporalmente para evitar instanciar todo un Colectivo en el POST
+    titulo: z.string().min(3, "El título debe tener al menos 3 caracteres"),
+    descripcion: z.string().min(10, "La descripción debe tener al menos 10 caracteres"),
+    unidadCompromiso: z.enum(['HORAS_TOTALES', 'HORAS_SEMANALES', 'HORAS_MENSUALES']),
+    cantidadHoras: z.number().int().positive("La cantidad de horas debe ser mayor a 0"),
+    modalidadesColaboracion: z.array(
+        z.enum(['GRATUITA', 'CON_INCENTIVO_ECONOMICO', 'CON_POSIBILIDAD_CONTRATACION'])
+    ).min(1, "Debe indicarse al menos una modalidad de colaboración"),
+    colectivo: z.any() 
 }).strict();
 
-export const crear = (req, res) => {
-  const validacion = proyectoSchema.safeParse(req.body);
+export class ProyectoController {
+    constructor(proyectoService) {
+        this.proyectoService = proyectoService;
+    }
 
-  if (!validacion.success) {
-    return res.status(400).json({ errores: validacion.error.issues });
-  }
+    configurarRutas() {
+        const router = express.Router();
+        router.post('/', this.crear.bind(this));
+        router.put('/:id/cierre', this.cerrar.bind(this));
+        return router;
+    }
 
-  try {
-    const proyecto = proyectoService.crearProyecto(validacion.data);
-    res.status(201).json(proyecto);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-};
+    static crearController(proyectoService) {
+        const controller = new ProyectoController(proyectoService);
+        return controller.configurarRutas();
+    }
+
+    async crear(req, res) {
+       
+        const validacion = proyectoSchema.safeParse(req.body);
+        
+        if (!validacion.success) {
+            return res.status(400).json({ errores: validacion.error.issues });
+        }
+
+        try {
+            const proyecto = await this.proyectoService.crearProyecto(validacion.data);
+            res.status(201).json(proyecto);
+        } catch (error) {
+            res.status(400).json({ error: error.message });
+        }
+    }
+
+    async cerrar(req, res) {
+        try {
+            const proyectoCerrado = await this.proyectoService.cerrarProyecto(req.params.id);
+            res.status(200).json(proyectoCerrado);
+        } catch (error) {
+            const statusCode = error instanceof NotFoundError ? 404 : 400;
+            res.status(statusCode).json({ error: error.message });
+        }
+    }
+}

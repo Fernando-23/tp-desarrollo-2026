@@ -1,11 +1,24 @@
-import Proyecto from '../domain/Proyecto.js';
-import * as proyectoRepository from '../repositories/proyectoRepository.js';
+import { Proyecto } from '../domain/Proyecto.js';
+import { NotFoundError } from '../errors/NotFoundError.js';
 
-export const crearProyecto = (datos) => {
-  const nuevoProyecto = new Proyecto({
-    id: Date.now().toString(), 
-    ...datos
-  });
-  
-  return proyectoRepository.guardar(nuevoProyecto);
-};
+export class ProyectoService {
+    constructor(proyectoRepository) {
+        this.proyectoRepository = proyectoRepository;
+    }
+
+    async crearProyecto(datos) {
+        const nuevoProyecto = new Proyecto({
+            id: Date.now().toString(),
+            ...datos
+        });
+        return await this.proyectoRepository.save(nuevoProyecto);
+    }
+
+    async cerrarProyecto(id) {
+        const proyecto = await this.proyectoRepository.findById(id);
+        if (!proyecto) throw new NotFoundError(`Proyecto con id ${id} no encontrado`);
+        
+        proyecto.cerrar();
+        return await this.proyectoRepository.save(proyecto);
+    }
+}

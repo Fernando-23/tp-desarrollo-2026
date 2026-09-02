@@ -1,8 +1,14 @@
-const proyectosDb = [];
+export class ProyectoRepository {
+    constructor() {
+        this.proyectosDb = [];
+    }
 
-export const guardar = (proyecto) => {
-  proyectosDb.push(proyecto);
-  return proyecto;
-};
+    async save(proyecto) {
+        this.proyectosDb.push(proyecto);
+        return proyecto;
+    }
 
-export const buscarTodos = () => proyectosDb;
+    async findById(id) {
+        return this.proyectosDb.find(p => p.id === id);
+    }
+}
