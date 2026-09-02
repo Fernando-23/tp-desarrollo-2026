@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import proyectoRoutes from './routes/proyectoRoutes.js';
 
 const app = express();
 
