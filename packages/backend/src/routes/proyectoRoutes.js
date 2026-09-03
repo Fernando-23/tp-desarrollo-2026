@@ -1,0 +1,14 @@
+import express from "express";
+import { ProyectoController } from "../controllers/ProyectoController.js";
+
+export const crearProyectoRoutes = (proyectoService) => {
+    const router = express.Router();
+    const controller = new ProyectoController(proyectoService);
+
+    router.post("/", controller.crear);
+    router.get("/", controller.obtenerTodos);
+    router.get("/:id", controller.obtenerPorId);
+    router.patch("/:id/cierre", controller.cerrar);
+
+    return router;
+};
