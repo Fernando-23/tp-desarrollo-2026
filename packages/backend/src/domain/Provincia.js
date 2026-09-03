@@ -1,6 +1,6 @@
-const DomainError = require('./errors/DomainError');
+import {DomainError} from './errors/DomainError.js';
 
-class Provincia {
+export class Provincia {
   constructor({ id, nombre, pais }) {
     if (!nombre) throw new DomainError('La provincia debe tener un nombre');
     this.id = id;
@@ -8,5 +8,3 @@ class Provincia {
     this.pais = pais || null; // Referencia opcional a pais
   }
 }
-
-module.exports = Provincia;
