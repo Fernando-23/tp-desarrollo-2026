@@ -9,7 +9,7 @@ export class ColectivoRepository {
     }
 
     async findById(id) {
-        return this.colectivos.get(id) || null;
+        return this.colectivos.get(id) ?? null;
     }
 
 }
