@@ -5,6 +5,7 @@ export class Colectivo {
     if (!nombre) throw new DomainError('El colectivo debe tener un nombre');
     if (!descripcion) throw new DomainError('El colectivo debe tener una descripcion');
     if (!tipo) throw new DomainError('El colectivo debe tener un tipo');
+    
 
     this.id = id;
     this.nombre = nombre;

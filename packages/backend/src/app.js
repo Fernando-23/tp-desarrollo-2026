@@ -1,7 +1,10 @@
 import express from "express";
 import cors from "cors";
+import { ColectivoController } from "./domain/controller/ColectivoController.js";
 
 const app = express();
+const colectivoController = new ColectivoController();
+
 app.use(express.json());
 app.use(
   cors({
@@ -11,10 +14,11 @@ app.use(
   }),
 );
 
-app.get("/hello", (req, res) => {
-  res.json({ message: "hello world" });
+app.get("/healthcheck", (req, res) => {
+  res.status(200).json({ 
+    status: 200,
+    timestamp: new Date().toISOString()});
 });
 
-// Futuras rutas del dominio aca:
 
 export default app;
