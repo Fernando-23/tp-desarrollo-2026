@@ -1,5 +1,6 @@
 import { proyectoSchema } from "../schemas/proyectoSchema.js";
 import { NotFoundError } from "../domain/errors/NotFoundError.js"; // ajusta el path real
+import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
 
 export class ProyectoController {
     constructor(proyectoService) {
@@ -14,7 +15,7 @@ export class ProyectoController {
 
         try {
             const proyecto = await this.proyectoService.crearProyecto(validacion.data);
-            res.status(201).json(proyecto);
+            res.status(201).json(ProyectoMapper.toDto(proyecto));
         } catch (error) {
             res.status(400).json({ error: error.message });
         }
@@ -23,7 +24,7 @@ export class ProyectoController {
     cerrar = async (req, res) => {
         try {
             const proyecto = await this.proyectoService.cerrarProyecto(req.params.id);
-            res.status(200).json(proyecto);
+            res.status(200).json(ProyectoMapper.toDto(proyecto));
         } catch (error) {
             const status = error instanceof NotFoundError ? 404 : 400;
             res.status(status).json({ error: error.message });
@@ -33,7 +34,7 @@ export class ProyectoController {
     obtenerTodos = async (req, res) => {
         try {
             const proyectos = await this.proyectoService.obtenerTodosLosProyectos();
-            res.status(200).json(proyectos);
+            res.status(200).json(ProyectoMapper.toDtoList(proyectos));
         } catch (error) {
             res.status(500).json({ error: error.message });
         }
@@ -42,7 +43,7 @@ export class ProyectoController {
     obtenerPorId = async (req, res) => {
         try {
             const proyecto = await this.proyectoService.obtenerProyectoPorId(req.params.id);
-            res.status(200).json(proyecto);
+            res.status(200).json(ProyectoMapper.toDto(proyecto));
         } catch (error) {
             const status = error instanceof NotFoundError ? 404 : 400;
             res.status(status).json({ error: error.message });
