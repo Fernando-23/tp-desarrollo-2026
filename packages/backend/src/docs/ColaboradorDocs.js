@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { registry } from '../config/swagger.js';
-import { personaColaboradoraSchema, colaboracionRequestSchema } from '../schemas/colaboradorSchema.js';
+import { personaColaboradoraSchema, colaboracionRequestSchema } from '../schemas/ColaboradorSchema.js';
 
 const personaColaboradoraSchemaDoc = registry.register('PersonaColaboradora', personaColaboradoraSchema);
 const colaboracionRequestSchemaDoc = registry.register('ColaboracionRequest', colaboracionRequestSchema);

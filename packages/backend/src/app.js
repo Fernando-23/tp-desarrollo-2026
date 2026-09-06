@@ -6,7 +6,7 @@ import { generarSwagger } from "./config/swagger.js";
 
 // Importa y ejecuta el registro de cada entidad en el registry compartido
 import "./docs/proyectoDocs.js";
-import "./docs/colaboradorDocs.js";
+import "./docs/ColaboradorDocs.js";
 
 // Repositories
 import { ProyectoRepository } from "./repositories/ProyectoRepository.js";

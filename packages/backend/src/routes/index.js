@@ -1,6 +1,6 @@
 import express from "express";
 import { crearProyectoRoutes } from "./proyectoRoutes.js";
-import { crearColaboradorRoutes } from "./colaboradorRoutes.js";
+import { crearColaboradorRoutes } from "./ColaboradorRoutes.js";
 // Resto de archivos Routes 
 
 export const crearRoutes = (services) => {

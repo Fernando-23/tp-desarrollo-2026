@@ -1,4 +1,4 @@
-import { personaColaboradoraSchema, colaboracionRequestSchema } from "../schemas/colaboradorSchema.js";
+import { personaColaboradoraSchema, colaboracionRequestSchema } from "../schemas/ColaboradorSchema.js";
 import { NotFoundError } from "../domain/errors/NotFoundError.js";
 
 export class ColaboradorController {
