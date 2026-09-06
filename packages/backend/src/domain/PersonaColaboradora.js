@@ -31,8 +31,16 @@ export class PersonaColaboradora {
   }
 
   poseeAlgunaHabilidad(habilidadesRequeridas) {
+    if (!habilidadesRequeridas || habilidadesRequeridas.length === 0) {
+        return true;
+    }
+
+    if (!this.habilidades || this.habilidades.length === 0) {
+        return false;
+    }
+
     return this.habilidades.some((h) =>
-      habilidadesRequeridas.some((req) => req.id === h.id)
+        habilidadesRequeridas.some((req) => req.id === h.id)
     );
   }
 
