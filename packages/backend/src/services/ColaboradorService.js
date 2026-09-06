@@ -1,6 +1,6 @@
 import { NotFoundError } from '../domain/errors/NotFoundError.js';
 import { PersonaColaboradora } from '../domain/PersonaColaboradora.js';
-import { Colaboracion } from '../domain/Colaboracion.js';
+
 
 export class ColaboradorService {
     constructor(colaboradorRepository, colaboracionRepository, proyectoRepository) {
@@ -9,20 +9,20 @@ export class ColaboradorService {
         this.proyectoRepository = proyectoRepository;
     }
 
-    async crearPersona(datos) {
-        const nuevaPersona = new PersonaColaboradora(datos);
-        return await this.colaboradorRepository.save(nuevaPersona);
+    async crearColaborador(datos) {
+        const nuevoColaborador = new PersonaColaboradora(datos);
+        return await this.colaboradorRepository.save(nuevoColaborador);
     }
 
-    async obtenerPersonaPorId(id) {
-        const persona = await this.colaboradorRepository.findById(id);
-        if (!persona) {
+    async obtenerColaboradorPorId(id) {
+        const colaborador = await this.colaboradorRepository.findById(id);
+        if (!colaborador) {
             throw new NotFoundError(`Persona colaboradora con id ${id} no encontrada`);
         }
-        return persona;
+        return colaborador;
     }
 
-    async obtenerTodasLasPersonas() {
+    async obtenerTodosLosColaboradores() {
         return await this.colaboradorRepository.findAll();
     }
 

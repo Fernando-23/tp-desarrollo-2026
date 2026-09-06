@@ -2,17 +2,17 @@ import { NotFoundError } from '../domain/errors/NotFoundError.js';
 import { Colaboracion } from '../domain/Colaboracion.js';
 
 export class ColaboracionService {
-    constructor(colaboracionRepository, personaRepository, proyectoRepository) {
+    constructor(colaboradorRepository, colaboracionRepository, proyectoRepository) {
+        this.colaboradorRepository = colaboradorRepository;
         this.colaboracionRepository = colaboracionRepository;
-        this.personaRepository = personaRepository;
         this.proyectoRepository = proyectoRepository;
     }
 
-    async anotarAProyecto(personaId, proyectoId) {
+    async anotarAProyecto(colaboradorId, proyectoId) {
         // 1. Validar que la persona colaboradora exista
-        const persona = await this.personaRepository.findById(personaId);
-        if (!persona) {
-            throw new NotFoundError(`Persona colaboradora con id ${personaId} no encontrada`);
+        const colaborador = await this.colaboradorRepository.findById(colaboradorId);
+        if (!colaborador) {
+            throw new NotFoundError(`Persona colaboradora con id ${colaboradorId} no encontrada`);
         }
 
         // 2. Validar que el proyecto exista
@@ -27,14 +27,14 @@ export class ColaboracionService {
         }
 
         // 4. Validar que la persona cuente con al menos una de las habilidades requeridas
-        const tieneHabilidad = persona.poseeAlgunaHabilidad(proyecto.habilidadesRequeridas);
+        const tieneHabilidad = colaborador.poseeAlgunaHabilidad(proyecto.habilidadesRequeridas);
         if (!tieneHabilidad) {
             throw new Error('La persona colaboradora no cuenta con ninguna de las habilidades requeridas para este proyecto');
         }
 
         // 5. Crear la colaboración y asociarla
         const nuevaColaboracion = new Colaboracion({
-            personaColaboradora: persona,
+            personaColaboradora: colaborador,
             proyecto: proyecto,
             fechaInscripcion: new Date()
         });
@@ -42,8 +42,8 @@ export class ColaboracionService {
         const colaboracionGuardada = await this.colaboracionRepository.save(nuevaColaboracion);
 
         // Si la entidad dominio tiene un método interno para reflejarlo, se invoca
-        if (typeof persona._agregarColaboracion === 'function') {
-            persona._agregarColaboracion(colaboracionGuardada);
+        if (typeof colaborador._agregarColaboracion === 'function') {
+            colaborador._agregarColaboracion(colaboracionGuardada);
         }
 
         return colaboracionGuardada;
@@ -53,11 +53,11 @@ export class ColaboracionService {
         return await this.colaboracionRepository.findAll();
     }
 
-    async obtenerColaboracionesPorPersona(personaId) {
-        const persona = await this.personaRepository.findById(personaId);
-        if (!persona) {
-            throw new NotFoundError(`Persona colaboradora con id ${personaId} no encontrada`);
+    async obtenerColaboracionesPorColaborador(colaboradorId) {
+        const colaborador = await this.colaboradorRepository.findById(colaboradorId);
+        if (!colaborador) {
+            throw new NotFoundError(`Persona colaboradora con id ${colaboradorId} no encontrada`);
         }
-        return await this.colaboracionRepository.findByColaboradorId(personaId);
+        return await this.colaboracionRepository.findByColaboradorId(colaboradorId);
     }
 }
