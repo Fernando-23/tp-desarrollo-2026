@@ -1,9 +1,7 @@
-const DomainError = require('./DomainError');
+import {DomainError} from './DomainError.js';
 
-class DatosIdentificacionRequeridosError extends DomainError {
+export class DatosIdentificacionRequeridosError extends DomainError {
   constructor() {
     super('La persona colaboradora debe indicar al menos: nombre de fantasia, una cuenta (GitHub/GitLab), o nombre y apellido');
   }
 }
-
-module.exports = DatosIdentificacionRequeridosError;

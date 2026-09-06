@@ -1,21 +1,29 @@
 import express from "express";
 import cors from "cors";
+import swaggerUi from "swagger-ui-express";
+import { crearRoutes } from "./routes/index.js";
+import { generarSwagger } from "./config/swagger.js";
+
+// Importa y ejecuta el registro de cada entidad en el registry compartido
+import "./docs/proyectoDocs.js";
+
+
+// Repositories
+import { ProyectoRepository } from "./repositories/ProyectoRepository.js";
+
+// Services
+import { ProyectoService } from "./services/ProyectoService.js";
 
 const app = express();
-
 app.use(express.json());
-app.use(
-  cors({
-    origin: process.env.ALLOWED_ORIGINS
-      ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
-      : true,
-  }),
-);
+app.use(cors());
 
-app.get("/hello", (req, res) => {
-  res.json({ message: "hello world" });
-});
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
 
-// Futuras rutas del dominio aca:
+const proyectoRepository = new ProyectoRepository();
+const proyectoService = new ProyectoService(proyectoRepository);
+const services = { proyectoService };
+
+app.use("/api", crearRoutes(services));
 
 export default app;

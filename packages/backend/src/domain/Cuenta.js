@@ -1,7 +1,7 @@
-const DomainError = require('./errors/DomainError');
-const TipoCuenta = require('./enums/TipoCuenta');
+import {DomainError} from './errors/DomainError.js';
+import {TipoCuenta} from './enums/TipoCuenta.js';
 
-class Cuenta {
+export class Cuenta {
   constructor({ nombreUsuario, tipo }) {
     if (!nombreUsuario) throw new DomainError('La cuenta debe tener un nombre de usuario');
     if (!Object.values(TipoCuenta).includes(tipo)) {
@@ -11,5 +11,3 @@ class Cuenta {
     this.tipo = tipo;
   }
 }
-
-module.exports = Cuenta;

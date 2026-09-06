@@ -1,6 +1,6 @@
-const DomainError = require('./errors/DomainError');
+import {DomainError} from './errors/DomainError.js';
 
-class Habilidad {
+export class Habilidad {
   constructor({ id, titulo, codigo, descripcion }) {
     if (!titulo) throw new DomainError('La habilidad debe tener un titulo');
     if (!codigo) throw new DomainError('La habilidad debe tener un codigo');
@@ -20,5 +20,3 @@ class Habilidad {
       .replace(/\s+/g, '-');
   }
 }
-
-module.exports = Habilidad;
