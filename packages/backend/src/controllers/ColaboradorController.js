@@ -7,6 +7,7 @@ export class ColaboradorController {
         this.colaboracionService = colaboracionService;
     }
 
+    // Colaborador
     crear = async (req, res) => {
         const validacion = personaColaboradoraSchema.safeParse(req.body);
         if (!validacion.success) {
@@ -31,6 +32,16 @@ export class ColaboradorController {
         }
     };
 
+    listarTodos = async (req, res) => {
+        try {
+            const colaboradores = await this.colaboradorService.obtenerTodosLosColaboradores();
+            res.status(200).json(colaboradores);
+        } catch (error) {
+            res.status(400).json({ error: error.message });
+        }
+    };
+
+    // Colaboraciones
     anotarAProyecto = async (req, res) => {
         const validacion = colaboracionRequestSchema.safeParse(req.body);
         if (!validacion.success) {
@@ -63,4 +74,14 @@ export class ColaboradorController {
             res.status(statusCode).json({ error: error.message });
         }
     };
+
+    listarTodasLasColaboraciones = async (req, res) => {
+        try {
+            const colaboraciones = await this.colaboracionService.obtenerTodasLasColaboraciones();
+            res.status(200).json(colaboraciones);
+        } catch (error) {
+            res.status(400).json({ error: error.message });
+        }
+    };
+    
 }

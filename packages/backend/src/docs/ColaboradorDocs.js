@@ -5,6 +5,7 @@ import { personaColaboradoraSchema, colaboracionRequestSchema } from '../schemas
 const personaColaboradoraSchemaDoc = registry.register('PersonaColaboradora', personaColaboradoraSchema);
 const colaboracionRequestSchemaDoc = registry.register('ColaboracionRequest', colaboracionRequestSchema);
 
+// Colaborador 
 registry.registerPath({
     method: 'post',
     path: '/api/colaboradores',
@@ -30,6 +31,20 @@ registry.registerPath({
     }
 });
 
+// Obtener todos los colaboradores
+registry.registerPath({
+    method: 'get',
+    path: '/api/colaboradores',
+    summary: 'Obtiene la lista de todos los colaboradores registrados',
+    responses: { 
+        200: { 
+            description: 'Lista de colaboradores devuelta con éxito',
+            content: { 'application/json': { schema: z.array(personaColaboradoraSchemaDoc) } }
+        }
+    }
+});
+
+// Colaboracion
 registry.registerPath({
     method: 'post',
     path: '/api/colaboradores/{personaId}/colaboraciones',
@@ -53,5 +68,18 @@ registry.registerPath({
     responses: { 
         200: { description: 'Listado de colaboraciones del colaborador' },
         404: { description: 'Persona no encontrada' }
+    }
+});
+
+// Obtener todas las colaboraciones
+registry.registerPath({
+    method: 'get',
+    path: '/api/colaboradores/colaboraciones/todas',
+    summary: 'Obtiene el listado global de todas las colaboraciones del sistema',
+    responses: { 
+        200: { 
+            description: 'Lista global de colaboraciones devuelta con éxito',
+            content: { 'application/json': { schema: z.array(z.any()) } } 
+        }
     }
 });

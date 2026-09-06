@@ -44,7 +44,7 @@ export class PersonaColaboradora {
     );
   }
 
-  // Lo invoca Proyecto al anotar, no se usa desde afuera del dominio.
+  // Lo invoca el Service de Colaboracion al anotar, no se usa desde afuera del dominio.
   _agregarColaboracion(colaboracion) {
     this.colaboraciones.push(colaboracion);
   }
