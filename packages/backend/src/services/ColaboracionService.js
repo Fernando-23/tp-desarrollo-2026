@@ -21,30 +21,12 @@ export class ColaboracionService {
             throw new NotFoundError(`Proyecto con id ${proyectoId} no encontrado`);
         }
 
-        // 3. Validar que el proyecto no esté cerrado
-        if (proyecto.estado === 'CERRADO') {
-            throw new Error('El proyecto está cerrado y ya no acepta nuevas colaboraciones');
-        }
+         // 3. Validar que el proyecto no esté cerrado
+        const nuevaColaboracion = proyecto.anotarColaborador(colaborador);
+       
 
-        // 4. Validar que la persona cuente con al menos una de las habilidades requeridas
-        const tieneHabilidad = colaborador.poseeAlgunaHabilidad(proyecto.habilidadesRequeridas);
-        if (!tieneHabilidad) {
-            throw new Error('La persona colaboradora no cuenta con ninguna de las habilidades requeridas para este proyecto');
-        }
-
-        // 5. Crear la colaboración y asociarla
-        const nuevaColaboracion = new Colaboracion({
-            personaColaboradora: colaborador,
-            proyecto: proyecto,
-            fechaInscripcion: new Date()
-        });
-
+        // 4. Persistimos
         const colaboracionGuardada = await this.colaboracionRepository.save(nuevaColaboracion);
-
-        // Si la entidad dominio tiene un método interno para reflejarlo, se invoca
-        if (typeof colaborador._agregarColaboracion === 'function') {
-            colaborador._agregarColaboracion(colaboracionGuardada);
-        }
 
         return colaboracionGuardada;
     }

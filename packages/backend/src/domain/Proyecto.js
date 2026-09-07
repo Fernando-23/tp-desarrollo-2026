@@ -59,16 +59,24 @@ export class Proyecto {
     if (this.estaCerrado()) {
       throw new ProyectoCerradoError(this.id);
     }
+    
     if (!personaColaboradora.poseeAlgunaHabilidad(this.habilidadesRequeridas)) {
       throw new HabilidadNoCumpleError(this.id);
     }
 
-    const colaboracion = new Colaboracion({ personaColaboradora, proyecto: this });
-    this.colaboraciones.push(colaboracion);
+    const colaboracion = new Colaboracion({ personaColaboradora, proyecto: this, fechaInscripcion: new Date()});
+
+    // Sincronizacion
+    this._agregarColaboracion(colaboracion);
     personaColaboradora._agregarColaboracion(colaboracion);
+
 
     return colaboracion;
   }
+
+   _agregarColaboracion(colaboracion) {
+        this.colaboraciones.push(colaboracion);
+    }
   
   cerrar() {
     if (this.estaCerrado()) {
