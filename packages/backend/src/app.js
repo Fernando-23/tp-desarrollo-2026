@@ -1,24 +1,49 @@
 import express from "express";
 import cors from "cors";
-import { ColectivoController } from "./domain/controller/ColectivoController.js";
+import swaggerUi from "swagger-ui-express";
+import { crearRoutes } from "./routes/index.js";
+import { generarSwagger } from "./config/swagger.js";
+
+// Importa y ejecuta el registro de cada entidad en el registry compartido
+import "./docs/proyectoDocs.js";
+import "./docs/ColaboradorDocs.js";
+
+// Repositories
+import { ProyectoRepository } from "./repositories/ProyectoRepository.js";
+import { ColaboradorRepository } from "./repositories/ColaboradorRepository.js";
+import { ColaboracionRepository } from "./repositories/ColaboracionRepository.js";
+import { ColectivoRepository } from "./repositories/ColectivoRepository.js";
+import { TipoColectivoRepository } from "./repositories/TipoColectivoRepository.js";
+
+// Services
+import { ProyectoService } from "./services/ProyectoService.js";
+import { ColaboradorService } from "./services/ColaboradorService.js";
+import { ColaboracionService } from "./services/ColaboracionService.js";
+import { ColectivoService } from "./services/ColectivoService.js";
 
 const app = express();
-const colectivoController = new ColectivoController();
 
 app.use(express.json());
-app.use(
-  cors({
-    origin: process.env.ALLOWED_ORIGINS
-      ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
-      : true,
-  }),
+app.use(cors());
+
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
+
+const proyectoRepository = new ProyectoRepository();
+const colaboradorRepository = new ColaboradorRepository(); 
+const colaboracionRepository = new ColaboracionRepository();
+const colectivoRepository = new ColectivoRepository();
+const tipoColectivoRepository = new TipoColectivoRepository();
+
+const proyectoService = new ProyectoService(proyectoRepository);
+const colaboradorService = new ColaboradorService(
+                                        colaboradorRepository, colaboracionRepository, proyectoRepository );
+const colaboracionService = new ColaboracionService(
+                                        colaboradorRepository, colaboracionRepository, proyectoRepository
 );
+const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository);
 
-app.get("/healthcheck", (req, res) => {
-  res.status(200).json({ 
-    status: 200,
-    timestamp: new Date().toISOString()});
-});
+const services = { proyectoService, colaboradorService, colaboracionService, colectivoService };
 
+app.use("/api", crearRoutes(services));
 
 export default app;

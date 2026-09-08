@@ -1,7 +1,7 @@
 import express from "express";
 import { ColectivoController } from "../controllers/ColectivoController.js";
 
-export function crearColectivoRoutes(colectivoService) {
+export const crearColectivoRoutes = (colectivoService) => {
     const router = express.Router();
     const controller = new ColectivoController(colectivoService);
 

@@ -1,6 +1,6 @@
 import { Colectivo } from '../domain/Colectivo.js';
-import { NotFoundError } from '../errors/NotFoundError.js';
-import { DomainError } from '../errors/DomainError.js';
+import { NotFoundError } from '../domain/errors/NotFoundError.js';
+import { DomainError } from '../domain/errors/DomainError.js';
 import { Pais } from '../domain/Pais.js';
 import { Provincia } from '../domain/Provincia.js';
 

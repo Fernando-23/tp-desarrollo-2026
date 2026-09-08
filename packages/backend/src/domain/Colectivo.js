@@ -1,4 +1,6 @@
-import {DomainError} from './errors/DomainError';
+import {DomainError} from './errors/DomainError.js';
+import { Pais } from './Pais.js';
+import { Provincia } from './Provincia.js';
 
 export class Colectivo {
   constructor({ id, nombre, descripcion, tipo, pais = null, provincia = null, ciudad = null }) {

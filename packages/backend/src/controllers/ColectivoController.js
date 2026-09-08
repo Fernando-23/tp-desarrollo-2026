@@ -1,4 +1,4 @@
-import {ColectivoSchema} from "../models/ColectivoSchema.js";
+import {ColectivoSchema} from "../schemas/ColectivoSchema.js";
 
 export class ColectivoController {
     

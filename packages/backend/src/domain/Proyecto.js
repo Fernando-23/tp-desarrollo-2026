@@ -1,11 +1,11 @@
 // domain/Proyecto.js
-import {DomainError} from './errors/DomainError';
-import {HabilidadNoCumpleError} from './errors/HabilidadNoCumpleError';
-import {ProyectoCerradoError} from './errors/ProyectoCerradoError';
-import {EstadoProyecto} from './enums/EstadoProyecto';
-import {UnidadCompromiso} from './enums/UnidadCompromiso';
-import {ModalidadColaboracion} from './enums/ModalidadColaboracion';
-import {Colaboracion} from './Colaboracion';
+import {DomainError} from './errors/DomainError.js';
+import {HabilidadNoCumpleError} from './errors/HabilidadNoCumpleError.js';
+import {ProyectoCerradoError} from './errors/ProyectoCerradoError.js';
+import {EstadoProyecto} from './enums/EstadoProyecto.js';
+import {UnidadCompromiso} from './enums/UnidadCompromiso.js';
+import {ModalidadColaboracion} from './enums/ModalidadColaboracion.js';
+import {Colaboracion} from './Colaboracion.js';
 
 
 export class Proyecto {
@@ -59,16 +59,24 @@ export class Proyecto {
     if (this.estaCerrado()) {
       throw new ProyectoCerradoError(this.id);
     }
+    
     if (!personaColaboradora.poseeAlgunaHabilidad(this.habilidadesRequeridas)) {
       throw new HabilidadNoCumpleError(this.id);
     }
 
-    const colaboracion = new Colaboracion({ personaColaboradora, proyecto: this });
-    this.colaboraciones.push(colaboracion);
+    const colaboracion = new Colaboracion({ personaColaboradora, proyecto: this, fechaInscripcion: new Date()});
+
+    // Sincronizacion
+    this._agregarColaboracion(colaboracion);
     personaColaboradora._agregarColaboracion(colaboracion);
+
 
     return colaboracion;
   }
+
+   _agregarColaboracion(colaboracion) {
+        this.colaboraciones.push(colaboracion);
+    }
   
   cerrar() {
     if (this.estaCerrado()) {

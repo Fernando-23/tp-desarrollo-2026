@@ -1,4 +1,4 @@
-import {DatosIdentificacionRequeridosError} from './errors/DatosIdentificacionRequeridosError';
+import {DatosIdentificacionRequeridosError} from './errors/DatosIdentificacionRequeridosError.js';
 
 export class PersonaColaboradora {
   constructor({
@@ -31,12 +31,20 @@ export class PersonaColaboradora {
   }
 
   poseeAlgunaHabilidad(habilidadesRequeridas) {
+    if (!habilidadesRequeridas || habilidadesRequeridas.length === 0) {
+        return true;
+    }
+
+    if (!this.habilidades || this.habilidades.length === 0) {
+        return false;
+    }
+
     return this.habilidades.some((h) =>
-      habilidadesRequeridas.some((req) => req.id === h.id)
+        habilidadesRequeridas.some((req) => req.id === h.id)
     );
   }
 
-  // Lo invoca Proyecto al anotar, no se usa desde afuera del dominio.
+  // Lo invoca el Service de Colaboracion al anotar, no se usa desde afuera del dominio.
   _agregarColaboracion(colaboracion) {
     this.colaboraciones.push(colaboracion);
   }
