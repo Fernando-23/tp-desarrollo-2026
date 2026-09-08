@@ -1,6 +1,7 @@
 import express from "express";
 import { crearProyectoRoutes } from "./proyectoRoutes.js";
 import { crearColaboradorRoutes } from "./ColaboradorRoutes.js";
+import { crearHealthRoutes } from "./HealthRoutes.js";
 import { crearColectivoRoutes } from "./ColectivoRouter.js";
 // Resto de archivos Routes 
 
@@ -9,6 +10,7 @@ export const crearRoutes = (services) => {
 
     router.use("/proyectos", crearProyectoRoutes(services.proyectoService));
     router.use("/colaboradores", crearColaboradorRoutes(services));
+    router.use("/health", crearHealthRoutes());
     router.use("/colectivos", crearColectivoRoutes(services.colectivoService));
 
     return router;
