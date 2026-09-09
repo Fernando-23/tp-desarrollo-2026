@@ -4,13 +4,6 @@ import { DomainError } from '../domain/errors/DomainError.js';
 import { Pais } from '../domain/Pais.js';
 import { Provincia } from '../domain/Provincia.js';
 
-const NOMBRES_PROVINCIAS = [
-    "Buenos Aires", "CABA", "Catamarca", "Chaco", "Chubut", "Córdoba",
-    "Corrientes", "Entre Ríos", "Formosa", "Jujuy", "La Pampa", "La Rioja",
-    "Mendoza", "Misiones", "Neuquén", "Río Negro", "Salta", "San Juan",
-    "San Luis", "Santa Cruz", "Santa Fe", "Santiago del Estero",
-    "Tierra del Fuego", "Tucumán",];
-
 
 export class ColectivoService {
 
@@ -22,14 +15,14 @@ export class ColectivoService {
     async cargarColectivo(datosColectivo) {
         const {pais,provincia,tipo,...resto} = datosColectivo;
 
-        const paisInstancia = this._chequearPais(pais);
-        const provinciaInstancia = this._chequearProvincia(provincia);
         const tipoInstancia = await this._chequearTipo(tipo);
+
 
         const colectivo = new Colectivo({
             ...resto,
-            pais: paisInstancia,
-            provincia: provinciaInstancia,
+
+            pais: pais ? new Pais({ nombre: pais }) : null,
+            provincia: provincia ? new Provincia({ nombre: provincia }) : null,
             tipo: tipoInstancia,
         })
 
@@ -42,24 +35,6 @@ export class ColectivoService {
             throw new NotFoundError(`Colectivo con id ${id} no encontrado`);
         
         return colectivo;
-    }
-
-    _chequearPais(nombrePais) {  
-        if (!nombrePais) return null;
-        
-        if (nombrePais !== "Argentina") // se supone que es solo para arg segun el tp
-            throw new NotFoundError(`No se encontró el país "${nombrePais}"`);
-        
-        return new Pais({ nombre: nombrePais });
-    }
-
-    _chequearProvincia(nombreProvincia) {
-        if (!nombreProvincia) return null;
-
-        if (!NOMBRES_PROVINCIAS.includes(nombreProvincia))
-            throw new NotFoundError(`No se encontró la provincia "${nombreProvincia}"`);
-
-        return new Provincia({ nombre: nombreProvincia });
     }
 
     async _chequearTipo(nombreTipo) {

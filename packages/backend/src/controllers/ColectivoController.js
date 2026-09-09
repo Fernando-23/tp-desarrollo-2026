@@ -9,7 +9,11 @@ export class ColectivoController {
     async cargarColectivo(req, res) {
         const resultado = ColectivoSchema.safeParse(req.body);
         if (!resultado.success) {
-            return res.status(400).json({ error: resultado.error.errors });
+            const errores = resultado.error.issues.map(issue => ({
+            campo: issue.path.join('.'),
+            mensaje: issue.message,
+        }));
+        return res.status(400).json({ errores });
         }
 
         try{
