@@ -1,5 +1,5 @@
 import { NotFoundError } from '../domain/errors/NotFoundError.js';
-import { Colaboracion } from '../domain/Colaboracion.js';
+//import { Colaboracion } from '../domain/Colaboracion.js';
 
 export class ColaboracionService {
     constructor(colaboradorRepository, colaboracionRepository, proyectoRepository) {
