@@ -1,6 +1,7 @@
 import {DomainError} from './errors/DomainError.js';
 import { Pais } from './Pais.js';
 import { Provincia } from './Provincia.js';
+import crypto from 'crypto'; //para que jest no rompa
 
 export class Colectivo {
   constructor({ id, nombre, descripcion, tipo, pais = null, provincia = null, ciudad = null }) {
