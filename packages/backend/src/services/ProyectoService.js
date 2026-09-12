@@ -2,14 +2,14 @@ import { NotFoundError } from '../domain/errors/NotFoundError.js';
 import { Proyecto } from '../domain/Proyecto.js';
 
 export class ProyectoService {
-      constructor(proyectoRepository, colectivoRepository, habilidadRepository) {
+      constructor(proyectoRepository, colectivoService, habilidadService) {
         this.proyectoRepository = proyectoRepository;
-        this.colectivoRepository = colectivoRepository;
-        this.habilidadRepository = habilidadRepository;
+        this.colectivoService = colectivoService;
+        this.habilidadService = habilidadService;
     }
 
     async crearProyecto(datos) {
-        const colectivo = await this.colectivoRepository.obtenerPorId(datos.colectivoId);
+        const colectivo = await this.colectivoService.obtenerColectivoPorId(datos.colectivoId);
         if (!colectivo) {
             throw new NotFoundError(`El colectivo con ID ${datos.colectivoId} no existe.`);
         }
@@ -17,7 +17,7 @@ export class ProyectoService {
         // Suponiendo que las habilidades requeridas son un array de CODIGOS
         const habilidades = await Promise.all(
             datos.habilidadesRequeridas.map(async (codigo) => {
-                const habilidad = await this.habilidadRepository.buscarPorCodigo(codigo);
+                const habilidad = await this.habilidadService.buscarPorCodigo(codigo);
                 if (!habilidad) {
                     throw new Error(`La habilidad con codigo '${codigo}' no es valida o no esta precargada.`);
                 }
