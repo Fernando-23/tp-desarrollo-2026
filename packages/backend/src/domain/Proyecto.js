@@ -6,7 +6,8 @@ import {EstadoProyecto} from './enums/EstadoProyecto.js';
 import {UnidadCompromiso} from './enums/UnidadCompromiso.js';
 import {ModalidadColaboracion} from './enums/ModalidadColaboracion.js';
 import {Colaboracion} from './Colaboracion.js';
-
+import { randomUUID } from "node:crypto";
+import { Colectivo } from './Colectivo.js';
 
 export class Proyecto {
   constructor({
@@ -34,9 +35,9 @@ export class Proyecto {
     ) {
       throw new DomainError('Debe indicarse al menos una modalidad de colaboración válida');
     }
-    if (!colectivo) throw new DomainError('El proyecto debe pertenecer a un colectivo');
+    if (!colectivo || !(colectivo instanceof (Colectivo))) throw new DomainError('El proyecto debe pertenecer a un colectivo');
 
-    this.id = id;
+    this.id = id ?? randomUUID();
     this.titulo = titulo;
     this.descripcion = descripcion;
     this.unidadCompromiso = unidadCompromiso;

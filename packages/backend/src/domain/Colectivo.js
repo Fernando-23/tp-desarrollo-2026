@@ -1,6 +1,7 @@
 import {DomainError} from './errors/DomainError.js';
 import { Pais } from './Pais.js';
 import { Provincia } from './Provincia.js';
+import { randomUUID } from "node:crypto";
 
 export class Colectivo {
   constructor({ id, nombre, descripcion, tipo, pais = null, provincia = null, ciudad = null }) {
@@ -13,7 +14,7 @@ export class Colectivo {
     if (provincia !== null && !(provincia instanceof Provincia))
       throw new DomainError("La provincia debe ser una instancia de Provincia");
 
-    this.id = id ?? crypto.randomUUID();
+    this.id = id ?? randomUUID();
     this.nombre = nombre;
     this.descripcion = descripcion;
     this.tipo = tipo; 
