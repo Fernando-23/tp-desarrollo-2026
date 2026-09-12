@@ -11,7 +11,9 @@
     "start:frontend": "npm start --workspace=frontend",
     "start:dev": "concurrently \"npm run dev:backend\" \"npm run start:frontend\"",
     "lint": "eslint .",
-    "format": "prettier . --write"
+    "format": "prettier . --write",
+    "test:backend": "npm run test --workspace=backend",
+    "test:backend:domain": "npm run test:domain --workspace=backend"
   },
   "keywords": [],
   "license": "ISC",
@@ -22,6 +24,7 @@
     "eslint": "^9.31.0",
     "eslint-plugin-react": "^7.37.5",
     "globals": "^16.3.0",
+    "jest": "^27.5.1",
     "prettier": "3.6.2"
   },
   "repository": {
