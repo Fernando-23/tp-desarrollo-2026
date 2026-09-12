@@ -9,8 +9,9 @@ export class ProyectoDTO {
         this.estado = proyecto.estado;
         this.fechaAlta = proyecto.fechaAlta;
         this.fechaCierre = proyecto.fechaCierre;
-        this.colectivo = proyecto.colectivo; 
-        this.habilidadesRequeridas = proyecto.habilidadesRequeridas;
+
+        this.colectivo = proyecto.colectivo?.nombre || proyecto.colectivo?.id;
+        this.habilidadesRequeridas = proyecto.habilidadesRequeridas?.map(h => h.titulo || h) || [];
         
         // Mapeamos las colaboraciones a su propio DTO para evitar recursion
         this.colaboraciones = proyecto.colaboraciones?.map(c => ({
