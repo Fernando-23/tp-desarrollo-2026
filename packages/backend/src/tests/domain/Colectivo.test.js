@@ -1,0 +1,92 @@
+import { Colectivo } from "../../domain/Colectivo.js"
+import { DomainError } from "../../domain/errors/DomainError.js"
+import { Pais } from "../../domain/Pais.js"
+import { Provincia } from "../../domain/Provincia.js"
+import { describe, it, expect } from "@jest/globals"
+
+const datosValidos = () => ({
+  nombre: "Ayuda Escolar",
+  descripcion: "Colectivo dedicado a apoyo escolar",
+  tipo: "ONG",
+})
+
+describe("Colectivo", () => {
+  describe("validaciones de creación", () => {
+    it("lanza DomainError si falta el nombre", () => {
+      expect(() => new Colectivo({ ...datosValidos(), nombre: undefined })).toThrow(DomainError)
+      expect(() => new Colectivo({ ...datosValidos(), nombre: undefined })).toThrow("El colectivo debe tener un nombre")
+    })
+
+    it("lanza DomainError si falta la descripcion", () => {
+      expect(() => new Colectivo({ ...datosValidos(), descripcion: undefined })).toThrow("El colectivo debe tener una descripcion")
+    })
+
+    it("lanza DomainError si falta el tipo", () => {
+      expect(() => new Colectivo({ ...datosValidos(), tipo: undefined })).toThrow("El colectivo debe tener un tipo")
+    })
+
+    it("lanza DomainError si pais no es instancia de Pais", () => {
+      expect(() => new Colectivo({ ...datosValidos(), pais: { nombre: "Argentina" } })).toThrow("El pais debe ser una instancia de Pais")
+    })
+
+    it("lanza DomainError si provincia no es instancia de Provincia", () => {
+      expect(() => new Colectivo({ ...datosValidos(), provincia: { nombre: "Buenos Aires" } })).toThrow("La provincia debe ser una instancia de Provincia")
+    })
+
+    it("acepta pais null explícitamente sin lanzar error", () => {
+      expect(() => new Colectivo({ ...datosValidos(), pais: null })).not.toThrow()
+    })
+  })
+
+  describe("creación válida", () => {
+    it("crea el colectivo con los datos provistos", () => {
+      const colectivo = new Colectivo(datosValidos())
+
+      expect(colectivo.nombre).toBe("Ayuda Escolar")
+      expect(colectivo.descripcion).toBe("Colectivo dedicado a apoyo escolar")
+      expect(colectivo.tipo).toBe("ONG")
+      expect(colectivo.proyectos).toEqual([])
+    })
+
+    it("genera un id automáticamente si no se provee", () => {
+      const colectivo = new Colectivo(datosValidos())
+      expect(colectivo.id).toBeDefined()
+      expect(typeof colectivo.id).toBe("string")
+    })
+
+    it("usa el id provisto en lugar de generar uno nuevo", () => {
+      const colectivo = new Colectivo({ ...datosValidos(), id: "colectivo-1" })
+      expect(colectivo.id).toBe("colectivo-1")
+    })
+
+    it("acepta una instancia válida de Pais y Provincia", () => {
+      const pais = new Pais({ nombre: "Argentina" })
+      const provincia = new Provincia({ nombre: "Buenos Aires" })
+
+      const colectivo = new Colectivo({ ...datosValidos(), pais, provincia })
+
+      expect(colectivo.pais).toBe(pais)
+      expect(colectivo.provincia).toBe(provincia)
+    })
+  })
+
+  describe("agregarProyecto", () => {
+    it("agrega un proyecto a la lista de proyectos", () => {
+      const colectivo = new Colectivo(datosValidos())
+      const proyecto = { id: "pr1", nombre: "Proyecto X" }
+
+      colectivo.agregarProyecto(proyecto)
+
+      expect(colectivo.proyectos).toHaveLength(1)
+      expect(colectivo.proyectos[0]).toBe(proyecto)
+    })
+
+    it("permite agregar múltiples proyectos", () => {
+      const colectivo = new Colectivo(datosValidos())
+      colectivo.agregarProyecto({ id: "pr1" })
+      colectivo.agregarProyecto({ id: "pr2" })
+
+      expect(colectivo.proyectos).toHaveLength(2)
+    })
+  })
+})
