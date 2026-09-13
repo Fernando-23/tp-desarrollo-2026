@@ -1,6 +1,6 @@
-import { ProyectoService } from '../services/ProyectoService'
-import { DomainError } from '../domain/errors/DomainError'
-import { NotFoundError } from '../domain/errors/NotFoundError'
+import { ProyectoService } from '../../services/ProyectoService'
+import { DomainError } from '../../domain/errors/DomainError'
+import { NotFoundError } from '../../domain/errors/NotFoundError'
 import {describe,jest, test, expect} from '@jest/globals'
 
 

@@ -4,6 +4,7 @@ export class Habilidad {
   constructor({ id, titulo, codigo, descripcion }) {
     if (!titulo) throw new DomainError('La habilidad debe tener un titulo');
     if (!codigo) throw new DomainError('La habilidad debe tener un codigo');
+    if (!descripcion) throw new DomainError('La habilidad debe tener una descripcion');
     this.id = id;
     this.titulo = titulo;
     this.codigo = codigo;

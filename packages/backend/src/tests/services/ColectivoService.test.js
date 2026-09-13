@@ -1,8 +1,8 @@
-import { ColectivoService } from '../services/ColectivoService';
-import { NotFoundError } from '../domain/errors/NotFoundError';
+import { ColectivoService } from '../../services/ColectivoService';
+import { NotFoundError } from '../../domain/errors/NotFoundError';
 //import {DomainError} from '../domain/errors/DomainError';
 import {describe,jest,test,expect} from '@jest/globals';
-import { DomainError } from '../domain/errors/DomainError';
+import { DomainError } from '../../domain/errors/DomainError';
 
 
 describe('ColectivoService', () => {

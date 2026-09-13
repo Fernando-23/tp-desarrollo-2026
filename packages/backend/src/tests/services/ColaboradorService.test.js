@@ -1,7 +1,7 @@
-// tests/ColaboradorService.test.js
-import { ColaboradorService } from '../services/ColaboradorService.js';
-import { NotFoundError } from '../domain/errors/NotFoundError.js';
-import { DatosIdentificacionRequeridosError } from '../domain/errors/DatosIdentificacionRequeridosError.js';
+// tests/services/ColaboradorService.test.js
+import { ColaboradorService } from '../../services/ColaboradorService.js';
+import { NotFoundError } from '../../domain/errors/NotFoundError.js';
+import { DatosIdentificacionRequeridosError } from '../../domain/errors/DatosIdentificacionRequeridosError.js';
 import { describe, jest, test, expect } from '@jest/globals';
 
 describe('ColaboradorService', () => {

@@ -14,12 +14,14 @@ import { ColaboradorRepository } from "./repositories/ColaboradorRepository.js";
 import { ColaboracionRepository } from "./repositories/ColaboracionRepository.js";
 import { ColectivoRepository } from "./repositories/ColectivoRepository.js";
 import { TipoColectivoRepository } from "./repositories/TipoColectivoRepository.js";
+import { HabilidadRepository } from "./repositories/HabilidadRepository.js";
 
 // Services
 import { ProyectoService } from "./services/ProyectoService.js";
 import { ColaboradorService } from "./services/ColaboradorService.js";
 import { ColaboracionService } from "./services/ColaboracionService.js";
 import { ColectivoService } from "./services/ColectivoService.js";
+import { HabilidadService } from "./services/HabilidadServices.js";
 
 const app = express();
 
@@ -33,8 +35,8 @@ const colaboradorRepository = new ColaboradorRepository();
 const colaboracionRepository = new ColaboracionRepository();
 const colectivoRepository = new ColectivoRepository();
 const tipoColectivoRepository = new TipoColectivoRepository();
+const habilidadRepository = new HabilidadRepository();
 
-const proyectoService = new ProyectoService(proyectoRepository);
 const colaboradorService = new ColaboradorService(
                                         colaboradorRepository, colaboracionRepository, proyectoRepository );
 const colaboracionService = new ColaboracionService(
@@ -42,7 +44,11 @@ const colaboracionService = new ColaboracionService(
 );
 const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository);
 
-const services = { proyectoService, colaboradorService, colaboracionService, colectivoService };
+const habilidadService = new HabilidadService(habilidadRepository);
+
+const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService);
+
+const services = { proyectoService, colaboradorService, colaboracionService, colectivoService, habilidadService};
 
 app.use("/api", crearRoutes(services));
 
