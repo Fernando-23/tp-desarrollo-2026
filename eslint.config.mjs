@@ -15,4 +15,12 @@ export default defineConfig([
     ...pluginReact.configs.flat.recommended,
     settings: { react: { version: "detect" } },
   },
-]);
+  {
+    files: ["**/*.test.js", "**/tests/**/*.js"],
+    languageOptions: {
+      globals: {
+        ...globals.jest,
+      },
+    },
+  },
+])
