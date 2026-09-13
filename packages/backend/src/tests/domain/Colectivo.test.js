@@ -1,4 +1,5 @@
 import { Colectivo } from "../../domain/Colectivo.js"
+import { TipoColectivo } from "../../domain/TipoColectivo.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
 import { Pais } from "../../domain/Pais.js"
 import { Provincia } from "../../domain/Provincia.js"
@@ -7,7 +8,7 @@ import { describe, it, expect } from "@jest/globals"
 const datosValidos = () => ({
   nombre: "Ayuda Escolar",
   descripcion: "Colectivo dedicado a apoyo escolar",
-  tipo: "ONG",
+  tipo: new TipoColectivo({nombre: "ONG"}),
 })
 
 describe("Colectivo", () => {
@@ -22,7 +23,7 @@ describe("Colectivo", () => {
     })
 
     it("lanza DomainError si falta el tipo", () => {
-      expect(() => new Colectivo({ ...datosValidos(), tipo: undefined })).toThrow("El colectivo debe tener un tipo")
+      expect(() => new Colectivo({ ...datosValidos(), tipo: undefined })).toThrow("El colectivo debe tener un tipo valido")
     })
 
     it("lanza DomainError si pais no es instancia de Pais", () => {
@@ -44,7 +45,7 @@ describe("Colectivo", () => {
 
       expect(colectivo.nombre).toBe("Ayuda Escolar")
       expect(colectivo.descripcion).toBe("Colectivo dedicado a apoyo escolar")
-      expect(colectivo.tipo).toBe("ONG")
+      expect(colectivo.tipo.nombre).toBe("ONG")
       expect(colectivo.proyectos).toEqual([])
     })
 

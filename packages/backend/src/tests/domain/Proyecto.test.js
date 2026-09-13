@@ -7,10 +7,11 @@ import { UnidadCompromiso } from "../../domain/enums/UnidadCompromiso.js"
 import { ModalidadColaboracion } from "../../domain/enums/ModalidadColaboracion.js"
 import { describe, it, expect, jest } from "@jest/globals"
 import { Colectivo } from "../../domain/Colectivo.js"
+import { TipoColectivo } from "../../domain/TipoColectivo.js"
 
 const unidadValida = Object.values(UnidadCompromiso)[0]
 const modalidadValida = Object.values(ModalidadColaboracion)[0]
-const colectivoFake = new Colectivo({nombre:"col1", descripcion:"Un colectivo",tipo:"Fundacion"})
+const colectivoFake = new Colectivo({nombre:"col1", descripcion:"Un colectivo",tipo:new TipoColectivo({nombre:"FUNDACION"})})
 
 const datosValidos = (overrides = {}) => ({
   titulo: "Desarrollo Web",

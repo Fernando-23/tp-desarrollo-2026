@@ -3,6 +3,7 @@ import { NotFoundError } from '../../domain/errors/NotFoundError';
 //import {DomainError} from '../domain/errors/DomainError';
 import {describe,jest,test,expect} from '@jest/globals';
 import { DomainError } from '../../domain/errors/DomainError';
+import { TipoColectivo } from '../../domain/TipoColectivo';
 
 
 describe('ColectivoService', () => {
@@ -14,11 +15,11 @@ describe('ColectivoService', () => {
             const nuevoColectivo = {
                 nombre: 'Colectivo de prueba sin ubicacion',
                 descripcion: 'Descripcion de colectivo sin ubicacion',
-                tipo: { nombre: 'FUNDACION' },
+                tipo: 'FUNDACION',
             };
 
             const mockTipoColectivoRepo = {
-                findByNombre: jest.fn().mockResolvedValue({nombre:'FUNDACION'})
+                findByNombre: jest.fn().mockResolvedValue(new TipoColectivo({nombre:'FUNDACION'}))
             }
 
             const mockColectivoRepo = {
@@ -31,6 +32,7 @@ describe('ColectivoService', () => {
             const colectivo = await colectivoService.cargarColectivo(nuevoColectivo)
 
             // ------------- assert
+            expect(mockTipoColectivoRepo.findByNombre).toHaveBeenCalledWith('FUNDACION');
             expect(colectivo.nombre).toBe('Colectivo de prueba sin ubicacion');
             expect(colectivo.pais).toBeNull();
             expect(colectivo.provincia).toBeNull();
