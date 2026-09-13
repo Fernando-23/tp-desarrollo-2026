@@ -1,5 +1,5 @@
 import {DatosIdentificacionRequeridosError} from './errors/DatosIdentificacionRequeridosError.js';
-
+import { randomUUID } from 'node:crypto';
 export class PersonaColaboradora {
   constructor({
     id,
@@ -19,7 +19,7 @@ export class PersonaColaboradora {
       throw new DatosIdentificacionRequeridosError();
     }
 
-    this.id = id;
+    this.id = id ?? randomUUID();
     this.nombreFantasia = nombreFantasia;
     this.nombre = nombre;
     this.apellido = apellido;
