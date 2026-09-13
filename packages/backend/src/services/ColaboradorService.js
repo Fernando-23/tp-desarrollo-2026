@@ -25,6 +25,4 @@ export class ColaboradorService {
     async obtenerTodosLosColaboradores() {
         return await this.colaboradorRepository.findAll();
     }
-
-
 }

@@ -5,8 +5,9 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest",
-    "test:domain": "cross-env NODE_OPTIONS=--experimental-vm-modules jest src/tests/domain"
+    "test": "npx --node-options=--experimental-vm-modules jest",
+    "test:domain": "cross-env NODE_OPTIONS=--experimental-vm-modules jest src/tests/domain",
+    "test:services": "npx --node-options=--experimental-vm-modules jest src/tests/services"
   },
   "keywords": [],
   "author": "",
@@ -27,6 +28,7 @@
     "transform": {}
   },
   "devDependencies": {
-    "cross-env": "^10.1.0"
+    "cross-env": "^10.1.0",
+    "jest": "^27.5.1"
   }
 }
