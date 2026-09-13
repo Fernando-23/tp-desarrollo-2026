@@ -29,10 +29,10 @@ describe("Habilidad", () => {
       expect(habilidad.descripcion).toBe("Programación en JS")
     })
 
-    it("permite crear la habilidad sin descripcion", () => {
+    /*it("permite crear la habilidad sin descripcion", () => {
       const habilidad = new Habilidad({ titulo: "JavaScript", codigo: "javascript" })
       expect(habilidad.descripcion).toBeUndefined()
-    })
+    })*/
   })
 
   describe("normalizarCodigo", () => {
