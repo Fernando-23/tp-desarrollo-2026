@@ -32,7 +32,7 @@ export class ColaboracionRepository {
     }
 
     async findByColaboradorId(colaboradorId) {
-        return this.colaboracionesDb.filter(c => c.personaColaboradora.id === parseInt(colaboradorId));
+        return this.colaboracionesDb.filter(c => c.personaColaboradora.id === colaboradorId);
     }
 
     async delete(id) {
