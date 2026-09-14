@@ -67,6 +67,58 @@ describe('ColaboradorService', () => {
 
             expect(mockColaboradorRepo.save).not.toHaveBeenCalled();
         });
+
+        test('Se crea un colaborador con habilidades, resolviendo cada codigo', async () => {
+            // ------------- arrange
+            const habilidadFalsa = { codigo: 'desarrollador', titulo: 'Desarrollador' };
+
+            const mockColaboradorRepo = {
+                save: jest.fn(async (colaborador) => colaborador),
+            };
+            const mockHabilidadService = {
+                buscarPorCodigo: jest.fn().mockResolvedValue(habilidadFalsa),
+            };
+
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {}, mockHabilidadService);
+
+            const datos = {
+                nombreFantasia: 'DevCoder',
+                habilidades: ['desarrollador'],
+            };
+
+            // ------------- act
+            const colaborador = await colaboradorService.crearColaborador(datos);
+
+            // ------------- assert
+            expect(mockHabilidadService.buscarPorCodigo).toHaveBeenCalledWith('desarrollador');
+            expect(colaborador.habilidades).toEqual([habilidadFalsa]);
+            expect(mockColaboradorRepo.save).toHaveBeenCalledTimes(1);
+        });
+
+        test('propaga NotFoundError si una habilidad no existe', async () => {
+            // ------------- arrange
+            const mockColaboradorRepo = { save: jest.fn() };
+            const mockHabilidadService = {
+                buscarPorCodigo: jest.fn().mockRejectedValue(new NotFoundError('Habilidad no encontrada')),
+            };
+
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {}, mockHabilidadService);
+
+            const datos = {
+                nombreFantasia: 'DevCoder',
+                habilidades: ['codigo-inexistente'],
+            };
+
+            // ------------- act & assert
+            await expect(
+                colaboradorService.crearColaborador(datos)
+            ).rejects.toThrow(NotFoundError);
+
+            expect(mockColaboradorRepo.save).not.toHaveBeenCalled();
+        });
+
+
+
     });
 
     describe('obtenerColaboradorPorId', () => {
