@@ -3,14 +3,21 @@ import { PersonaColaboradora } from '../domain/PersonaColaboradora.js';
 
 
 export class ColaboradorService {
-    constructor(colaboradorRepository, colaboracionRepository, proyectoRepository) {
+    constructor(colaboradorRepository, colaboracionRepository, proyectoRepository,habilidadService) {
         this.colaboradorRepository = colaboradorRepository;
         this.colaboracionRepository = colaboracionRepository;
         this.proyectoRepository = proyectoRepository;
+        this.habilidadService = habilidadService;
     }
 
     async crearColaborador(datos) {
-        const nuevoColaborador = new PersonaColaboradora(datos);
+        const { habilidades: codigosHabilidades = [], ...resto } = datos;
+
+        const habilidades = await Promise.all(
+            codigosHabilidades.map((codigo) => this.habilidadService.buscarPorCodigo(codigo))
+        );
+
+        const nuevoColaborador = new PersonaColaboradora({ ...resto, habilidades });
         return await this.colaboradorRepository.save(nuevoColaborador);
     }
 
