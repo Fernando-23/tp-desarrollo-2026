@@ -3,10 +3,8 @@ import { PersonaColaboradora } from '../domain/PersonaColaboradora.js';
 
 
 export class ColaboradorService {
-    constructor(colaboradorRepository, colaboracionRepository, proyectoRepository,habilidadService) {
+    constructor(colaboradorRepository, habilidadService) {
         this.colaboradorRepository = colaboradorRepository;
-        this.colaboracionRepository = colaboracionRepository;
-        this.proyectoRepository = proyectoRepository;
         this.habilidadService = habilidadService;
     }
 
@@ -31,5 +29,17 @@ export class ColaboradorService {
 
     async obtenerTodosLosColaboradores() {
         return await this.colaboradorRepository.findAll();
+    }
+
+    async agregarCuenta(id, cuentaData) {
+        const colaborador = await this.obtenerColaboradorPorId(id);
+        colaborador.agregarCuenta(cuentaData);
+        return await this.colaboradorRepository.save(colaborador);
+    }
+
+    async eliminarCuenta(id, nombreUsuario, tipo) {
+        const colaborador = await this.obtenerColaboradorPorId(id);
+        colaborador.eliminarCuenta(nombreUsuario, tipo);
+        return await this.colaboradorRepository.save(colaborador);
     }
 }

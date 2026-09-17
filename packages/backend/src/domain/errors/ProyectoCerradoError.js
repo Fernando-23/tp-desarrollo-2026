@@ -1,7 +1,7 @@
-import {DomainError} from './DomainError.js';
+import {ConflictError} from './ConflictError.js';
 
-export class ProyectoCerradoError extends DomainError {
+export class ProyectoCerradoError extends ConflictError {
   constructor(proyectoId) {
-    super(`El proyecto ${proyectoId} está cerrado y no admite nuevas colaboraciones`);
+    super(`No se puede anotar al colaborador: el proyecto con id ${proyectoId} se encuentra cerrado.`);
   }
 }
