@@ -11,6 +11,7 @@ export const crearColaboradorRoutes = (services) => {
     router.post("/", controller.crear);
     router.get("/:id", controller.obtenerPorId);
     router.get("/", controller.listarTodos);
+    router.patch("/:id", controller.actualizar);
 
     // Rutas de cuentas de la persona colaboradora
     router.post("/:id/cuentas", controller.agregarCuenta);

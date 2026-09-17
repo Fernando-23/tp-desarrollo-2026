@@ -1,7 +1,7 @@
 import express from "express";
 import { crearProyectoRoutes } from "./proyectoRoutes.js";
 import { crearColaboradorRoutes } from "./ColaboradorRoutes.js";
-import { crearColaboracionRoutes } from "./colaboracionRoutes.js";
+import { crearColaboracionRoutes } from "./ColaboracionRoutes.js";
 import { crearHealthRoutes } from "./HealthRoutes.js";
 import { crearColectivoRoutes } from "./ColectivoRouter.js";
 import { crearHabilidadRoutes } from "./habilidadRouter.js";

@@ -31,6 +31,12 @@ export class ColaboradorService {
         return await this.colaboradorRepository.findAll();
     }
 
+    async actualizarColaborador(id, datosActualizacion) {
+        const colaborador = await this.obtenerColaboradorPorId(id);
+        colaborador.actualizarDatos(datosActualizacion);
+        return await this.colaboradorRepository.save(colaborador);
+    }
+
     async agregarCuenta(id, cuentaData) {
         const colaborador = await this.obtenerColaboradorPorId(id);
         colaborador.agregarCuenta(cuentaData);
