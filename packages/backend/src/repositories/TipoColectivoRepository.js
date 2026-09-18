@@ -1,7 +1,7 @@
 import { TipoColectivo } from "../domain/TipoColectivo.js";
 
 //nomas para testear
-const TIPOS_INICIALES = ["FUNDACION","ASOCIACION_BARRIAL","ONG","ASAMBLEA"];
+const TIPOS_INICIALES = ["fundacion","asociacion_barrial","ong","asamblea"];
 
 export class TipoColectivoRepository{
     constructor(){

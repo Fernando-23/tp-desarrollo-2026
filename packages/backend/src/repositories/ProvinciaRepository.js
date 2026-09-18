@@ -1,9 +1,9 @@
 const NOMBRES_INICIALES = [
-    "buenos-aires", "caba", "catamarca", "chaco", "chubut", "cordoba",
-    "corrientes", "entre-rios", "formosa", "jujuy", "la-pampa", "la-rioja",
-    "mendoza", "misiones", "neuquen", "rio-negro", "salta", "san-juan",
-    "san-luis", "santa-cruz", "santa-fe", "santiago-del-estero",
-    "tierra-del-fuego", "tucuman",];
+    "buenos_aires", "caba", "catamarca", "chaco", "chubut", "cordoba",
+    "corrientes", "entre_rios", "formosa", "jujuy", "la_pampa", "la_rioja",
+    "mendoza", "misiones", "neuquen", "rio_negro", "salta", "san_juan",
+    "san_luis", "santa_cruz", "santa_fe", "santiago_del_estero",
+    "tierra_del_fuego", "tucuman",];
 //para probar nomas, en un futuro cuando conectemos con db vuela
 
 

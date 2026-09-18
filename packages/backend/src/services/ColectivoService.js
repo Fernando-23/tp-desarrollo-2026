@@ -14,6 +14,7 @@ export class ColectivoService {
 
     async cargarColectivo(datosColectivo) {
         const {pais,provincia,tipo,...resto} = datosColectivo;
+        
 
         const tipoInstancia = await this._chequearTipo(tipo);
         const paisInstancia = await this._chequearPais(pais)
@@ -50,8 +51,10 @@ export class ColectivoService {
     async _chequearPais(nombrePais){
         if (!nombrePais) 
             return null;
+        
+        const nombreNormalizado = nombrePais._normalizar(nombrePais)
     
-        const pais = await this.paisRepository.findByNombre(nombrePais);
+        const pais = await this.paisRepository.findByNombre(nombreNormalizado);
         if (!pais) 
             throw new NotFoundError(`No se encontró el pais "${nombrePais}"`);
 
@@ -61,13 +64,23 @@ export class ColectivoService {
     async _chequearProvincia(nombreProvincia){
         if (!nombreProvincia) 
             return null;
-    
-        const provincia = await this.provinciaRepository.findByNombre(nombreProvincia);
+
+        const nombreNormalizado = nombreProvincia._normalizar(nombreProvincia)
+
+        const provincia = await this.provinciaRepository.findByNombre(nombreNormalizado);
         if (!provincia) 
             throw new NotFoundError(`No se encontró la provincia "${nombreProvincia}"`);
 
         return provincia;
     }
 
+    async _normalizar(string){
+        return string
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, '_');
+    }
 
 }
