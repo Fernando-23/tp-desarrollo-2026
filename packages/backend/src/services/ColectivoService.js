@@ -1,28 +1,28 @@
 import { Colectivo } from '../domain/Colectivo.js';
 import { NotFoundError } from '../domain/errors/NotFoundError.js';
 import { DomainError } from '../domain/errors/DomainError.js';
-import { Pais } from '../domain/Pais.js';
-import { Provincia } from '../domain/Provincia.js';
 
 
 export class ColectivoService {
 
-    constructor(colectivoRepository,tipoColectivoRepository) {
+    constructor(colectivoRepository,tipoColectivoRepository,paisRepository,provinciaRepository) {
         this.colectivoRepository = colectivoRepository;
         this.tipoColectivoRepository = tipoColectivoRepository;
+        this.paisRepository = paisRepository
+        this.provinciaRepository = provinciaRepository
     }
 
     async cargarColectivo(datosColectivo) {
         const {pais,provincia,tipo,...resto} = datosColectivo;
 
         const tipoInstancia = await this._chequearTipo(tipo);
-
+        const paisInstancia = await this._chequearPais(pais)
+        const provinciaInstancia = await this._chequearProvincia(provincia)
 
         const colectivo = new Colectivo({
             ...resto,
-
-            pais: pais ? new Pais({ nombre: pais }) : null,
-            provincia: provincia ? new Provincia({ nombre: provincia }) : null,
+            pais: pais ? paisInstancia : null,
+            provincia: provincia ? provinciaInstancia : null,
             tipo: tipoInstancia,
         })
 
@@ -46,5 +46,28 @@ export class ColectivoService {
             throw new NotFoundError(`No se encontró el tipo de colectivo "${nombreTipo}"`);
         return tipo;
     }
+
+    async _chequearPais(nombrePais){
+        if (!nombrePais) 
+            return null;
+    
+        const pais = await this.paisRepository.findByNombre(nombrePais);
+        if (!pais) 
+            throw new NotFoundError(`No se encontró el pais "${nombrePais}"`);
+
+        return pais;
+    }
+
+    async _chequearProvincia(nombreProvincia){
+        if (!nombreProvincia) 
+            return null;
+    
+        const provincia = await this.provinciaRepository.findByNombre(nombreProvincia);
+        if (!provincia) 
+            throw new NotFoundError(`No se encontró la provincia "${nombreProvincia}"`);
+
+        return provincia;
+    }
+
 
 }

@@ -22,6 +22,8 @@ import { ColaboradorService } from "./services/ColaboradorService.js";
 import { ColaboracionService } from "./services/ColaboracionService.js";
 import { ColectivoService } from "./services/ColectivoService.js";
 import { HabilidadService } from "./services/HabilidadServices.js";
+import { PaisRepository } from "./repositories/PaisRepository.js";
+import { ProvinciaRepository } from "./repositories/ProvinciaRepository.js";
 
 const app = express();
 
@@ -36,9 +38,10 @@ const colaboracionRepository = new ColaboracionRepository();
 const colectivoRepository = new ColectivoRepository();
 const tipoColectivoRepository = new TipoColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
+const paisRepository = new PaisRepository()
+const provinciaRepository = new ProvinciaRepository
 
-
-const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository);
+const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository,paisRepository,provinciaRepository);
 
 const habilidadService = new HabilidadService(habilidadRepository);
 
