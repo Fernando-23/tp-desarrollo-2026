@@ -5,7 +5,7 @@ import { crearRoutes } from "./routes/index.js";
 import { generarSwagger } from "./config/swagger.js";
 
 // Importa y ejecuta el registro de cada entidad en el registry compartido
-import "./docs/proyectoDocs.js";
+import "./docs/ProyectoDocs.js";
 import "./docs/ColaboradorDocs.js";
 
 // Repositories
@@ -21,7 +21,7 @@ import { ProyectoService } from "./services/ProyectoService.js";
 import { ColaboradorService } from "./services/ColaboradorService.js";
 import { ColaboracionService } from "./services/ColaboracionService.js";
 import { ColectivoService } from "./services/ColectivoService.js";
-import { HabilidadService } from "./services/HabilidadServices.js";
+import { HabilidadService } from "./services/HabilidadService.js";
 import { PaisRepository } from "./repositories/PaisRepository.js";
 import { ProvinciaRepository } from "./repositories/ProvinciaRepository.js";
 
