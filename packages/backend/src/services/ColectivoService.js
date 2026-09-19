@@ -15,7 +15,6 @@ export class ColectivoService {
     async cargarColectivo(datosColectivo) {
         const {pais,provincia,tipo,...resto} = datosColectivo;
         
-
         const tipoInstancia = await this._chequearTipo(tipo);
         const paisInstancia = await this._chequearPais(pais)
         const provinciaInstancia = await this._chequearProvincia(provincia)
@@ -41,8 +40,9 @@ export class ColectivoService {
     async _chequearTipo(nombreTipo) {
         if (!nombreTipo) 
             throw new DomainError("El colectivo debe tener un tipo");
-    
-        const tipo = await this.tipoColectivoRepository.findByNombre(nombreTipo);
+        
+        const nombreNormalizado = this._normalizar(nombreTipo)
+        const tipo = await this.tipoColectivoRepository.findByNombre(nombreNormalizado);
         if (!tipo) 
             throw new NotFoundError(`No se encontró el tipo de colectivo "${nombreTipo}"`);
         return tipo;
@@ -52,7 +52,7 @@ export class ColectivoService {
         if (!nombrePais) 
             return null;
         
-        const nombreNormalizado = nombrePais._normalizar(nombrePais)
+        const nombreNormalizado = this._normalizar(nombrePais)
     
         const pais = await this.paisRepository.findByNombre(nombreNormalizado);
         if (!pais) 
@@ -61,20 +61,21 @@ export class ColectivoService {
         return pais;
     }
 
+
     async _chequearProvincia(nombreProvincia){
         if (!nombreProvincia) 
             return null;
 
-        const nombreNormalizado = nombreProvincia._normalizar(nombreProvincia)
+        const nombreNormalizado = this._normalizar(nombreProvincia)
 
         const provincia = await this.provinciaRepository.findByNombre(nombreNormalizado);
         if (!provincia) 
-            throw new NotFoundError(`No se encontró la provincia "${nombreProvincia}"`);
+            throw new NotFoundError(`No se encontró la provincia "${nombreNormalizado}"`);
 
         return provincia;
     }
 
-    async _normalizar(string){
+    _normalizar(string){
         return string
         .trim()
         .toLowerCase()

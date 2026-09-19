@@ -1,22 +1,11 @@
-const NOMBRES_INICIALES = ["argentina"]
+import { Dataloader } from "./Dataloader.js";
 
 export class PaisRepository{
     constructor(){
-        this.paises = NOMBRES_INICIALES;
+        this.paises = Dataloader.cargarPaises();
     }
 
-    async save(pais) {
-        const index = this.paises.findIndex(p => p.nombre === pais.nombre); 
-        if (index >= 0) {
-            this.paises[index] = pais;
-        
-        } else {
-            this.paises.push(pais);
-        }
-        return pais;
-    }
-
-    async findByNombre(nombre) {
-        return this.paises.find(p => p.id === nombre);
+    async findByNombre(nombreNormalizado) {
+        return this.paises.find(p => p.nombre === nombreNormalizado)?? null;
     }
 }
