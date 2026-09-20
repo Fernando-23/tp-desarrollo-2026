@@ -1,6 +1,6 @@
 import { Habilidad } from "../domain/Habilidad.js";
-import { ConflictError } from "../errors/ConflictError.js";
-import { NotFoundError } from "../errors/NotFoundError.js";
+import { ConflictError } from "../domain/errors/ConflictError.js";
+import { NotFoundError } from "../domain/errors/NotFoundError.js";
 
 export class HabilidadService {
   constructor(habilidadRepository) {

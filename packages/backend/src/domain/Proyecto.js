@@ -19,6 +19,7 @@ export class Proyecto {
     modalidadesColaboracion = [],
     colectivo,
     habilidadesRequeridas = [],
+    fechaLimite,
   }) {
     if (!titulo) throw new DomainError('El proyecto debe tener un título');
     if (!descripcion) throw new DomainError('El proyecto debe tener una descripción');
@@ -37,6 +38,14 @@ export class Proyecto {
     }
     if (!colectivo || !(colectivo instanceof (Colectivo))) throw new DomainError('El proyecto debe pertenecer a un colectivo');
 
+    const fechaLimiteInstancia = fechaLimite instanceof Date ? fechaLimite : new Date(fechaLimite);
+    if (!fechaLimite || isNaN(fechaLimiteInstancia.getTime())) {
+      throw new DomainError('El proyecto debe tener una fecha límite válida');
+    }
+    if (fechaLimiteInstancia <= new Date()) {
+      throw new DomainError('La fecha límite debe ser posterior a la fecha actual');
+    }
+
     this.id = id ?? randomUUID();
     this.titulo = titulo;
     this.descripcion = descripcion;
@@ -45,16 +54,16 @@ export class Proyecto {
     this.modalidadesColaboracion = modalidadesColaboracion;
     this.estado = EstadoProyecto.PUBLICADO;
     this.fechaAlta = new Date();
+    this.fechaLimite = fechaLimiteInstancia;
     this.fechaCierre = null;
     this.colectivo = colectivo;
-    this.habilidadesRequeridas = habilidadesRequeridas; // Instancias de Habilidad
+    this.habilidadesRequeridas = habilidadesRequeridas;
     this.colaboraciones = [];
   }
 
   estaCerrado() {
     return this.estado === EstadoProyecto.CERRADO;
   }
-
 
   anotarColaborador(personaColaboradora) {
     if (this.estaCerrado()) {
@@ -67,10 +76,8 @@ export class Proyecto {
 
     const colaboracion = new Colaboracion({ personaColaboradora, proyecto: this, fechaInscripcion: new Date()});
 
-    // Sincronizacion
     this._agregarColaboracion(colaboracion);
     personaColaboradora._agregarColaboracion(colaboracion);
-
 
     return colaboracion;
   }
@@ -87,4 +94,3 @@ export class Proyecto {
     this.fechaCierre = new Date();
   }
 }
-
