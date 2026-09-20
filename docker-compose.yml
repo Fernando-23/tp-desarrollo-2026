@@ -1,0 +1,10 @@
+services:
+  backend:
+    image: backend
+    environment:
+      - SERVER_PORT=${SERVER_PORT}
+    build:
+      context: .
+      dockerfile: packages/backend/Dockerfile
+    ports:
+      - "${SERVER_PORT}:${SERVER_PORT}"
