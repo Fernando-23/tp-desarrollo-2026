@@ -1,4 +1,6 @@
 import {DatosIdentificacionRequeridosError} from './errors/DatosIdentificacionRequeridosError.js';
+import {Cuenta} from './Cuenta.js'
+import {TipoCuenta} from './enums/TipoCuenta.js';
 import { randomUUID } from 'node:crypto';
 export class PersonaColaboradora {
   constructor({
@@ -25,7 +27,7 @@ export class PersonaColaboradora {
     this.apellido = apellido;
     this.pronombres = pronombres;
     this.presentacion = presentacion;
-    this.cuentas = cuentas; // Instancias de Cuenta
+    this.cuentas = cuentas.map(c => c instanceof Cuenta ? c : new Cuenta(c));
     this.habilidades = habilidades; // Instancias de Habilidad
     this.colaboraciones = [];
   }
@@ -40,8 +42,56 @@ export class PersonaColaboradora {
     }
 
     return this.habilidades.some((h) =>
-        habilidadesRequeridas.some((req) => req.id === h.id)
+        habilidadesRequeridas.some((req) => req.codigo === h.codigo)
     );
+  }
+
+  // Métodos de negocio para cuentas (Agregar, Modificar, Eliminar)
+  agregarCuenta(cuentaData) {
+      const nuevaCuenta = new Cuenta(cuentaData);
+      const existe = this.cuentas.some(c => c.tipo === nuevaCuenta.tipo && c.nombreUsuario === nuevaCuenta.nombreUsuario);
+      if (existe) {
+          throw new Error('La cuenta ya se encuentra registrada para este colaborador.');
+      }
+      this.cuentas.push(nuevaCuenta);
+  }
+
+  eliminarCuenta(nombreUsuario, tipo) {
+      const index = this.cuentas.findIndex(c => c.nombreUsuario === nombreUsuario && c.tipo === tipo);
+      if (index === -1) {
+          throw new Error('La cuenta especificada no existe.');
+      }
+      this.cuentas.splice(index, 1);
+  }
+
+  modificarCuenta(nombreUsuarioViejo, tipoViejo, nuevosDatos) {
+      const cuenta = this.cuentas.find(c => c.nombreUsuario === nombreUsuarioViejo && c.tipo === tipoViejo);
+      if (!cuenta) {
+          throw new Error('La cuenta a modificar no fue encontrada.');
+      }
+      if (nuevosDatos.nombreUsuario) cuenta.nombreUsuario = nuevosDatos.nombreUsuario;
+      if (nuevosDatos.tipo) {
+          if (!Object.values(TipoCuenta).includes(nuevosDatos.tipo)) {
+              throw new Error(`Tipo de cuenta inválido: ${nuevosDatos.tipo}`);
+          }
+          cuenta.tipo = nuevosDatos.tipo;
+      }
+  }
+
+  actualizarDatos({ nombreFantasia, nombre, apellido, pronombres, presentacion }) {
+      if (nombreFantasia !== undefined) this.nombreFantasia = nombreFantasia;
+      if (nombre !== undefined) this.nombre = nombre;
+      if (apellido !== undefined) this.apellido = apellido;
+      if (pronombres !== undefined) this.pronombres = pronombres;
+      if (presentacion !== undefined) this.presentacion = presentacion;
+
+       const tieneNombreFantasia = !!this.nombreFantasia;
+      const tieneNombreCompleto = !!this.nombre && !!this.apellido;
+      const tieneCuenta = this.cuentas.length > 0;
+
+       if (!tieneNombreFantasia && !tieneNombreCompleto && !tieneCuenta) {
+          throw new Error('La persona colaboradora no puede quedarse sin datos de identificación.');
+      }
   }
 
   // Lo invoca el Service de Colaboracion al anotar, no se usa desde afuera del dominio.

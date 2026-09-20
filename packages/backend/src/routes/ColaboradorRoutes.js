@@ -8,15 +8,14 @@ export const crearColaboradorRoutes = (services) => {
     const controller = new ColaboradorController(
         services.colaboradorService, services.colaboracionService);
 
-    // Colaborador
     router.post("/", controller.crear);
     router.get("/:id", controller.obtenerPorId);
     router.get("/", controller.listarTodos);
+    router.patch("/:id", controller.actualizar);
 
-    // Colaboraciones
-    router.post("/:personaId/colaboraciones", controller.anotarAProyecto);
-    router.get("/:personaId/colaboraciones", controller.obtenerColaboraciones);
-    router.get("/colaboraciones/todas", controller.listarTodasLasColaboraciones);
-
+    // Rutas de cuentas de la persona colaboradora
+    router.post("/:id/cuentas", controller.agregarCuenta);
+    router.delete("/:id/cuentas/:tipo/:nombreUsuario", controller.eliminarCuenta);
+    
     return router;
 };

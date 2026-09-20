@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
-
+import { cuentaSchema } from './CuentaSchema.js';
 extendZodWithOpenApi(z);
 
 export const personaColaboradoraSchema = z.object({
@@ -9,10 +9,14 @@ export const personaColaboradoraSchema = z.object({
     apellido: z.string().optional().openapi({ example: "Pérez" }),
     pronombres: z.array(z.string()).optional().openapi({ example: ["él", "ella"] }),
     presentacion: z.string().optional().openapi({ example: "Desarrollador backend junior con pasión por el open source." }),
-    cuentas: z.array(z.any()).optional(),
+    cuentas: z.array(cuentaSchema).optional().default([]),
     habilidades: z.array(z.any()).optional()
 }).strict();
 
-export const colaboracionRequestSchema = z.object({
-    proyectoId: z.string().openapi({ example: "1710000000000" })
+export const actualizarColaboradorSchema = z.object({
+    nombreFantasia: z.string().optional().openapi({ example: "DevCoder Pro" }),
+    nombre: z.string().optional().openapi({ example: "Juan Carlos" }),
+    apellido: z.string().optional().openapi({ example: "Pérez Gómez" }),
+    pronombres: z.array(z.string()).optional(),
+    presentacion: z.string().optional()
 }).strict();
