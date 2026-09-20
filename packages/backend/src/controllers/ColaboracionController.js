@@ -1,7 +1,7 @@
 import { colaboracionRequestSchema } from "../schemas/ColaboracionSchema.js";
 import { ColaboracionMapper } from "../mappers/ColaboracionMapper.js";
-import { NotFoundError } from "../errors/NotFoundError.js";
-import { ConflictError } from "../errors/ConflictError.js";
+import { NotFoundError } from "../domain/errors/NotFoundError.js";
+import { ConflictError } from "../domain/errors/ConflictError.js";
 
 export class ColaboracionController {
     constructor(colaboracionService) {
