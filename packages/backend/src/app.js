@@ -5,7 +5,7 @@ import { crearRoutes } from "./routes/index.js";
 import { generarSwagger } from "./config/swagger.js";
 
 // Importa y ejecuta el registro de cada entidad en el registry compartido
-import "./docs/proyectoDocs.js";
+import "./docs/ProyectoDocs.js";
 import "./docs/ColaboradorDocs.js";
 
 // Repositories
@@ -21,7 +21,9 @@ import { ProyectoService } from "./services/ProyectoService.js";
 import { ColaboradorService } from "./services/ColaboradorService.js";
 import { ColaboracionService } from "./services/ColaboracionService.js";
 import { ColectivoService } from "./services/ColectivoService.js";
-import { HabilidadService } from "./services/HabilidadServices.js";
+import { HabilidadService } from "./services/HabilidadService.js";
+import { PaisRepository } from "./repositories/PaisRepository.js";
+import { ProvinciaRepository } from "./repositories/ProvinciaRepository.js";
 
 const app = express();
 
@@ -36,9 +38,11 @@ const colaboracionRepository = new ColaboracionRepository();
 const colectivoRepository = new ColectivoRepository();
 const tipoColectivoRepository = new TipoColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
+const paisRepository = new PaisRepository()
+const provinciaRepository = new ProvinciaRepository
 
+const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository,paisRepository,provinciaRepository);
 
-const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository);
 const habilidadService = new HabilidadService(habilidadRepository);
 
 const colaboradorService = new ColaboradorService(

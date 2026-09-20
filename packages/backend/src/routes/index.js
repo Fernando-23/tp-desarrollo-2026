@@ -1,10 +1,10 @@
 import express from "express";
-import { crearProyectoRoutes } from "./proyectoRoutes.js";
+import { crearProyectoRoutes } from "./ProyectoRoutes.js";
 import { crearColaboradorRoutes } from "./ColaboradorRoutes.js";
 import { crearColaboracionRoutes } from "./ColaboracionRoutes.js";
 import { crearHealthRoutes } from "./HealthRoutes.js";
-import { crearColectivoRoutes } from "./ColectivoRouter.js";
-import { crearHabilidadRoutes } from "./habilidadRouter.js";
+import { crearColectivoRoutes } from "./ColectivoRoutes.js";
+import { crearHabilidadRoutes } from "./HabilidadRoutes.js";
 
 // Resto de archivos Routes 
 
