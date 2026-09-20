@@ -20,6 +20,7 @@ const datosValidos = (overrides = {}) => ({
   cantidadHoras: 10,
   modalidadesColaboracion: [modalidadValida],
   colectivo: colectivoFake,
+  fechaLimite: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
   ...overrides,
 })
 
@@ -59,6 +60,20 @@ describe("Proyecto", () => {
     it("lanza DomainError si no se provee un colectivo", () => {
       expect(() => new Proyecto(datosValidos({ colectivo: undefined }))).toThrow("El proyecto debe pertenecer a un colectivo")
     })
+
+    it("lanza DomainError si falta la fecha límite", () => {
+      expect(() => new Proyecto(datosValidos({ fechaLimite: undefined }))).toThrow("El proyecto debe tener una fecha límite válida")
+    })
+
+    it("lanza DomainError si la fecha límite no es una fecha válida", () => {
+      expect(() => new Proyecto(datosValidos({ fechaLimite: "no-es-una-fecha" }))).toThrow("El proyecto debe tener una fecha límite válida")
+    })
+
+    it("lanza DomainError si la fecha límite es anterior a la fecha actual", () => {
+      const ayer = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      expect(() => new Proyecto(datosValidos({ fechaLimite: ayer }))).toThrow("La fecha límite debe ser posterior a la fecha actual")
+    })
+    
   })
 
   describe("creación válida", () => {

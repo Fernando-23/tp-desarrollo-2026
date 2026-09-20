@@ -1,6 +1,6 @@
 import { HabilidadService } from '../../services/HabilidadService.js';
-import { ConflictError } from '../../errors/ConflictError.js';
-import { NotFoundError } from '../../errors/NotFoundError.js';
+import { ConflictError } from '../../domain/errors/ConflictError.js';
+import { NotFoundError } from '../../domain/errors/NotFoundError.js';
 import { describe, jest, test, expect } from '@jest/globals';
 
 describe('HabilidadService', () => {
@@ -15,18 +15,18 @@ describe('HabilidadService', () => {
 
             const habilidadService = new HabilidadService(mockHabilidadRepo);
 
-            const datos = { 
-                titulo: 'Desarrollo Web React', 
-                descripcion: 'Frontend con React' 
+            const datos = {
+                titulo: 'Desarrollo Web React',
+                descripcion: 'Frontend con React'
             };
 
             // ------------- act
             const habilidad = await habilidadService.crearHabilidad(datos);
 
             // ------------- assert
-            expect(mockHabilidadRepo.buscarPorCodigo).toHaveBeenCalledWith('desarrollo-web-react');
+            expect(mockHabilidadRepo.buscarPorCodigo).toHaveBeenCalledWith('desarrollo_web_react');
             expect(habilidad.titulo).toBe('Desarrollo Web React');
-            expect(habilidad.codigo).toBe('desarrollo-web-react');
+            expect(habilidad.codigo).toBe('desarrollo_web_react');
             expect(mockHabilidadRepo.agregarHabilidad).toHaveBeenCalledTimes(1);
         });
 
@@ -39,20 +39,21 @@ describe('HabilidadService', () => {
 
             const habilidadService = new HabilidadService(mockHabilidadRepo);
 
-            const datos = { 
-                titulo: '  Programación Ágil  ', 
-                descripcion: 'Metodologías ágiles' };
+            const datos = {
+                titulo: '  Programación Ágil  ',
+                descripcion: 'Metodologías ágiles'
+            };
 
             // ------------- act
             const habilidad = await habilidadService.crearHabilidad(datos);
 
             // ------------- assert
-            expect(habilidad.codigo).toBe('programacion-agil');
+            expect(habilidad.codigo).toBe('programacion_agil');
         });
 
         test('lanza ConflictError si ya existe una habilidad con ese código', async () => {
             // ------------- arrange
-            const habilidadExistente = { codigo: 'desarrollo-web-react' };
+            const habilidadExistente = { codigo: 'desarrollo_web_react' };
             const mockHabilidadRepo = {
                 buscarPorCodigo: jest.fn().mockResolvedValue(habilidadExistente),
                 agregarHabilidad: jest.fn(),
@@ -60,9 +61,10 @@ describe('HabilidadService', () => {
 
             const habilidadService = new HabilidadService(mockHabilidadRepo);
 
-            const datos = { 
-                titulo: 'Desarrollo Web React', 
-                descripcion: 'Frontend con React' };
+            const datos = {
+                titulo: 'Desarrollo Web React',
+                descripcion: 'Frontend con React'
+            };
 
             // ------------- act y assert
             await expect(
@@ -94,9 +96,10 @@ describe('HabilidadService', () => {
     describe('buscarPorCodigo', () => {
         test('devuelve la habilidad cuando existe', async () => {
             // ------------- arrange
-            const habilidadFalsa = { 
-                codigo: 'react', 
-                titulo: 'React' };
+            const habilidadFalsa = {
+                codigo: 'react',
+                titulo: 'React'
+            };
             const mockHabilidadRepo = {
                 buscarPorCodigo: jest.fn().mockResolvedValue(habilidadFalsa),
             };
