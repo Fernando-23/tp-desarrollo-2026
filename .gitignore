@@ -2,3 +2,10 @@ node_modules/
 /packages/**/node_modules/
 /packages/**/node_modules/
 .env
+
+# IDEs comunes
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj

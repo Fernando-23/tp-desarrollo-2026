@@ -21,8 +21,8 @@ export class ColectivoService {
 
         const colectivo = new Colectivo({
             ...resto,
-            pais: pais ? paisInstancia : null,
-            provincia: provincia ? provinciaInstancia : null,
+            pais: paisInstancia,
+            provincia: provinciaInstancia,
             tipo: tipoInstancia,
         })
 
@@ -70,7 +70,7 @@ export class ColectivoService {
 
         const provincia = await this.provinciaRepository.findByNombre(nombreNormalizado);
         if (!provincia) 
-            throw new NotFoundError(`No se encontró la provincia "${nombreNormalizado}"`);
+            throw new NotFoundError(`No se encontró la provincia "${nombreProvincia}"`);
 
         return provincia;
     }
