@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { registry } from '../config/swagger.js';
 import { cuentaSchema } from '../schemas/CuentaSchema.js';
 import { personaColaboradoraSchema, actualizarColaboradorSchema } from '../schemas/ColaboradorSchema.js';
-import { colaboracionRequestSchema } from '../schemas/colaboracionSchema.js';
+import { colaboracionRequestSchema } from '../schemas/ColaboracionSchema.js';
 
 const cuentaSchemaDoc = registry.register('Cuenta', cuentaSchema);
 const personaColaboradoraSchemaDoc = registry.register('PersonaColaboradora', personaColaboradoraSchema);

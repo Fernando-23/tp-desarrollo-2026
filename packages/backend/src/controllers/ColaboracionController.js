@@ -1,4 +1,4 @@
-import { colaboracionRequestSchema } from "../schemas/ColaboradorSchema.js";
+import { colaboracionRequestSchema } from "../schemas/ColaboracionSchema.js";
 import { ColaboracionMapper } from "../mappers/ColaboracionMapper.js";
 import { NotFoundError } from "../errors/NotFoundError.js";
 import { ConflictError } from "../errors/ConflictError.js";
