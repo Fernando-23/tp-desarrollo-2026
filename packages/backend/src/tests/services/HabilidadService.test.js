@@ -1,4 +1,4 @@
-import { HabilidadService } from '../../services/HabilidadServices.js';
+import { HabilidadService } from '../../services/HabilidadService.js';
 import { ConflictError } from '../../errors/ConflictError.js';
 import { NotFoundError } from '../../errors/NotFoundError.js';
 import { describe, jest, test, expect } from '@jest/globals';

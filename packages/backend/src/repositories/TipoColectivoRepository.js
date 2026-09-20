@@ -1,11 +1,8 @@
-import { TipoColectivo } from "../domain/TipoColectivo.js";
-
-//nomas para testear
-const TIPOS_INICIALES = ["FUNDACION","ASOCIACION_BARRIAL","ONG","ASAMBLEA"];
+import { Dataloader } from "./Dataloader.js";
 
 export class TipoColectivoRepository{
     constructor(){
-        this.tipos = TIPOS_INICIALES.map(nombre => new TipoColectivo({ nombre }));
+        this.tipos = Dataloader.cargarTiposIniciales();
     }
 
     async findByNombre(nombre) {
