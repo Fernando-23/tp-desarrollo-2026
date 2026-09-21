@@ -46,7 +46,7 @@ const colectivoService = new ColectivoService(colectivoRepository, tipoColectivo
 const habilidadService = new HabilidadService(habilidadRepository);
 
 const colaboradorService = new ColaboradorService(
-                                        colaboradorRepository, colaboracionRepository, proyectoRepository, habilidadService );
+                                        colaboradorRepository, habilidadService );
 const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService);
 const colaboracionService = new ColaboracionService(
                                         colaboracionRepository, 

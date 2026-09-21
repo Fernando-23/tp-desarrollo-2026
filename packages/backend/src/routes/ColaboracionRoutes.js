@@ -5,9 +5,9 @@ export const crearColaboracionRoutes = (services) => {
     const router = express.Router();
     const controller = new ColaboracionController(services.colaboracionService);
 
-    router.post("/colaboradores/:personaId/colaboraciones", controller.anotarAProyecto);
-    router.get("/colaboradores/:personaId/colaboraciones", controller.obtenerColaboracionesPorPersona);
-    router.get("/colaboraciones", controller.listarTodasLasColaboraciones);
+    router.post("/colaborador/:personaId", controller.anotarAProyecto);
+    router.get("/colaborador/:personaId", controller.obtenerColaboracionesPorPersona);
+    router.get("/", controller.listarTodasLasColaboraciones);
 
     return router;
 };

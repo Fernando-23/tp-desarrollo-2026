@@ -8,6 +8,17 @@ export class ColaboracionController {
         this.colaboracionService = colaboracionService;
     }
 
+    #manejarError(error, res) {
+        let statusCode = 400;
+        
+        if (error instanceof NotFoundError) {
+            statusCode = 404;
+        } else if (error instanceof ConflictError) { 
+            statusCode = 409;
+        }
+        return res.status(statusCode).json({ error: error.message });
+    }
+
     anotarAProyecto = async (req, res) => {
         const validacion = colaboracionRequestSchema.safeParse(req.body);
         if (!validacion.success) {
@@ -21,13 +32,7 @@ export class ColaboracionController {
             
             res.status(201).json(ColaboracionMapper.toDto(colaboracion));
         } catch (error) {
-            let statusCode = 400;
-            if (error instanceof NotFoundError) {
-            statusCode = 404;
-        } else if (error instanceof ConflictError) {
-            statusCode = 409;
-        }
-            res.status(statusCode).json({ error: error.message });
+            this.#manejarError(error, res);
         }
     };
 
@@ -37,8 +42,7 @@ export class ColaboracionController {
             const colaboraciones = await this.colaboracionService.obtenerColaboracionesPorColaborador(personaId);
             res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
         } catch (error) {
-            const statusCode = error instanceof NotFoundError ? 404 : 400;
-            res.status(statusCode).json({ error: error.message });
+            this.#manejarError(error, res);
         }
     };
 
@@ -47,7 +51,7 @@ export class ColaboracionController {
             const colaboraciones = await this.colaboracionService.obtenerTodasLasColaboraciones();
             res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
         } catch (error) {
-            res.status(400).json({ error: error.message });
+            this.#manejarError(error, res);
         }
     };
 }

@@ -2,6 +2,9 @@ import {DatosIdentificacionRequeridosError} from './errors/DatosIdentificacionRe
 import {Cuenta} from './Cuenta.js'
 import {TipoCuenta} from './enums/TipoCuenta.js';
 import { randomUUID } from 'node:crypto';
+import { ConflictError } from '../errors/ConflictError.js';
+import { NotFoundError } from '../errors/NotFoundError.js';
+import { DomainError } from './errors/DomainError.js';
 export class PersonaColaboradora {
   constructor({
     id,
@@ -51,7 +54,7 @@ export class PersonaColaboradora {
       const nuevaCuenta = new Cuenta(cuentaData);
       const existe = this.cuentas.some(c => c.tipo === nuevaCuenta.tipo && c.nombreUsuario === nuevaCuenta.nombreUsuario);
       if (existe) {
-          throw new Error('La cuenta ya se encuentra registrada para este colaborador.');
+          throw new ConflictError('La cuenta ya se encuentra registrada para este colaborador.');
       }
       this.cuentas.push(nuevaCuenta);
   }
@@ -59,7 +62,7 @@ export class PersonaColaboradora {
   eliminarCuenta(nombreUsuario, tipo) {
       const index = this.cuentas.findIndex(c => c.nombreUsuario === nombreUsuario && c.tipo === tipo);
       if (index === -1) {
-          throw new Error('La cuenta especificada no existe.');
+          throw new NotFoundError('La cuenta especificada no existe.');
       }
       this.cuentas.splice(index, 1);
   }
@@ -67,12 +70,12 @@ export class PersonaColaboradora {
   modificarCuenta(nombreUsuarioViejo, tipoViejo, nuevosDatos) {
       const cuenta = this.cuentas.find(c => c.nombreUsuario === nombreUsuarioViejo && c.tipo === tipoViejo);
       if (!cuenta) {
-          throw new Error('La cuenta a modificar no fue encontrada.');
+          throw new NotFoundError('La cuenta a modificar no fue encontrada.');
       }
       if (nuevosDatos.nombreUsuario) cuenta.nombreUsuario = nuevosDatos.nombreUsuario;
       if (nuevosDatos.tipo) {
           if (!Object.values(TipoCuenta).includes(nuevosDatos.tipo)) {
-              throw new Error(`Tipo de cuenta inválido: ${nuevosDatos.tipo}`);
+              throw new DomainError(`Tipo de cuenta inválido: ${nuevosDatos.tipo}`);
           }
           cuenta.tipo = nuevosDatos.tipo;
       }
@@ -90,7 +93,7 @@ export class PersonaColaboradora {
       const tieneCuenta = this.cuentas.length > 0;
 
        if (!tieneNombreFantasia && !tieneNombreCompleto && !tieneCuenta) {
-          throw new Error('La persona colaboradora no puede quedarse sin datos de identificación.');
+          throw new DomainError('La persona colaboradora no puede quedarse sin datos de identificación.');
       }
   }
 
