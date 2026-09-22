@@ -13,7 +13,7 @@ describe('ColaboradorService', () => {
                 save: jest.fn(async (colaborador) => colaborador),
             };
 
-            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {});
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {});
 
             const datos = { 
                 nombreFantasia: 'dds'
@@ -33,7 +33,7 @@ describe('ColaboradorService', () => {
                 save: jest.fn(async (colaborador) => colaborador),
             };
 
-            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {});
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {});
 
             const datos = { 
                 nombre: 'Juan', 
@@ -54,7 +54,7 @@ describe('ColaboradorService', () => {
                 save: jest.fn() 
             };
 
-            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {});
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {});
 
             const datosSinIdentificacion = {
                 presentacion: 'Alguien sin nombre ni cuenta',
@@ -79,7 +79,7 @@ describe('ColaboradorService', () => {
                 buscarPorCodigo: jest.fn().mockResolvedValue(habilidadFalsa),
             };
 
-            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {}, mockHabilidadService);
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, mockHabilidadService);
 
             const datos = {
                 nombreFantasia: 'DevCoder',
@@ -96,20 +96,16 @@ describe('ColaboradorService', () => {
         });
 
         test('propaga NotFoundError si una habilidad no existe', async () => {
+            const datos = { nombreFantasia: 'dds', habilidades: ['INVALIDA'] };
+
             // ------------- arrange
             const mockColaboradorRepo = { save: jest.fn() };
             const mockHabilidadService = {
                 buscarPorCodigo: jest.fn().mockRejectedValue(new NotFoundError('Habilidad no encontrada')),
             };
 
-            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {}, mockHabilidadService);
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, mockHabilidadService);
 
-            const datos = {
-                nombreFantasia: 'DevCoder',
-                habilidades: ['codigo-inexistente'],
-            };
-
-            // ------------- act & assert
             await expect(
                 colaboradorService.crearColaborador(datos)
             ).rejects.toThrow(NotFoundError);
@@ -133,7 +129,7 @@ describe('ColaboradorService', () => {
                 findById: jest.fn().mockResolvedValue(colaboradorFalso),
             };
 
-            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {});
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {});
 
             // ------------- act
             const resultado = await colaboradorService.obtenerColaboradorPorId(1);
@@ -149,7 +145,7 @@ describe('ColaboradorService', () => {
                 findById: jest.fn().mockResolvedValue(undefined),
             };
 
-            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {});
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {});
 
             // ------------- act y assert
             await expect(
@@ -166,13 +162,71 @@ describe('ColaboradorService', () => {
                 findAll: jest.fn().mockResolvedValue(colaboradoresFalsos),
             };
 
-            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {}, {});
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {});
 
             // ------------- act
             const resultado = await colaboradorService.obtenerTodosLosColaboradores();
 
             // ------------- assert
             expect(resultado).toEqual(colaboradoresFalsos);
+        });
+    });
+
+    describe('gestión de cuentas (agregar y eliminar)', () => {
+        test('agrega una cuenta correctamente a un colaborador existente', async () => {
+            // ------------- arrange
+            const colaboradorFalso = { 
+                id: 1, 
+                nombreFantasia: 'dds',
+                cuentas: [],
+                agregarCuenta: jest.fn(function(cuenta) { this.cuentas.push(cuenta); })
+            };
+
+            const mockColaboradorRepo = {
+                findById: jest.fn().mockResolvedValue(colaboradorFalso),
+                save: jest.fn(async (c) => c)
+            };
+
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {});
+            const nuevaCuenta = { tipo: 'GITHUB', nombreUsuario: 'testuser' };
+
+            // ------------- act
+            const resultado = await colaboradorService.agregarCuenta(1, nuevaCuenta);
+
+            // ------------- assert
+            expect(mockColaboradorRepo.findById).toHaveBeenCalledWith(1);
+            expect(colaboradorFalso.agregarCuenta).toHaveBeenCalledWith(nuevaCuenta);
+            expect(mockColaboradorRepo.save).toHaveBeenCalledWith(colaboradorFalso);
+            expect(resultado.cuentas).toContainEqual(nuevaCuenta);
+        });
+
+        test('elimina una cuenta correctamente de un colaborador existente', async () => {
+            // ------------- arrange
+            const cuentaExistente = { tipo: 'GITHUB', nombreUsuario: 'testuser' };
+            const colaboradorFalso = { 
+                id: 1, 
+                nombreFantasia: 'dds',
+                cuentas: [cuentaExistente],
+                eliminarCuenta: jest.fn(function(nombre) { 
+                    this.cuentas = this.cuentas.filter(c => c.nombreUsuario !== nombre); 
+                })
+            };
+
+            const mockColaboradorRepo = {
+                findById: jest.fn().mockResolvedValue(colaboradorFalso),
+                save: jest.fn(async (c) => c)
+            };
+
+            const colaboradorService = new ColaboradorService(mockColaboradorRepo, {});
+
+            // ------------- act
+            const resultado = await colaboradorService.eliminarCuenta(1, 'testuser', 'GITHUB');
+
+            // ------------- assert
+            expect(mockColaboradorRepo.findById).toHaveBeenCalledWith(1);
+            expect(colaboradorFalso.eliminarCuenta).toHaveBeenCalledWith('testuser', 'GITHUB');
+            expect(mockColaboradorRepo.save).toHaveBeenCalledWith(colaboradorFalso);
+            expect(resultado.cuentas).toHaveLength(0);
         });
     });
 

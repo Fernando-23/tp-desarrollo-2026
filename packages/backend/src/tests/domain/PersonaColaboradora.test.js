@@ -3,7 +3,11 @@ import { DatosIdentificacionRequeridosError } from "../../domain/errors/DatosIde
 import { describe, it, expect } from "@jest/globals"
 
 const cuentaFake = { nombreUsuario: "ana123", tipo: "GITHUB" }
-const habilidadFake = id => ({ id, titulo: `Habilidad ${id}` })
+const habilidadFake = (codigo) => ({ 
+  codigo: codigo, 
+  id: codigo, 
+  titulo: `Habilidad ${codigo}` 
+});
 
 describe("PersonaColaboradora", () => {
   describe("validación de identificación", () => {
@@ -93,6 +97,29 @@ describe("PersonaColaboradora", () => {
       expect(persona.poseeAlgunaHabilidad([habilidadFake("h9")])).toBe(false)
     })
   })
+
+  describe("gestión de cuentas en el dominio", () => {
+      it("permite agregar una cuenta nueva", () => {
+        const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev",cuentas: [cuentaFake], });
+        const cuentaNueva = { nombreUsuario: "ana_git", tipo: "GITHUB" };
+
+        persona.agregarCuenta(cuentaNueva);
+
+        expect(persona.cuentas).toHaveLength(2);
+        expect(persona.cuentas).toContainEqual(cuentaNueva);
+      });
+
+      it("permite eliminar una cuenta existente", () => {
+        const persona = new PersonaColaboradora({ 
+          nombreFantasia: "AnaDev", 
+          cuentas: [cuentaFake] 
+        });
+
+        persona.eliminarCuenta("ana123", "GITHUB");
+
+        expect(persona.cuentas).toHaveLength(0);
+      });
+    });
 
   describe("_agregarColaboracion", () => {
     it("agrega la colaboración a la lista interna", () => {

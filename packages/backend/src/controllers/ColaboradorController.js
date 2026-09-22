@@ -1,16 +1,26 @@
-import { personaColaboradoraSchema, colaboracionRequestSchema } from "../schemas/ColaboradorSchema.js";
+import { personaColaboradoraSchema, actualizarColaboradorSchema} from "../schemas/ColaboradorSchema.js";
+import { cuentaRequestSchema} from "../schemas/CuentaSchema.js";
 import { NotFoundError } from "../domain/errors/NotFoundError.js";
+import { ConflictError } from "../domain/errors/ConflictError.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js";
-import { ColaboracionMapper } from "../mappers/ColaboracionMapper.js";
 
 export class ColaboradorController {
-    constructor(colaboradorService, colaboracionService) {
+    constructor(colaboradorService) {
         this.colaboradorService = colaboradorService;
-        this.colaboracionService = colaboracionService;
+
+    }
+
+    #manejarError(error, res) {
+        let statusCode = 400;
+        if (error instanceof NotFoundError) {
+            statusCode = 404;
+        } else if (error instanceof ConflictError) {
+            statusCode = 409;
+        }
+        return res.status(statusCode).json({ error: error.message });
     }
 
     // Colaborador 
-
     crear = async (req, res) => {
         const validacion = personaColaboradoraSchema.safeParse(req.body);
         if (!validacion.success) {
@@ -21,7 +31,7 @@ export class ColaboradorController {
             const colaborador = await this.colaboradorService.crearColaborador(validacion.data);
             res.status(201).json(ColaboradorMapper.toDto(colaborador));
         } catch (error) {
-            res.status(400).json({ error: error.message });
+            this.#manejarError(error, res);
         }
     };
 
@@ -30,8 +40,7 @@ export class ColaboradorController {
             const colaborador = await this.colaboradorService.obtenerColaboradorPorId(req.params.id);
             res.status(200).json(ColaboradorMapper.toDto(colaborador));
         } catch (error) {
-            const statusCode = error instanceof NotFoundError ? 404 : 400;
-            res.status(statusCode).json({ error: error.message });
+            this.#manejarError(error, res);
         }
     };
 
@@ -40,47 +49,46 @@ export class ColaboradorController {
             const colaboradores = await this.colaboradorService.obtenerTodosLosColaboradores();
             res.status(200).json(ColaboradorMapper.toDtoList(colaboradores));
         } catch (error) {
-            res.status(400).json({ error: error.message });
+            this.#manejarError(error, res);
         }
     };
 
-    // Colaboraciones
-
-    anotarAProyecto = async (req, res) => {
-        const validacion = colaboracionRequestSchema.safeParse(req.body);
+    actualizar = async (req, res) => {
+        const validacion = actualizarColaboradorSchema.safeParse(req.body);
         if (!validacion.success) {
             return res.status(400).json({ errores: validacion.error.issues });
         }
 
         try {
-            const { personaId } = req.params;
-            const { proyectoId } = validacion.data;
-            const colaboracion = await this.colaboracionService.anotarAProyecto(personaId, proyectoId);
-            
-            res.status(201).json(ColaboracionMapper.toDto(colaboracion));
+            const colaborador = await this.colaboradorService.actualizarColaborador(req.params.id, validacion.data);
+            res.status(200).json(ColaboradorMapper.toDto(colaborador));
         } catch (error) {
-            const statusCode = error instanceof NotFoundError ? 404 : 400;
-            res.status(statusCode).json({ error: error.message });
+            this.#manejarError(error, res);
         }
     };
 
-    obtenerColaboraciones = async (req, res) => {
+    // Gestion Cuentas de Colaborador 
+    agregarCuenta = async (req, res) => {
+        const validacion = cuentaRequestSchema.safeParse(req.body);
+        if (!validacion.success) {
+            return res.status(400).json({ errores: validacion.error.issues });
+        }
+
         try {
-            const { personaId } = req.params;
-            const colaboraciones = await this.colaboracionService.obtenerColaboracionesPorColaborador(personaId);
-            res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
+            const colaborador = await this.colaboradorService.agregarCuenta(req.params.id, validacion.data);
+            res.status(200).json(ColaboradorMapper.toDto(colaborador));
         } catch (error) {
-            const statusCode = error instanceof NotFoundError ? 404 : 400;
-            res.status(statusCode).json({ error: error.message });
+            this.#manejarError(error, res);
         }
     };
 
-    listarTodasLasColaboraciones = async (req, res) => {
+    eliminarCuenta = async (req, res) => {
         try {
-            const colaboraciones = await this.colaboracionService.obtenerTodasLasColaboraciones();
-            res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
+            const { id, tipo, nombreUsuario } = req.params;
+            const colaborador = await this.colaboradorService.eliminarCuenta(id, nombreUsuario, tipo);
+            res.status(200).json(ColaboradorMapper.toDto(colaborador));
         } catch (error) {
-            res.status(400).json({ error: error.message });
+            this.#manejarError(error, res);
         }
     };
 }

@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { registry } from '../config/swagger.js';
-import { personaColaboradoraSchema, colaboracionRequestSchema } from '../schemas/ColaboradorSchema.js';
+import { cuentaSchema } from '../schemas/CuentaSchema.js';
+import { personaColaboradoraSchema, actualizarColaboradorSchema } from '../schemas/ColaboradorSchema.js';
 
+const cuentaSchemaDoc = registry.register('Cuenta', cuentaSchema);
 const personaColaboradoraSchemaDoc = registry.register('PersonaColaboradora', personaColaboradoraSchema);
-const colaboracionRequestSchemaDoc = registry.register('ColaboracionRequest', colaboracionRequestSchema);
+const actualizarColaboradorSchemaDoc = registry.register('ActualizarColaborador', actualizarColaboradorSchema);
 
 // Colaborador 
 registry.registerPath({
@@ -31,7 +33,6 @@ registry.registerPath({
     }
 });
 
-// Obtener todos los colaboradores
 registry.registerPath({
     method: 'get',
     path: '/api/colaboradores',
@@ -44,42 +45,50 @@ registry.registerPath({
     }
 });
 
-// Colaboracion
 registry.registerPath({
-    method: 'post',
-    path: '/api/colaboradores/{personaId}/colaboraciones',
-    summary: 'Anota a una persona colaboradora en un proyecto validando sus habilidades',
+    method: 'patch',
+    path: '/api/colaboradores/{id}',
+    summary: 'Actualiza parcialmente los datos de una persona colaboradora',
     request: { 
-        params: z.object({ personaId: z.string() }),
-        body: { content: { 'application/json': { schema: colaboracionRequestSchemaDoc } } } 
+        params: z.object({ id: z.string() }),
+        body: { content: { 'application/json': { schema: actualizarColaboradorSchemaDoc } } } 
     },
     responses: { 
-        201: { description: 'Colaboración registrada con éxito' },
-        400: { description: 'Proyecto cerrado, sin habilidades requeridas o datos inválidos' },
-        404: { description: 'Persona o proyecto no encontrado' }
+        200: { description: 'Colaborador actualizado con éxito' },
+        400: { description: 'Datos inválidos' },
+        404: { description: 'Persona colaboradora no encontrada' }
     }
 });
 
 registry.registerPath({
-    method: 'get',
-    path: '/api/colaboradores/{personaId}/colaboraciones',
-    summary: 'Obtiene el historial de colaboraciones de una persona',
-    request: { params: z.object({ personaId: z.string() }) },
+    method: 'post',
+    path: '/api/colaboradores/{id}/cuentas',
+    summary: 'Agrega una nueva cuenta (GitHub, Gitlab) a un colaborador',
+    request: { 
+        params: z.object({ id: z.string() }),
+        body: { content: { 'application/json': { schema: cuentaSchemaDoc } } } 
+    },
     responses: { 
-        200: { description: 'Listado de colaboraciones del colaborador' },
-        404: { description: 'Persona no encontrada' }
+        200: { description: 'Cuenta agregada con éxito' },
+        400: { description: 'Tipo de cuenta inválido o datos faltantes' },
+        404: { description: 'Persona colaboradora no encontrada' }
     }
 });
 
-// Obtener todas las colaboraciones
 registry.registerPath({
-    method: 'get',
-    path: '/api/colaboradores/colaboraciones/todas',
-    summary: 'Obtiene el listado global de todas las colaboraciones del sistema',
+    method: 'delete',
+    path: '/api/colaboradores/{id}/cuentas/{tipo}/{nombreUsuario}',
+    summary: 'Elimina una cuenta específica de un colaborador',
+    request: { 
+        params: z.object({ 
+            id: z.string(), 
+            tipo: z.string(), 
+            nombreUsuario: z.string() 
+        })
+    },
     responses: { 
-        200: { 
-            description: 'Lista global de colaboraciones devuelta con éxito',
-            content: { 'application/json': { schema: z.array(z.any()) } } 
-        }
+        200: { description: 'Cuenta eliminada con éxito' },
+        404: { description: 'Persona colaboradora o cuenta no encontrada' }
     }
 });
+
