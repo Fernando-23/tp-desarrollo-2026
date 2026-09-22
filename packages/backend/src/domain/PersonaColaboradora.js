@@ -2,8 +2,8 @@ import {DatosIdentificacionRequeridosError} from './errors/DatosIdentificacionRe
 import {Cuenta} from './Cuenta.js'
 import {TipoCuenta} from './enums/TipoCuenta.js';
 import { randomUUID } from 'node:crypto';
-import { ConflictError } from '../errors/ConflictError.js';
-import { NotFoundError } from '../errors/NotFoundError.js';
+import { ConflictError } from './errors/ConflictError.js';
+import { NotFoundError } from './errors/NotFoundError.js';
 import { DomainError } from './errors/DomainError.js';
 export class PersonaColaboradora {
   constructor({
