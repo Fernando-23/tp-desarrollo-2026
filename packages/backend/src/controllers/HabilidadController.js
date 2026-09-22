@@ -1,6 +1,6 @@
 import { crearHabilidadSchema } from "../schemas/HabilidadSchema.js";
-import { ConflictError } from "../errors/ConflictError.js";
-import { NotFoundError } from "../errors/NotFoundError.js";
+import { ConflictError } from "../domain/errors/ConflictError.js";
+import { NotFoundError } from "../domain/errors/NotFoundError.js";
 import { HabilidadMapper } from "../mappers/HabilidadMapper.js";
 
 export class HabilidadController {

@@ -1,8 +1,9 @@
 import { NotFoundError } from '../domain/errors/NotFoundError.js';
 import { Proyecto } from '../domain/Proyecto.js';
+import { randomUUID } from "node:crypto";
 
 export class ProyectoService {
-      constructor(proyectoRepository, colectivoService, habilidadService) {
+    constructor(proyectoRepository, colectivoService, habilidadService) {
         this.proyectoRepository = proyectoRepository;
         this.colectivoService = colectivoService;
         this.habilidadService = habilidadService;
@@ -14,31 +15,28 @@ export class ProyectoService {
             throw new NotFoundError(`El colectivo con ID ${datos.colectivoId} no existe.`);
         }
 
-        // Suponiendo que las habilidades requeridas son un array de CODIGOS
         const habilidades = await Promise.all(
             datos.habilidadesRequeridas.map(async (codigo) => {
                 const habilidad = await this.habilidadService.buscarPorCodigo(codigo);
                 if (!habilidad) {
-                    throw new Error(`La habilidad con codigo '${codigo}' no es valida o no esta precargada.`);
+                    throw new NotFoundError(`La habilidad con código '${codigo}' no es válida o no está precargada.`);
                 }
                 return habilidad;
             })
         );
 
-
-
         const nuevoProyecto = new Proyecto({
-            id: Date.now().toString(),
+            id: randomUUID(),
             titulo: datos.titulo,
             descripcion: datos.descripcion,
             unidadCompromiso: datos.unidadCompromiso,
             cantidadHoras: datos.cantidadHoras,
             modalidadesColaboracion: datos.modalidadesColaboracion,
             colectivo: colectivo, 
-            habilidadesRequeridas: habilidades 
+            habilidadesRequeridas: habilidades,
+            fechaLimite: datos.fechaLimite,
         });
 
-        
         return await this.proyectoRepository.save(nuevoProyecto);
     }
 

@@ -1,15 +1,17 @@
 import { ProyectoService } from '../../services/ProyectoService'
 import { DomainError } from '../../domain/errors/DomainError'
 import { Colectivo } from '../../domain/Colectivo'
-import {TipoColectivo} from '../../domain/TipoColectivo'
+import { TipoColectivo } from '../../domain/TipoColectivo'
 import { NotFoundError } from '../../domain/errors/NotFoundError'
-import {describe,jest, test, expect} from '@jest/globals'
+import { describe, jest, test, expect } from '@jest/globals'
 
-describe('ProyectoService',() =>{
-    
-    describe('crearProyecto',() =>{
-        test('Se carga un proyecto correctamente',async () => {
-             // ------------- arrange
+const fechaLimiteValida = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 días a futuro
+
+describe('ProyectoService', () => {
+
+    describe('crearProyecto', () => {
+        test('Se carga un proyecto correctamente', async () => {
+            // ------------- arrange
             const colectivoFalso = new Colectivo({
                 nombre: 'Colectivo de prueba',
                 descripcion: 'Una descripción',
@@ -21,14 +23,16 @@ describe('ProyectoService',() =>{
             const mockProyectoRepo = {
                 save: jest.fn(async (proyecto) => proyecto),
             };
-            
+
             const mockColectivoService = {
-            obtenerColectivoPorId: jest.fn().mockResolvedValue(colectivoFalso),
+                obtenerColectivoPorId: jest.fn().mockResolvedValue(colectivoFalso),
             };
             const mockHabilidadService = {
                 buscarPorCodigo: jest.fn().mockResolvedValue(habilidadFalsa),
             };
-            const proyectoService = new ProyectoService(mockProyectoRepo,mockColectivoService,mockHabilidadService);
+            const proyectoService = new ProyectoService(mockProyectoRepo, mockColectivoService, mockHabilidadService);
+
+            const fechaLimite = fechaLimiteValida();
 
             const datos = {
                 titulo: 'Proyecto prueba',
@@ -38,6 +42,7 @@ describe('ProyectoService',() =>{
                 modalidadesColaboracion: ['GRATUITA'],
                 colectivoId: colectivoFalso.id,
                 habilidadesRequeridas: ['react'],
+                fechaLimite,
             };
 
             // ------------- act
@@ -50,21 +55,22 @@ describe('ProyectoService',() =>{
             expect(proyecto.estado).toBe('PUBLICADO');
             expect(proyecto.colectivo).toEqual(colectivoFalso);
             expect(proyecto.habilidadesRequeridas).toEqual([habilidadFalsa]);
+            expect(proyecto.fechaLimite).toEqual(fechaLimite);
             expect(mockProyectoRepo.save).toHaveBeenCalledTimes(1);
         })
 
         test('Se lanza NotFoundError si el colectivo no existe', async () => {
             // ------------- arrange
-            const mockProyectoRepo = { 
-                save: jest.fn() 
+            const mockProyectoRepo = {
+                save: jest.fn()
             };
 
             const mockColectivoService = {
                 obtenerColectivoPorId: jest.fn().mockResolvedValue(null),
             };
 
-            const mockHabilidadService = { 
-                buscarPorCodigo: jest.fn() 
+            const mockHabilidadService = {
+                buscarPorCodigo: jest.fn()
             };
 
             const proyectoService = new ProyectoService(mockProyectoRepo, mockColectivoService, mockHabilidadService);
@@ -77,6 +83,7 @@ describe('ProyectoService',() =>{
                 modalidadesColaboracion: ['GRATUITA'],
                 colectivoId: 'no-existe',
                 habilidadesRequeridas: [],
+                fechaLimite: fechaLimiteValida(),
             };
 
             // ------------- act y assert
@@ -87,83 +94,127 @@ describe('ProyectoService',() =>{
             expect(mockProyectoRepo.save).not.toHaveBeenCalled();
         });
 
-        test('Se lanza error si una habilidad no existe o no esta precargada', async () => {
-        // ------------- arrange
-        const colectivoFalso = new Colectivo( {
-            id: 'aaaa',
-            nombre: 'Colectivo de prueba',
-            descripcion: 'Una descripción',
-            tipo: new TipoColectivo({ nombre: 'FUNDACION' }),} );
-        const mockProyectoRepo = { save: jest.fn() };
-        const mockColectivoService = {
-            obtenerColectivoPorId: jest.fn().mockResolvedValue(colectivoFalso),
-        };
-        const mockHabilidadService = {
-            buscarPorCodigo: jest.fn().mockResolvedValue(null),
-        };
+        test('Se lanza NotFoundError si una habilidad no existe o no esta precargada', async () => {
+            // ------------- arrange
+            const colectivoFalso = new Colectivo({
+                id: 'aaaa',
+                nombre: 'Colectivo de prueba',
+                descripcion: 'Una descripción',
+                tipo: new TipoColectivo({ nombre: 'FUNDACION' }),
+            });
+            const mockProyectoRepo = { save: jest.fn() };
+            const mockColectivoService = {
+                obtenerColectivoPorId: jest.fn().mockResolvedValue(colectivoFalso),
+            };
+            const mockHabilidadService = {
+                buscarPorCodigo: jest.fn().mockResolvedValue(null),
+            };
 
-        const proyectoService = new ProyectoService(mockProyectoRepo, mockColectivoService, mockHabilidadService);
+            const proyectoService = new ProyectoService(mockProyectoRepo, mockColectivoService, mockHabilidadService);
 
-        const datos = {
-            titulo: 'Proyecto prueba',
-            descripcion: 'Una descripción',
-            unidadCompromiso: 'HORAS_TOTALES',
-            cantidadHoras: 10,
-            modalidadesColaboracion: ['GRATUITA'],
-            colectivoId: 'aaaa',
-            habilidadesRequeridas: ['codigo-inexistente'],
-        };
+            const datos = {
+                titulo: 'Proyecto prueba',
+                descripcion: 'Una descripción',
+                unidadCompromiso: 'HORAS_TOTALES',
+                cantidadHoras: 10,
+                modalidadesColaboracion: ['GRATUITA'],
+                colectivoId: 'aaaa',
+                habilidadesRequeridas: ['codigo-inexistente'],
+                fechaLimite: fechaLimiteValida(),
+            };
 
-        // ------------- act y assert
-        await expect(
-            proyectoService.crearProyecto(datos)
-        ).rejects.toThrow('no es valida o no esta precargada');
+            // ------------- act y assert
+            await expect(
+                proyectoService.crearProyecto(datos)
+            ).rejects.toThrow(NotFoundError);
 
-        expect(mockProyectoRepo.save).not.toHaveBeenCalled();
-    });
+            await expect(
+                proyectoService.crearProyecto(datos)
+            ).rejects.toThrow('no es válida o no está precargada');
 
-    test('Se lanza DomainError si faltan datos obligatorios', async () => {
-        // ------------- arrange
-        const colectivoFalso = new Colectivo( {id: 'jeje',
-            nombre: 'Colectivo de prueba',
-            descripcion: 'Una descripción',
-            tipo: new TipoColectivo({ nombre: 'FUNDACION' }),
-        })
-        const mockProyectoRepo = { save: jest.fn() };
-        const mockColectivoService = {
-            obtenerColectivoPorId: jest.fn().mockResolvedValue(colectivoFalso),
-        };
-        const mockHabilidadService = { buscarPorCodigo: jest.fn() };
-
-        const proyectoService = new ProyectoService(mockProyectoRepo, mockColectivoService, mockHabilidadService);
-
-        const datosInvalidos = {
-            descripcion: 'Una descripción',
-            unidadCompromiso: 'HORAS_TOTALES',
-            cantidadHoras: 10,
-            modalidadesColaboracion: ['GRATUITA'],
-            colectivoId: 'jeje',
-            habilidadesRequeridas: [],
-        };
-
-        // ------------- act y assert
-        await expect(
-            proyectoService.crearProyecto(datosInvalidos)
-        ).rejects.toThrow(DomainError);
-
-        expect(mockProyectoRepo.save).not.toHaveBeenCalled();
+            expect(mockProyectoRepo.save).not.toHaveBeenCalled();
         });
 
+        test('Se lanza DomainError si faltan datos obligatorios', async () => {
+            // ------------- arrange
+            const colectivoFalso = new Colectivo({
+                id: 'jeje',
+                nombre: 'Colectivo de prueba',
+                descripcion: 'Una descripción',
+                tipo: new TipoColectivo({ nombre: 'FUNDACION' }),
+            })
+            const mockProyectoRepo = { save: jest.fn() };
+            const mockColectivoService = {
+                obtenerColectivoPorId: jest.fn().mockResolvedValue(colectivoFalso),
+            };
+            const mockHabilidadService = { buscarPorCodigo: jest.fn() };
+
+            const proyectoService = new ProyectoService(mockProyectoRepo, mockColectivoService, mockHabilidadService);
+
+            const datosInvalidos = {
+                descripcion: 'Una descripción',
+                unidadCompromiso: 'HORAS_TOTALES',
+                cantidadHoras: 10,
+                modalidadesColaboracion: ['GRATUITA'],
+                colectivoId: 'jeje',
+                habilidadesRequeridas: [],
+                fechaLimite: fechaLimiteValida(),
+            };
+
+            // ------------- act y assert
+            await expect(
+                proyectoService.crearProyecto(datosInvalidos)
+            ).rejects.toThrow(DomainError);
+
+            expect(mockProyectoRepo.save).not.toHaveBeenCalled();
+        });
+
+        test('Se lanza DomainError si falta la fecha límite', async () => {
+            // ------------- arrange
+            const colectivoFalso = new Colectivo({
+                id: 'col-1',
+                nombre: 'Colectivo de prueba',
+                descripcion: 'Una descripción',
+                tipo: new TipoColectivo({ nombre: 'FUNDACION' }),
+            });
+            const mockProyectoRepo = { save: jest.fn() };
+            const mockColectivoService = {
+                obtenerColectivoPorId: jest.fn().mockResolvedValue(colectivoFalso),
+            };
+            const mockHabilidadService = {
+                buscarPorCodigo: jest.fn().mockResolvedValue({ codigo: 'react' }),
+            };
+
+            const proyectoService = new ProyectoService(mockProyectoRepo, mockColectivoService, mockHabilidadService);
+
+            const datosSinFechaLimite = {
+                titulo: 'Proyecto prueba',
+                descripcion: 'Una descripción',
+                unidadCompromiso: 'HORAS_TOTALES',
+                cantidadHoras: 10,
+                modalidadesColaboracion: ['GRATUITA'],
+                colectivoId: 'col-1',
+                habilidadesRequeridas: ['react'],
+                // fechaLimite omitida intencionalmente
+            };
+
+            // ------------- act y assert
+            await expect(
+                proyectoService.crearProyecto(datosSinFechaLimite)
+            ).rejects.toThrow(DomainError);
+
+            expect(mockProyectoRepo.save).not.toHaveBeenCalled();
+        });
     })
 
-    describe('cerrarProyecto',()=>{
+    describe('cerrarProyecto', () => {
         test('Se cierra un proyecto existente', async () => {
             // ------------- arrange
             const proyectoTest = {
                 id: '1',
                 estado: 'PUBLICADO',
-                cerrar: jest.fn(function () { 
-                    this.estado = 'CERRADO'; 
+                cerrar: jest.fn(function () {
+                    this.estado = 'CERRADO';
                 }),
             };
 
@@ -198,12 +249,13 @@ describe('ProyectoService',() =>{
         });
     })
 
-    describe('obtenerProyectoPorId',()=>{
+    describe('obtenerProyectoPorId', () => {
         test('Se devuelve el proyecto cuando existe', async () => {
             // ------------- arrange
-            const proyectoTest = { 
-                id: '1', 
-                titulo: 'Proyecto de prueba' };
+            const proyectoTest = {
+                id: '1',
+                titulo: 'Proyecto de prueba'
+            };
             const mockProyectoRepo = {
                 findById: jest.fn().mockResolvedValue(proyectoTest),
             };
@@ -232,7 +284,7 @@ describe('ProyectoService',() =>{
         });
     })
 
-    describe('obtenerTodosLosProyectos',()=>{
+    describe('obtenerTodosLosProyectos', () => {
         test('Se devuelve la lista completa de proyectos', async () => {
             // ------------- arrange
             const proyectosFalsos = [{ id: '1' }, { id: '2' }];
@@ -249,6 +301,5 @@ describe('ProyectoService',() =>{
             expect(resultado).toEqual(proyectosFalsos);
             expect(mockProyectoRepo.findAll).toHaveBeenCalledTimes(1);
         });
-
     })
 })

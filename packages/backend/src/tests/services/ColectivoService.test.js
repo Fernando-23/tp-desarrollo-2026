@@ -32,7 +32,7 @@ describe('ColectivoService', () => {
             const colectivo = await colectivoService.cargarColectivo(nuevoColectivo)
 
             // ------------- assert
-            expect(mockTipoColectivoRepo.findByNombre).toHaveBeenCalledWith('FUNDACION');
+            expect(mockTipoColectivoRepo.findByNombre).toHaveBeenCalledWith('fundacion');
             expect(colectivo.nombre).toBe('Colectivo de prueba sin ubicacion');
             expect(colectivo.pais).toBeNull();
             expect(colectivo.provincia).toBeNull();

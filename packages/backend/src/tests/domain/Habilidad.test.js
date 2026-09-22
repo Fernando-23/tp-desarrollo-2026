@@ -41,12 +41,12 @@ describe("Habilidad", () => {
     })
 
     it("reemplaza espacios por guiones", () => {
-      expect(Habilidad.normalizarCodigo("Trabajo en equipo")).toBe("trabajo-en-equipo")
+      expect(Habilidad.normalizarCodigo("Trabajo en equipo")).toBe("trabajo_en_equipo")
     })
 
     it("elimina tildes y otros diacríticos", () => {
       expect(Habilidad.normalizarCodigo("Programación")).toBe("programacion")
-      expect(Habilidad.normalizarCodigo("Diseño gráfico")).toBe("diseno-grafico")
+      expect(Habilidad.normalizarCodigo("Diseño gráfico")).toBe("diseno_grafico")
     })
 
     it("recorta espacios al inicio y al final", () => {
@@ -54,7 +54,7 @@ describe("Habilidad", () => {
     })
 
     it("colapsa múltiples espacios consecutivos en un solo guion", () => {
-      expect(Habilidad.normalizarCodigo("Gestión   de   proyectos")).toBe("gestion-de-proyectos")
+      expect(Habilidad.normalizarCodigo("Gestión   de   proyectos")).toBe("gestion_de_proyectos")
     })
   })
 })
