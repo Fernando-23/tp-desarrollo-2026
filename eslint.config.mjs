@@ -5,7 +5,7 @@ import { defineConfig } from "eslint/config";
 
 export default defineConfig([
   {
-    files: ["packages/backend/*.{js,mjs,cjs,jsx}"],
+    files: ["packages/backend/**/*.{js,mjs,cjs,jsx}"],
     plugins: { js },
     extends: ["js/recommended"],
     languageOptions: { globals: globals.node },
@@ -15,4 +15,12 @@ export default defineConfig([
     ...pluginReact.configs.flat.recommended,
     settings: { react: { version: "detect" } },
   },
-]);
+  {
+    files: ["**/*.test.js", "**/tests/**/*.js"],
+    languageOptions: {
+      globals: {
+        ...globals.jest,
+      },
+    },
+  },
+])

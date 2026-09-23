@@ -1,0 +1,104 @@
+import {DatosIdentificacionRequeridosError} from './errors/DatosIdentificacionRequeridosError.js';
+import {Cuenta} from './Cuenta.js'
+import {TipoCuenta} from './enums/TipoCuenta.js';
+import { randomUUID } from 'node:crypto';
+import { ConflictError } from './errors/ConflictError.js';
+import { NotFoundError } from './errors/NotFoundError.js';
+import { DomainError } from './errors/DomainError.js';
+export class PersonaColaboradora {
+  constructor({
+    id,
+    nombreFantasia = null,
+    nombre = null,
+    apellido = null,
+    pronombres = [],
+    presentacion = null,
+    cuentas = [],
+    habilidades = [],
+  }) {
+    const tieneNombreFantasia = !!nombreFantasia;
+    const tieneNombreCompleto = !!nombre && !!apellido;
+    const tieneCuenta = cuentas.length > 0;
+
+    if (!tieneNombreFantasia && !tieneNombreCompleto && !tieneCuenta) {
+      throw new DatosIdentificacionRequeridosError();
+    }
+
+    this.id = id ?? randomUUID();
+    this.nombreFantasia = nombreFantasia;
+    this.nombre = nombre;
+    this.apellido = apellido;
+    this.pronombres = pronombres;
+    this.presentacion = presentacion;
+    this.cuentas = cuentas.map(c => c instanceof Cuenta ? c : new Cuenta(c));
+    this.habilidades = habilidades; // Instancias de Habilidad
+    this.colaboraciones = [];
+  }
+
+  poseeAlgunaHabilidad(habilidadesRequeridas) {
+    if (!habilidadesRequeridas || habilidadesRequeridas.length === 0) {
+        return true;
+    }
+
+    if (!this.habilidades || this.habilidades.length === 0) {
+        return false;
+    }
+
+    return this.habilidades.some((h) =>
+        habilidadesRequeridas.some((req) => req.codigo === h.codigo)
+    );
+  }
+
+  // Métodos de negocio para cuentas (Agregar, Modificar, Eliminar)
+  agregarCuenta(cuentaData) {
+      const nuevaCuenta = new Cuenta(cuentaData);
+      const existe = this.cuentas.some(c => c.tipo === nuevaCuenta.tipo && c.nombreUsuario === nuevaCuenta.nombreUsuario);
+      if (existe) {
+          throw new ConflictError('La cuenta ya se encuentra registrada para este colaborador.');
+      }
+      this.cuentas.push(nuevaCuenta);
+  }
+
+  eliminarCuenta(nombreUsuario, tipo) {
+      const index = this.cuentas.findIndex(c => c.nombreUsuario === nombreUsuario && c.tipo === tipo);
+      if (index === -1) {
+          throw new NotFoundError('La cuenta especificada no existe.');
+      }
+      this.cuentas.splice(index, 1);
+  }
+
+  modificarCuenta(nombreUsuarioViejo, tipoViejo, nuevosDatos) {
+      const cuenta = this.cuentas.find(c => c.nombreUsuario === nombreUsuarioViejo && c.tipo === tipoViejo);
+      if (!cuenta) {
+          throw new NotFoundError('La cuenta a modificar no fue encontrada.');
+      }
+      if (nuevosDatos.nombreUsuario) cuenta.nombreUsuario = nuevosDatos.nombreUsuario;
+      if (nuevosDatos.tipo) {
+          if (!Object.values(TipoCuenta).includes(nuevosDatos.tipo)) {
+              throw new DomainError(`Tipo de cuenta inválido: ${nuevosDatos.tipo}`);
+          }
+          cuenta.tipo = nuevosDatos.tipo;
+      }
+  }
+
+  actualizarDatos({ nombreFantasia, nombre, apellido, pronombres, presentacion }) {
+      if (nombreFantasia !== undefined) this.nombreFantasia = nombreFantasia;
+      if (nombre !== undefined) this.nombre = nombre;
+      if (apellido !== undefined) this.apellido = apellido;
+      if (pronombres !== undefined) this.pronombres = pronombres;
+      if (presentacion !== undefined) this.presentacion = presentacion;
+
+       const tieneNombreFantasia = !!this.nombreFantasia;
+      const tieneNombreCompleto = !!this.nombre && !!this.apellido;
+      const tieneCuenta = this.cuentas.length > 0;
+
+       if (!tieneNombreFantasia && !tieneNombreCompleto && !tieneCuenta) {
+          throw new DomainError('La persona colaboradora no puede quedarse sin datos de identificación.');
+      }
+  }
+
+  // Lo invoca el Service de Colaboracion al anotar, no se usa desde afuera del dominio.
+  _agregarColaboracion(colaboracion) {
+    this.colaboraciones.push(colaboracion);
+  }
+}
