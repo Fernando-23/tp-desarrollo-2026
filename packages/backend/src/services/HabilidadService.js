@@ -1,6 +1,6 @@
 import { Habilidad } from "../domain/Habilidad.js";
 import { ConflictError } from "../domain/errors/ConflictError.js";
-import { NotFoundError } from "../domain/errors/NotFoundError.js";
+import { HabilidadNotFoundError } from "../domain/errors/HabilidadErrors.js";
 
 export class HabilidadService {
   constructor(habilidadRepository) {
@@ -46,9 +46,7 @@ export class HabilidadService {
       await this.habilidadRepository.buscarPorCodigo(codigo);
 
     if (!habilidad) {
-      throw new NotFoundError(
-        "Habilidad no encontrada"
-      );
+      throw new HabilidadNotFoundError(codigo);
     }
 
     return habilidad;

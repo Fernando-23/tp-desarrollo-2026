@@ -1,3 +1,5 @@
+import { ColectivoNotFoundError } from '../domain/errors/ColectivoError.js';
+import { ProyectoNotFoundError } from '../domain/errors/ProyectoError.js';
 import { NotFoundError } from '../domain/errors/NotFoundError.js';
 import { Proyecto } from '../domain/Proyecto.js';
 import { randomUUID } from "node:crypto";
@@ -12,7 +14,7 @@ export class ProyectoService {
     async crearProyecto(datos) {
         const colectivo = await this.colectivoService.obtenerColectivoPorId(datos.colectivoId);
         if (!colectivo) {
-            throw new NotFoundError(`El colectivo con ID ${datos.colectivoId} no existe.`);
+            throw new ColectivoNotFoundError(datos.colectivoId);
         }
 
         const habilidades = await Promise.all(
@@ -42,7 +44,7 @@ export class ProyectoService {
 
     async cerrarProyecto(id) {
         const proyecto = await this.proyectoRepository.findById(id);
-        if (!proyecto) throw new NotFoundError(`Proyecto con id ${id} no encontrado`);
+        if (!proyecto) throw new ProyectoNotFoundError(id);
         
         proyecto.cerrar(); 
         return await this.proyectoRepository.save(proyecto);
@@ -50,7 +52,7 @@ export class ProyectoService {
 
     async obtenerProyectoPorId(id) {
         const proyecto = await this.proyectoRepository.findById(id);
-        if (!proyecto) throw new NotFoundError(`Proyecto con id ${id} no encontrado`);
+        if (!proyecto) throw new ProyectoNotFoundError(id);
         return proyecto;
     }
 

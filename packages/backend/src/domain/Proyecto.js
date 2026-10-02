@@ -1,7 +1,7 @@
 // domain/Proyecto.js
 import {DomainError} from './errors/DomainError.js';
 import {HabilidadNoCumpleError} from './errors/HabilidadNoCumpleError.js';
-import {ProyectoCerradoError} from './errors/ProyectoCerradoError.js';
+import {ProyectoCerradoError} from './errors/ProyectoError.js';
 import {EstadoProyecto} from './enums/EstadoProyecto.js';
 import {UnidadCompromiso} from './enums/UnidadCompromiso.js';
 import {ModalidadColaboracion} from './enums/ModalidadColaboracion.js';

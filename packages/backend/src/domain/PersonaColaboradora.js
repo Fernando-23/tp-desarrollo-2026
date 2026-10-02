@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { ConflictError } from './errors/ConflictError.js';
 import { NotFoundError } from './errors/NotFoundError.js';
 import { DomainError } from './errors/DomainError.js';
+import { CuentaNotFoundError } from './errors/ColaboradorErrors.js';
 export class PersonaColaboradora {
   constructor({
     id,
@@ -70,7 +71,7 @@ export class PersonaColaboradora {
   modificarCuenta(nombreUsuarioViejo, tipoViejo, nuevosDatos) {
       const cuenta = this.cuentas.find(c => c.nombreUsuario === nombreUsuarioViejo && c.tipo === tipoViejo);
       if (!cuenta) {
-          throw new NotFoundError('La cuenta a modificar no fue encontrada.');
+          throw new CuentaNotFoundError('La cuenta a modificar no fue encontrada.');
       }
       if (nuevosDatos.nombreUsuario) cuenta.nombreUsuario = nuevosDatos.nombreUsuario;
       if (nuevosDatos.tipo) {
