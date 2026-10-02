@@ -25,7 +25,7 @@ import { HabilidadService } from "./services/HabilidadService.js";
 import { PaisRepository } from "./repositories/PaisRepository.js";
 import { ProvinciaRepository } from "./repositories/ProvinciaRepository.js";
 
-import {ErrorHandler} from "./middlewares/ErrorHandler.js"
+import { errorHandler } from "./middlewares/ErrorHandler.js";
 
 const app = express();
 
@@ -61,6 +61,6 @@ const colaboracionService = new ColaboracionService(
 const services = { proyectoService, colaboradorService, colaboracionService, colectivoService, habilidadService};
 
 app.use("/api", crearRoutes(services));
-app.use(ErrorHandler)
+app.use(errorHandler);
 
 export default app;

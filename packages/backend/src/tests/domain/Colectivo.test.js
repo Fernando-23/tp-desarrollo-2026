@@ -1,6 +1,7 @@
 import { Colectivo } from "../../domain/Colectivo.js"
 import { TipoColectivo } from "../../domain/TipoColectivo.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
+import { ColectivoMissingFieldError, ColectivoParamInvalidoError } from "../../domain/errors/ColectivoErrors.js"
 import { Pais } from "../../domain/Pais.js"
 import { Provincia } from "../../domain/Provincia.js"
 import { describe, it, expect } from "@jest/globals"
@@ -15,23 +16,23 @@ describe("Colectivo", () => {
   describe("validaciones de creación", () => {
     it("lanza DomainError si falta el nombre", () => {
       expect(() => new Colectivo({ ...datosValidos(), nombre: undefined })).toThrow(DomainError)
-      expect(() => new Colectivo({ ...datosValidos(), nombre: undefined })).toThrow("El colectivo debe tener un nombre")
+      expect(() => new Colectivo({ ...datosValidos(), nombre: undefined })).toThrow(ColectivoMissingFieldError)
     })
 
     it("lanza DomainError si falta la descripcion", () => {
-      expect(() => new Colectivo({ ...datosValidos(), descripcion: undefined })).toThrow("El colectivo debe tener una descripcion")
+      expect(() => new Colectivo({ ...datosValidos(), descripcion: undefined })).toThrow(ColectivoMissingFieldError)
     })
 
     it("lanza DomainError si falta el tipo", () => {
-      expect(() => new Colectivo({ ...datosValidos(), tipo: undefined })).toThrow("El colectivo debe tener un tipo valido")
+      expect(() => new Colectivo({ ...datosValidos(), tipo: undefined })).toThrow(ColectivoParamInvalidoError)
     })
 
     it("lanza DomainError si pais no es instancia de Pais", () => {
-      expect(() => new Colectivo({ ...datosValidos(), pais: { nombre: "Argentina" } })).toThrow("El pais debe ser una instancia de Pais")
+      expect(() => new Colectivo({ ...datosValidos(), pais: { nombre: "Argentina" } })).toThrow(ColectivoParamInvalidoError)
     })
 
     it("lanza DomainError si provincia no es instancia de Provincia", () => {
-      expect(() => new Colectivo({ ...datosValidos(), provincia: { nombre: "Buenos Aires" } })).toThrow("La provincia debe ser una instancia de Provincia")
+      expect(() => new Colectivo({ ...datosValidos(), provincia: { nombre: "Buenos Aires" } })).toThrow(ColectivoParamInvalidoError)
     })
 
     it("acepta pais null explícitamente sin lanzar error", () => {

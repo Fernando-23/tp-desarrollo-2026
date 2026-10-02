@@ -3,7 +3,6 @@ import {Cuenta} from './Cuenta.js'
 import {TipoCuenta} from './enums/TipoCuenta.js';
 import { randomUUID } from 'node:crypto';
 import { ConflictError } from './errors/ConflictError.js';
-import { NotFoundError } from './errors/NotFoundError.js';
 import { DomainError } from './errors/DomainError.js';
 import { CuentaNotFoundError } from './errors/ColaboradorErrors.js';
 export class PersonaColaboradora {
@@ -63,7 +62,7 @@ export class PersonaColaboradora {
   eliminarCuenta(nombreUsuario, tipo) {
       const index = this.cuentas.findIndex(c => c.nombreUsuario === nombreUsuario && c.tipo === tipo);
       if (index === -1) {
-          throw new NotFoundError('La cuenta especificada no existe.');
+          throw new CuentaNotFoundError(nombreUsuario);
       }
       this.cuentas.splice(index, 1);
   }
@@ -71,7 +70,7 @@ export class PersonaColaboradora {
   modificarCuenta(nombreUsuarioViejo, tipoViejo, nuevosDatos) {
       const cuenta = this.cuentas.find(c => c.nombreUsuario === nombreUsuarioViejo && c.tipo === tipoViejo);
       if (!cuenta) {
-          throw new CuentaNotFoundError('La cuenta a modificar no fue encontrada.');
+          throw new CuentaNotFoundError(nombreUsuarioViejo);
       }
       if (nuevosDatos.nombreUsuario) cuenta.nombreUsuario = nuevosDatos.nombreUsuario;
       if (nuevosDatos.tipo) {

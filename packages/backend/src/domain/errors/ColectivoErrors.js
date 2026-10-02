@@ -1,30 +1,32 @@
-export class ColectivoError extends Error{
-    constructor(mensaje,statusCode) {
-        super(mensaje);
-        this.name = this.constructor.name;
-        this.statusCode = statusCode;
-        this.timestamp = new Date().toISOString();
-    }
-}
+import { DomainError } from './DomainError.js';
+import { NotFoundError } from './NotFoundError.js';
 
-export class ColectivoNotFoundError extends ColectivoError {
+export class ColectivoNotFoundError extends NotFoundError {
     constructor(id) {
-        super(`Colectivo con id ${id} no encontrado`,404);
+        super(`Colectivo con id ${id} no encontrado`);
     }
 }
 
-export class TipoColectivoNotFoundError extends ColectivoError {
+export class TipoColectivoNotFoundError extends NotFoundError {
     constructor(tipo) {
-        super(`No se encontró el tipo de colectivo "${tipo}"`,404);
+        super(`No se encontró el tipo de colectivo "${tipo}"`);
     }
 }
 
-export class UbicacionNotFoundError extends ColectivoError {
-    constructor(nombre,ubicacion) {
-        if (ubicacion === 'pais')
-            super(`No se encontró el pais "${nombre}"`,404);
-        else 
-            super(`No se encontró la provincia "${nombre}"`,404);
+export class UbicacionNotFoundError extends NotFoundError {
+    constructor(nombre, ubicacion) {
+        super(`No se encontró ${ubicacion === 'pais' ? 'el pais' : 'la provincia'} "${nombre}"`);
     }
 }
 
+export class ColectivoMissingFieldError extends DomainError {
+    constructor(param) {
+        super(`Falta el parametro "${param}" para construir el colectivo`);
+    }
+}
+
+export class ColectivoParamInvalidoError extends DomainError {
+    constructor(param) {
+        super(`Parametro "${param}" invalido`);
+    }
+}

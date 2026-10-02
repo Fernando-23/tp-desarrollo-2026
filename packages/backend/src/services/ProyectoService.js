@@ -1,8 +1,8 @@
-import { ColectivoNotFoundError } from '../domain/errors/ColectivoError.js';
-import { ProyectoNotFoundError } from '../domain/errors/ProyectoError.js';
-import { NotFoundError } from '../domain/errors/NotFoundError.js';
+import { ColectivoNotFoundError } from '../domain/errors/ColectivoErrors.js';
+import { ProyectoNotFoundError } from '../domain/errors/ProyectoErrors.js';
 import { Proyecto } from '../domain/Proyecto.js';
 import { randomUUID } from "node:crypto";
+import { HabilidadNotFoundError } from '../domain/errors/HabilidadErrors.js';
 
 export class ProyectoService {
     constructor(proyectoRepository, colectivoService, habilidadService) {
@@ -21,7 +21,7 @@ export class ProyectoService {
             datos.habilidadesRequeridas.map(async (codigo) => {
                 const habilidad = await this.habilidadService.buscarPorCodigo(codigo);
                 if (!habilidad) {
-                    throw new NotFoundError(`La habilidad con código '${codigo}' no es válida o no está precargada.`);
+                    throw new HabilidadNotFoundError(codigo);
                 }
                 return habilidad;
             })

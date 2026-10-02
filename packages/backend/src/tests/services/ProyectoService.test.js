@@ -130,7 +130,7 @@ describe('ProyectoService', () => {
 
             await expect(
                 proyectoService.crearProyecto(datos)
-            ).rejects.toThrow('no es válida o no está precargada');
+            ).rejects.toThrow('Habilidad de codigo codigo-inexistente no encontrada');
 
             expect(mockProyectoRepo.save).not.toHaveBeenCalled();
         });

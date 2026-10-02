@@ -1,7 +1,7 @@
 import { Proyecto } from "../../domain/Proyecto.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
 import { HabilidadNoCumpleError } from "../../domain/errors/HabilidadNoCumpleError.js"
-import { ProyectoCerradoError } from "../../domain/errors/ProyectoCerradoError.js"
+import { ProyectoCerradoError, ProyectoMissingFieldError, ProyectoParamInvalidoError, ProyectoFechaLimiteInvalidaError } from "../../domain/errors/ProyectoErrors.js"
 import { EstadoProyecto } from "../../domain/enums/EstadoProyecto.js"
 import { UnidadCompromiso } from "../../domain/enums/UnidadCompromiso.js"
 import { ModalidadColaboracion } from "../../domain/enums/ModalidadColaboracion.js"
@@ -34,23 +34,23 @@ const crearPersonaFake = ({ tieneHabilidad = true } = {}) => ({
 describe("Proyecto", () => {
   describe("validaciones de creación", () => {
     it("lanza DomainError si falta el título", () => {
-      expect(() => new Proyecto(datosValidos({ titulo: undefined }))).toThrow("El proyecto debe tener un título")
+      expect(() => new Proyecto(datosValidos({ titulo: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si falta la descripción", () => {
-      expect(() => new Proyecto(datosValidos({ descripcion: undefined }))).toThrow("El proyecto debe tener una descripción")
+      expect(() => new Proyecto(datosValidos({ descripcion: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si la unidad de compromiso es inválida", () => {
-      expect(() => new Proyecto(datosValidos({ unidadCompromiso: "INEXISTENTE" }))).toThrow("Unidad de compromiso inválida: INEXISTENTE")
+      expect(() => new Proyecto(datosValidos({ unidadCompromiso: "INEXISTENTE" }))).toThrow(ProyectoParamInvalidoError)
     })
 
     it.each([0, -5, 3.5, "diez", null])("lanza DomainError si cantidadHoras es inválida (%p)", cantidadHoras => {
-      expect(() => new Proyecto(datosValidos({ cantidadHoras }))).toThrow("La cantidad de horas debe ser un entero positivo")
+      expect(() => new Proyecto(datosValidos({ cantidadHoras }))).toThrow(ProyectoParamInvalidoError)
     })
 
     it("lanza DomainError si no se indica ninguna modalidad de colaboración", () => {
-      expect(() => new Proyecto(datosValidos({ modalidadesColaboracion: [] }))).toThrow("Debe indicarse al menos una modalidad de colaboración válida")
+      expect(() => new Proyecto(datosValidos({ modalidadesColaboracion: [] }))).toThrow(ProyectoParamInvalidoError)
     })
 
     it("lanza DomainError si alguna modalidad de colaboración es inválida", () => {
@@ -58,20 +58,20 @@ describe("Proyecto", () => {
     })
 
     it("lanza DomainError si no se provee un colectivo", () => {
-      expect(() => new Proyecto(datosValidos({ colectivo: undefined }))).toThrow("El proyecto debe pertenecer a un colectivo")
+      expect(() => new Proyecto(datosValidos({ colectivo: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si falta la fecha límite", () => {
-      expect(() => new Proyecto(datosValidos({ fechaLimite: undefined }))).toThrow("El proyecto debe tener una fecha límite válida")
+      expect(() => new Proyecto(datosValidos({ fechaLimite: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si la fecha límite no es una fecha válida", () => {
-      expect(() => new Proyecto(datosValidos({ fechaLimite: "no-es-una-fecha" }))).toThrow("El proyecto debe tener una fecha límite válida")
+      expect(() => new Proyecto(datosValidos({ fechaLimite: "no-es-una-fecha" }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si la fecha límite es anterior a la fecha actual", () => {
       const ayer = new Date(Date.now() - 24 * 60 * 60 * 1000)
-      expect(() => new Proyecto(datosValidos({ fechaLimite: ayer }))).toThrow("La fecha límite debe ser posterior a la fecha actual")
+      expect(() => new Proyecto(datosValidos({ fechaLimite: ayer }))).toThrow(ProyectoFechaLimiteInvalidaError)
     })
     
   })

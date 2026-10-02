@@ -1,22 +1,10 @@
 import { colaboracionRequestSchema } from "../schemas/ColaboracionSchema.js";
 import { ColaboracionMapper } from "../mappers/ColaboracionMapper.js";
-import { NotFoundError } from "../domain/errors/NotFoundError.js";
-import { ConflictError } from "../domain/errors/ConflictError.js";
 
+// Los errores de los services llegan solos al errorHandler (Express 5 propaga los rechazos de handlers async)
 export class ColaboracionController {
     constructor(colaboracionService) {
         this.colaboracionService = colaboracionService;
-    }
-
-    #manejarError(error, res) {
-        let statusCode = 400;
-        
-        if (error instanceof NotFoundError) {
-            statusCode = 404;
-        } else if (error instanceof ConflictError) { 
-            statusCode = 409;
-        }
-        return res.status(statusCode).json({ error: error.message });
     }
 
     anotarAProyecto = async (req, res) => {
@@ -25,33 +13,21 @@ export class ColaboracionController {
             return res.status(400).json({ errores: validacion.error.issues });
         }
 
-        try {
-            const { personaId } = req.params;
-            const { proyectoId } = validacion.data;
-            const colaboracion = await this.colaboracionService.anotarAProyecto(personaId, proyectoId);
-            
-            res.status(201).json(ColaboracionMapper.toDto(colaboracion));
-        } catch (error) {
-            this.#manejarError(error, res);
-        }
+        const { personaId } = req.params;
+        const { proyectoId } = validacion.data;
+        const colaboracion = await this.colaboracionService.anotarAProyecto(personaId, proyectoId);
+
+        res.status(201).json(ColaboracionMapper.toDto(colaboracion));
     };
 
     obtenerColaboracionesPorPersona = async (req, res) => {
-        try {
-            const { personaId } = req.params;
-            const colaboraciones = await this.colaboracionService.obtenerColaboracionesPorColaborador(personaId);
-            res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
-        } catch (error) {
-            this.#manejarError(error, res);
-        }
+        const { personaId } = req.params;
+        const colaboraciones = await this.colaboracionService.obtenerColaboracionesPorColaborador(personaId);
+        res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
     };
 
     listarTodasLasColaboraciones = async (req, res) => {
-        try {
-            const colaboraciones = await this.colaboracionService.obtenerTodasLasColaboraciones();
-            res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
-        } catch (error) {
-            this.#manejarError(error, res);
-        }
+        const colaboraciones = await this.colaboracionService.obtenerTodasLasColaboraciones();
+        res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
     };
 }

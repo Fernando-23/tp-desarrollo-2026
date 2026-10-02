@@ -1,6 +1,5 @@
 import { Colectivo } from '../domain/Colectivo.js';
-import { DomainError } from '../domain/errors/DomainError.js';
-import { ColectivoNotFoundError,TipoColectivoNotFoundError, UbicacionNotFoundError } from '../domain/errors/ColectivoError.js';
+import { ColectivoNotFoundError, TipoColectivoNotFoundError, UbicacionNotFoundError, ColectivoMissingFieldError } from '../domain/errors/ColectivoErrors.js';
 
 
 
@@ -40,7 +39,7 @@ export class ColectivoService {
 
     async _chequearTipo(nombreTipo) {
         if (!nombreTipo) 
-            throw new DomainError("El colectivo debe tener un tipo");
+            throw new ColectivoMissingFieldError("tipo");
         
         const nombreNormalizado = this._normalizar(nombreTipo)
         const tipo = await this.tipoColectivoRepository.findByNombre(nombreNormalizado);

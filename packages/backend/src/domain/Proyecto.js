@@ -1,13 +1,13 @@
 // domain/Proyecto.js
-import {DomainError} from './errors/DomainError.js';
 import {HabilidadNoCumpleError} from './errors/HabilidadNoCumpleError.js';
-import {ProyectoCerradoError} from './errors/ProyectoError.js';
+import {ProyectoCerradoError} from './errors/ProyectoErrors.js';
 import {EstadoProyecto} from './enums/EstadoProyecto.js';
 import {UnidadCompromiso} from './enums/UnidadCompromiso.js';
 import {ModalidadColaboracion} from './enums/ModalidadColaboracion.js';
 import {Colaboracion} from './Colaboracion.js';
 import { randomUUID } from "node:crypto";
 import { Colectivo } from './Colectivo.js';
+import { ProyectoFechaLimiteInvalidaError, ProyectoMissingFieldError, ProyectoParamInvalidoError } from './errors/ProyectoErrors.js';
 
 export class Proyecto {
   constructor({
@@ -21,29 +21,30 @@ export class Proyecto {
     habilidadesRequeridas = [],
     fechaLimite,
   }) {
-    if (!titulo) throw new DomainError('El proyecto debe tener un título');
-    if (!descripcion) throw new DomainError('El proyecto debe tener una descripción');
+    if (!titulo) throw new ProyectoMissingFieldError('título');
+    if (!descripcion) throw new ProyectoMissingFieldError('descripción');
     if (!Object.values(UnidadCompromiso).includes(unidadCompromiso)) {
-      throw new DomainError(`Unidad de compromiso inválida: ${unidadCompromiso}`);
+      throw new ProyectoParamInvalidoError(`unidad de compromiso: ${unidadCompromiso}`);
     }
     if (!Number.isInteger(cantidadHoras) || cantidadHoras <= 0) {
-      throw new DomainError('La cantidad de horas debe ser un entero positivo');
+      throw new ProyectoParamInvalidoError('cantidad de horas positivo');
     }
     if (
       !Array.isArray(modalidadesColaboracion) ||
       modalidadesColaboracion.length === 0 ||
       modalidadesColaboracion.some((m) => !Object.values(ModalidadColaboracion).includes(m))
     ) {
-      throw new DomainError('Debe indicarse al menos una modalidad de colaboración válida');
+      throw new ProyectoParamInvalidoError('modalidad de colaboración');
     }
-    if (!colectivo || !(colectivo instanceof (Colectivo))) throw new DomainError('El proyecto debe pertenecer a un colectivo');
+    if (!colectivo || !(colectivo instanceof (Colectivo))) 
+      throw new ProyectoMissingFieldError('colectivo');
 
     const fechaLimiteInstancia = fechaLimite instanceof Date ? fechaLimite : new Date(fechaLimite);
     if (!fechaLimite || isNaN(fechaLimiteInstancia.getTime())) {
-      throw new DomainError('El proyecto debe tener una fecha límite válida');
+      throw new ProyectoMissingFieldError('fecha límite');
     }
     if (fechaLimiteInstancia <= new Date()) {
-      throw new DomainError('La fecha límite debe ser posterior a la fecha actual');
+      throw new ProyectoFechaLimiteInvalidaError();
     }
 
     this.id = id ?? randomUUID();

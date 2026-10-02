@@ -1,29 +1,19 @@
-import { ColectivoError } from "../domain/errors/ColectivoErrors.js";
-import { HabilidadError } from "../domain/errors/HabilidadErrors.js";
-import { ProyectoError } from "../domain/errors/ProyectoErrors.js";
+import { DomainError } from "../domain/errors/DomainError.js";
 
-export function errorHandler(error,req,res,next){
-    
-    if (error instanceof ColectivoError){
+// Middleware de errores: debe registrarse después de las rutas y tener 4 parámetros.
+export function errorHandler(error, req, res, next) {
+    if (error instanceof DomainError) {
         return res.status(error.statusCode).json({
+            error: error.name,
             message: error.message,
             timestamp: error.timestamp
-        })
+        });
     }
 
-    if (error instanceof ProyectoError){
-        return res.status(error.statusCode).json({
-            message: error.message,
-            timestamp: error.timestamp
-        })
-    }
-
-    if (error instanceof HabilidadError){
-        return res.status(error.statusCode).json({
-            message: error.message,
-            timestamp: error.timestamp
-        })
-    }
-
-    next()
+    console.error(error);
+    return res.status(500).json({
+        error: "InternalServerError",
+        message: "Error interno del servidor",
+        timestamp: new Date().toISOString()
+    });
 }

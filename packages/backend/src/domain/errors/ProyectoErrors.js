@@ -1,20 +1,33 @@
-export class ProyectoError extends Error{
-    constructor(mensaje,statusCode) {
-        super(mensaje);
-        this.name = this.constructor.name;
-        this.statusCode = statusCode;
-        this.timestamp = new Date().toISOString();
+import { DomainError } from './DomainError.js';
+import { NotFoundError } from './NotFoundError.js';
+import { ConflictError } from './ConflictError.js';
+
+export class ProyectoNotFoundError extends NotFoundError {
+    constructor(proyectoId) {
+        super(`Proyecto con id ${proyectoId} no encontrado`);
     }
 }
 
-export class ProyectoNotFoundError extends ProyectoError{
-    constructor(proyectoIdid) {
-        super(`Proyecto con id ${proyectoIdid} no encontrado`,404);
+export class ProyectoCerradoError extends ConflictError {
+    constructor(proyectoId) {
+        super(`El proyecto con id ${proyectoId} se encuentra cerrado.`);
     }
 }
 
-export class ProyectoCerradoError extends ProyectoError {
-  constructor(proyectoId) {
-    super(`No se puede anotar al colaborador: el proyecto con id ${proyectoId} se encuentra cerrado.`);
-  }
+export class ProyectoMissingFieldError extends DomainError {
+    constructor(param) {
+        super(`Falta el parametro "${param}" para construir el proyecto`);
+    }
+}
+
+export class ProyectoFechaLimiteInvalidaError extends DomainError {
+    constructor() {
+        super('La fecha límite debe ser posterior a la fecha actual');
+    }
+}
+
+export class ProyectoParamInvalidoError extends DomainError {
+    constructor(param) {
+        super(`Parametro "${param}" invalido`);
+    }
 }
