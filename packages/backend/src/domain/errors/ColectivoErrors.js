@@ -30,3 +30,15 @@ export class ColectivoParamInvalidoError extends DomainError {
         super(`Parametro "${param}" invalido`);
     }
 }
+
+export class TipoColectivoMissingFieldError extends DomainError {
+    constructor(param) {
+        super(`Falta el parametro "${param}" para construir el tipo de colectivo`);
+    }
+}
+
+export class UbicacionMissingFieldError extends DomainError {
+    constructor(param, ubicacion) {
+        super(`Falta el parametro "${param}" para construir ${ubicacion === 'pais' ? 'el pais' : 'la provincia'}`);
+    }
+}

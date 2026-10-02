@@ -1,6 +1,5 @@
 import { Habilidad } from "../domain/Habilidad.js";
-import { ConflictError } from "../domain/errors/ConflictError.js";
-import { HabilidadNotFoundError } from "../domain/errors/HabilidadErrors.js";
+import { HabilidadNotFoundError, HabilidadDuplicadaError } from "../domain/errors/HabilidadErrors.js";
 
 export class HabilidadService {
   constructor(habilidadRepository) {
@@ -16,9 +15,7 @@ export class HabilidadService {
 
     if (habilidadExistente) {
 
-      throw new ConflictError(
-        "Ya existe una habilidad con ese código"
-      );
+      throw new HabilidadDuplicadaError(codigo);
 
     }
 
