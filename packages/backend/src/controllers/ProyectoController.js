@@ -1,5 +1,6 @@
 import { proyectoSchema } from "../schemas/proyectoSchema.js";
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
+import { ValidationError } from "../domain/errors/ValidationError.js";
 
 // Los errores de los services llegan solos al errorHandler (Express 5 propaga los rechazos de handlers async)
 export class ProyectoController {
@@ -9,9 +10,7 @@ export class ProyectoController {
 
     crear = async (req, res) => {
         const validacion = proyectoSchema.safeParse(req.body);
-        if (!validacion.success) {
-            return res.status(400).json({ errores: validacion.error.issues });
-        }
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
         const proyecto = await this.proyectoService.crearProyecto(validacion.data);
         res.status(201).json(ProyectoMapper.toDto(proyecto));

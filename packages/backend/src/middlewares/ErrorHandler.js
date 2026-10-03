@@ -6,7 +6,8 @@ export function errorHandler(error, req, res, next) {
         return res.status(error.statusCode).json({
             error: error.name,
             message: error.message,
-            timestamp: error.timestamp
+            timestamp: error.timestamp,
+            ...(error.errores && { errores: error.errores })
         });
     }
 

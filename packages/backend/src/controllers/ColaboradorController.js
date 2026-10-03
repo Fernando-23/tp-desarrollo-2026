@@ -1,8 +1,8 @@
 import { personaColaboradoraSchema, actualizarColaboradorSchema} from "../schemas/ColaboradorSchema.js";
 import { cuentaRequestSchema} from "../schemas/CuentaSchema.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js";
+import { ValidationError } from "../domain/errors/ValidationError.js";
 
-// Los errores de los services llegan solos al errorHandler (Express 5 propaga los rechazos de handlers async)
 export class ColaboradorController {
     constructor(colaboradorService) {
         this.colaboradorService = colaboradorService;
@@ -11,9 +11,7 @@ export class ColaboradorController {
     // Colaborador
     crear = async (req, res) => {
         const validacion = personaColaboradoraSchema.safeParse(req.body);
-        if (!validacion.success) {
-            return res.status(400).json({ errores: validacion.error.issues });
-        }
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
         const colaborador = await this.colaboradorService.crearColaborador(validacion.data);
         res.status(201).json(ColaboradorMapper.toDto(colaborador));
@@ -31,9 +29,7 @@ export class ColaboradorController {
 
     actualizar = async (req, res) => {
         const validacion = actualizarColaboradorSchema.safeParse(req.body);
-        if (!validacion.success) {
-            return res.status(400).json({ errores: validacion.error.issues });
-        }
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
         const colaborador = await this.colaboradorService.actualizarColaborador(req.params.id, validacion.data);
         res.status(200).json(ColaboradorMapper.toDto(colaborador));
@@ -42,9 +38,7 @@ export class ColaboradorController {
     // Gestion Cuentas de Colaborador
     agregarCuenta = async (req, res) => {
         const validacion = cuentaRequestSchema.safeParse(req.body);
-        if (!validacion.success) {
-            return res.status(400).json({ errores: validacion.error.issues });
-        }
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
         const colaborador = await this.colaboradorService.agregarCuenta(req.params.id, validacion.data);
         res.status(200).json(ColaboradorMapper.toDto(colaborador));

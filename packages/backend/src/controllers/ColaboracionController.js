@@ -1,7 +1,7 @@
 import { colaboracionRequestSchema } from "../schemas/ColaboracionSchema.js";
 import { ColaboracionMapper } from "../mappers/ColaboracionMapper.js";
+import { ValidationError } from "../domain/errors/ValidationError.js";
 
-// Los errores de los services llegan solos al errorHandler (Express 5 propaga los rechazos de handlers async)
 export class ColaboracionController {
     constructor(colaboracionService) {
         this.colaboracionService = colaboracionService;
@@ -9,9 +9,7 @@ export class ColaboracionController {
 
     anotarAProyecto = async (req, res) => {
         const validacion = colaboracionRequestSchema.safeParse(req.body);
-        if (!validacion.success) {
-            return res.status(400).json({ errores: validacion.error.issues });
-        }
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
         const { personaId } = req.params;
         const { proyectoId } = validacion.data;

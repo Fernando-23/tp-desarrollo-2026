@@ -1,5 +1,6 @@
 import { crearHabilidadSchema } from "../schemas/HabilidadSchema.js";
 import { HabilidadMapper } from "../mappers/HabilidadMapper.js";
+import { ValidationError } from "../domain/errors/ValidationError.js";
 
 export class HabilidadController {
   constructor(habilidadService) {
@@ -9,12 +10,7 @@ export class HabilidadController {
   async crearHabilidad(req, res) {
     const resultado = crearHabilidadSchema.safeParse(req.body);
 
-    if (!resultado.success) {
-      return res.status(400).json({
-        error: "Datos inválidos",
-        detalles: resultado.error.issues
-      });
-    }
+    if (!resultado.success) throw new ValidationError(resultado.error.issues);
 
     const habilidadCreada =
       await this.habilidadService.crearHabilidad(resultado.data);

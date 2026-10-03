@@ -1,5 +1,6 @@
 import {ColectivoSchema} from "../schemas/ColectivoSchema.js";
 import { ColectivoMapper } from "../mappers/ColectivoMapper.js";
+import { ValidationError } from "../domain/errors/ValidationError.js";
 
 export class ColectivoController {
 
@@ -9,13 +10,7 @@ export class ColectivoController {
 
     async cargarColectivo(req, res) {
         const resultado = ColectivoSchema.safeParse(req.body);
-        if (!resultado.success) {
-            const errores = resultado.error.issues.map(issue => ({
-                campo: issue.path.join('.'),
-                mensaje: issue.message,
-            }));
-            return res.status(400).json({ errores });
-        }
+        if (!resultado.success) throw new ValidationError(resultado.error.issues);
 
         const colectivo = await this.colectivoService.cargarColectivo(resultado.data)
         res.status(201).json(ColectivoMapper.toDto(colectivo))
