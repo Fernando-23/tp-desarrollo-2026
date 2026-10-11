@@ -7,8 +7,8 @@ export const crearProyectoRoutes = (proyectoService) => {
 
     router.post("/", controller.crear);
     router.get("/", controller.obtenerTodos);
+    router.get("/compatibles", controller.buscarPorHabilidadesDeColaborador);
     router.get("/:id", controller.obtenerPorId);
     router.patch("/:id/cierre", controller.cerrar);
-
     return router;
 };

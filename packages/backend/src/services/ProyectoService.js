@@ -3,12 +3,14 @@ import { ProyectoNotFoundError } from '../domain/errors/ProyectoErrors.js';
 import { Proyecto } from '../domain/Proyecto.js';
 import { randomUUID } from "node:crypto";
 import { HabilidadNotFoundError } from '../domain/errors/HabilidadErrors.js';
+import { ColaboradorNotFoundError } from '../domain/errors/ColaboradorErrors.js';
 
 export class ProyectoService {
-    constructor(proyectoRepository, colectivoService, habilidadService) {
+    constructor(proyectoRepository, colectivoService, habilidadService, colaboradorService) {
         this.proyectoRepository = proyectoRepository;
         this.colectivoService = colectivoService;
         this.habilidadService = habilidadService;
+        this.colaboradorService = colaboradorService;
     }
 
     async crearProyecto(datos) {
@@ -59,4 +61,25 @@ export class ProyectoService {
     async obtenerTodosLosProyectos() {
         return await this.proyectoRepository.findAll();
     }
+
+    async buscarPorHabilidadesDeColaborador(colaboradorId) {
+        const colaborador = await this.colaboradorService.obtenerColaboradorPorId(colaboradorId);
+        if (!colaborador) throw new ColaboradorNotFoundError(colaboradorId);
+
+        
+        const proyectos = await this.proyectoRepository.findAll(); //este findall cuando metamos mongo vuela
+
+        return proyectos.filter((proyecto) =>
+            !proyecto.estaCerrado() &&
+            proyecto.perfiles.some((perfil) => this._encajaConPerfil(colaborador, perfil))
+        );
+    }
+
+    _encajaConPerfil(colaborador, perfil) { //perfil lo deje aca pq todavia no tengo el nuevo dominio, pero pinta para moverlo
+        const habilidadesColaborador = colaborador.habilidades.map((h) => h.codigo);
+        return perfil.habilidadesRequeridas.every((requerida) =>
+            habilidadesColaborador.includes(requerida.codigo)
+        );
+    }
+
 }

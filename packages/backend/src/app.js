@@ -49,7 +49,7 @@ const habilidadService = new HabilidadService(habilidadRepository);
 
 const colaboradorService = new ColaboradorService(
                                         colaboradorRepository, habilidadService );
-const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService);
+const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService);
 const colaboracionService = new ColaboracionService(
                                         colaboracionRepository, 
                                         colaboradorService, 
