@@ -9,6 +9,10 @@ export class Hito {
         fecha = new Date(),
         proyecto
     }) {
+        if (!proyecto?.id) {
+            throw new DomainError("El hito debe pertenecer a un proyecto");
+        }
+
         this.id = id;
         this.proyecto = proyecto;
 
@@ -20,7 +24,9 @@ export class Hito {
     actualizarDescripcion(nuevaDescripcion) {
         if (typeof nuevaDescripcion !== "string" ||
             nuevaDescripcion.trim().length < 3) {
-            throw new DomainError("La descripción debe tener al menos 3 caracteres");
+            throw new DomainError(
+                "La descripción debe tener al menos 3 caracteres"
+            );
         }
 
         this.descripcion = nuevaDescripcion.trim();
@@ -30,7 +36,9 @@ export class Hito {
         if (!Number.isInteger(nuevoPorcentaje) ||
             nuevoPorcentaje < 0 ||
             nuevoPorcentaje > 100) {
-            throw new DomainError("El porcentaje debe ser un entero entre 0 y 100");
+            throw new DomainError(
+                "El porcentaje debe ser un entero entre 0 y 100"
+            );
         }
 
         this.porcentajeConcrecion = nuevoPorcentaje;

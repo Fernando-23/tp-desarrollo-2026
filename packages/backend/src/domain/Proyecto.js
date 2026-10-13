@@ -1,4 +1,4 @@
-// domain/Proyecto.js
+
 import {DomainError} from './errors/DomainError.js';
 import {HabilidadNoCumpleError} from './errors/HabilidadNoCumpleError.js';
 import {ProyectoCerradoError} from './errors/ProyectoCerradoError.js';
@@ -8,6 +8,7 @@ import {ModalidadColaboracion} from './enums/ModalidadColaboracion.js';
 import {Colaboracion} from './Colaboracion.js';
 import { randomUUID } from "node:crypto";
 import { Colectivo } from './Colectivo.js';
+import { Hito } from './Hito.js';
 
 export class Proyecto {
   constructor({
@@ -59,6 +60,7 @@ export class Proyecto {
     this.colectivo = colectivo;
     this.habilidadesRequeridas = habilidadesRequeridas;
     this.colaboraciones = [];
+    this.logros = []; 
   }
 
   estaCerrado() {
@@ -69,7 +71,7 @@ export class Proyecto {
     if (this.estaCerrado()) {
       throw new ProyectoCerradoError(this.id);
     }
-    
+
     if (!personaColaboradora.poseeAlgunaHabilidad(this.habilidadesRequeridas)) {
       throw new HabilidadNoCumpleError(this.id);
     }
@@ -82,15 +84,57 @@ export class Proyecto {
     return colaboracion;
   }
 
-   _agregarColaboracion(colaboracion) {
-        this.colaboraciones.push(colaboracion);
-    }
-  
+  _agregarColaboracion(colaboracion) {
+    this.colaboraciones.push(colaboracion);
+  }
+
   cerrar() {
     if (this.estaCerrado()) {
       throw new ProyectoCerradoError(this.id);
     }
     this.estado = EstadoProyecto.CERRADO;
     this.fechaCierre = new Date();
+  }
+
+  // NUEVO - Agregar un logro al proyecto
+  agregarLogro(logro) {
+    if (!(logro instanceof Hito)) {
+      throw new DomainError("El logro debe ser un Hito válido");
+    }
+
+    if (logro.proyecto.id !== this.id) {
+      throw new DomainError(
+        "El logro no pertenece a este proyecto"
+      );
+    }
+
+    const existe = this.logros.some(
+      hito => hito.id === logro.id
+    );
+
+    if (existe) {
+      throw new DomainError(
+        "El logro ya está agregado al proyecto"
+      );
+    }
+
+    this.logros.push(logro);
+  }
+
+  // NUEVO - Eliminar un logro del proyecto
+  eliminarLogro(logroId) {
+    const logro = this.logros.find(
+      hito => hito.id === logroId
+    );
+
+    if (!logro) {
+      throw new DomainError(
+        "El logro no pertenece a este proyecto"
+      );
+    }
+
+    this.logros = this.logros.filter(
+      hito => hito.id !== logroId
+    );
   }
 }

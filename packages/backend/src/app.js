@@ -24,6 +24,7 @@ import { ColectivoService } from "./services/ColectivoService.js";
 import { HabilidadService } from "./services/HabilidadService.js";
 import { PaisRepository } from "./repositories/PaisRepository.js";
 import { ProvinciaRepository } from "./repositories/ProvinciaRepository.js";
+import { LogroService } from "./services/LogroService.js";
 
 const app = express();
 
@@ -53,10 +54,10 @@ const colaboracionService = new ColaboracionService(
                                         colaboradorService, 
                                         proyectoService
 );
+const logroService = new LogroService(proyectoRepository);
 
 
-
-const services = { proyectoService, colaboradorService, colaboracionService, colectivoService, habilidadService};
+const services = { proyectoService, colaboradorService, colaboracionService, colectivoService, habilidadService, logroService};
 
 app.use("/api", crearRoutes(services));
 

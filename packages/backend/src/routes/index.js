@@ -5,6 +5,7 @@ import { crearColaboracionRoutes } from "./ColaboracionRoutes.js";
 import { crearHealthRoutes } from "./HealthRoutes.js";
 import { crearColectivoRoutes } from "./ColectivoRoutes.js";
 import { crearHabilidadRoutes } from "./HabilidadRoutes.js";
+import { crearLogroRoutes } from "./LogroRoutes.js";
 
 // Resto de archivos Routes 
 
@@ -17,6 +18,6 @@ export const crearRoutes = (services) => {
     router.use("/health", crearHealthRoutes());
     router.use("/colectivos", crearColectivoRoutes(services.colectivoService));
     router.use("/habilidades", crearHabilidadRoutes(services.habilidadService));
-    
+    router.use("/proyectos/:id/logros", crearLogroRoutes(services.logroService));
     return router;
 };
