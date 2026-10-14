@@ -1,5 +1,5 @@
-import { TipoMedioContacto } from "./enums/TipoMedioContacto";
-import { DomainError } from "./errors/DomainError";
+import { TipoMedioContacto } from "./enums/TipoMedioContacto.js"
+import { DomainError } from "./errors/DomainError.js"
 import { randomUUID } from "node:crypto";
 
 export class MedioDeContacto {

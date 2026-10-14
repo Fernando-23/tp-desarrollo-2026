@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { MedioDeContacto } from "./MedioDeContacto";
-import { DomainError } from "./errors/DomainError";
-import { Colectivo } from "./Colectivo";
-import { PersonaColaboradora } from "./PersonaColaboradora";
-import { Perfil } from "./Perfil";
+import { MedioDeContacto } from "./MedioDeContacto.js"
+import { DomainError } from "./errors/DomainError.js"
+import { Colectivo } from "./Colectivo.js"
+import { PersonaColaboradora } from "./PersonaColaboradora.js"
+import { Perfil } from "./Perfil.js";
 
 export class Notificacion {
   constructor({ id, fecha = new Date(), contenido, colectivo, personaColaboradora, perfil, mediosExternosUtilizados = [] }) {
@@ -18,7 +18,7 @@ export class Notificacion {
     this.colectivo = colectivo;
     this.personaColaboradora = personaColaboradora;
     this.perfil = perfil;
-    this.mediosExternosUtilizados = mediosExternosUtilizados;
+    this.mediosExternosUtilizados = mediosExternosUtilizados.map(m => (m instanceof MedioDeContacto ? m : new MedioDeContacto(m)));
   }
 
   agregarMedioExternoUtilizado(nuevoMedio) {

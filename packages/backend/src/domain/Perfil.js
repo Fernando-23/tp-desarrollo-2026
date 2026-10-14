@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { DomainError } from "./errors/DomainError";
+import { DomainError } from "./errors/DomainError.js"
 import { ModalidadColaboracion } from "./enums/ModalidadColaboracion.js";
-import { UnidadCompromiso } from "./enums/UnidadCompromiso";
+import { UnidadCompromiso } from "./enums/UnidadCompromiso.js"
 import { Habilidad } from "./Habilidad.js";
 import { Proyecto } from "./Proyecto.js";
 
 export class Perfil {
   constructor({ id, nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas = [], habilidadesOpcionales = [], proyecto }) {
+    if (!nombre) throw new DomainError("El colectivo debe tener un nombre");
+    if (!descripcion) throw new DomainError("El colectivo debe tener una descripcion");
+
     if (!Object.values(UnidadCompromiso).includes(unidadCompromiso)) throw new DomainError(`Unidad de compromiso inválida: ${unidadCompromiso}`);
 
     if (!Array.isArray(modalidadesColaboracion) || modalidadesColaboracion.length === 0 || modalidadesColaboracion.some(m => !Object.values(ModalidadColaboracion).includes(m))) throw new DomainError("Debe indicarse al menos una modalidad de colaboración válida");
@@ -21,15 +24,15 @@ export class Perfil {
     this.unidadCompromiso = unidadCompromiso;
     this.cantidadHoras = cantidadHoras;
     this.modalidadesColaboracion = modalidadesColaboracion;
-    this.habilidadesRequeridas = habilidadesRequeridas;
-    this.habilidadesOpcionales = habilidadesOpcionales;
+    this.habilidadesRequeridas = habilidadesRequeridas.map(h => (h instanceof Habilidad ? h : new Habilidad(h)));
+    this.habilidadesOpcionales = habilidadesOpcionales.map(h => (h instanceof Habilidad ? h : new Habilidad(h)));
     this.proyecto = proyecto;
   }
 
   agregarModalidadColaboracion(nuevaModalidad) {
     if (!Object.values(ModalidadColaboracion).includes(nuevaModalidad)) throw new DomainError("La modalidad de colaboración debe ser un tipo de modalidad válido");
 
-    this.habilidadesRequeridas.push(nuevaModalidad);
+    this.modalidadesColaboracion.push(nuevaModalidad);
   }
 
   agregarHabilidadRequerida(nuevaHabilidadReq) {

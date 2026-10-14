@@ -4,6 +4,7 @@ import { Provincia } from "./Provincia.js";
 import { randomUUID } from "node:crypto";
 import { TipoColectivo } from "./TipoColectivo.js";
 import { Notificacion } from "./Notificacion.js";
+import { ConflictError } from "./errors/ConflictError.js";
 
 export class Colectivo {
   constructor({ id, nombre, descripcion, tipo, pais = null, provincia = null, ciudad = null }) {
@@ -25,7 +26,10 @@ export class Colectivo {
     this.notificacionesEnviadas = [];
   }
 
-  agregarProyecto(proyecto) {
+  agregarProyecto (proyecto) {
+    if (this.proyectos.some(p => p.id === proyecto.id)) {
+      throw new ConflictError("El proyecto ya pertenece al colectivo");
+    }
     this.proyectos.push(proyecto);
   }
 

@@ -42,7 +42,7 @@ export class Proyecto {
     this.enlaceSistemaEnFuncionamiento = enlaceSistemaEnFuncionamiento;
     this.enlaceCodigoFuente = enlaceCodigoFuente;
     this.colectivo = colectivo;
-    this.perfiles = perfiles;
+    this.perfiles = perfiles.map(p => (p instanceof Perfil ? p : new Perfil(p)));
     this.colaboraciones = [];
     this.hitos = [];
   }
