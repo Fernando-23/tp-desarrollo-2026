@@ -1,43 +1,28 @@
 // domain/Proyecto.js
-import {HabilidadNoCumpleError} from './errors/HabilidadNoCumpleError.js';
-import {ProyectoCerradoError} from './errors/ProyectoErrors.js';
+import {DomainError} from './errors/DomainError.js';
+import {ProyectoCerradoError} from './errors/ProyectoCerradoError.js';
 import {EstadoProyecto} from './enums/EstadoProyecto.js';
-import {UnidadCompromiso} from './enums/UnidadCompromiso.js';
-import {ModalidadColaboracion} from './enums/ModalidadColaboracion.js';
-import {Colaboracion} from './Colaboracion.js';
 import { randomUUID } from "node:crypto";
 import { Colectivo } from './Colectivo.js';
-import { ProyectoFechaLimiteInvalidaError, ProyectoMissingFieldError, ProyectoParamInvalidoError } from './errors/ProyectoErrors.js';
+import { Perfil } from './Perfil.js';
+import { Hito } from './Hito.js';
 
 export class Proyecto {
   constructor({
     id,
     titulo,
     descripcion,
-    unidadCompromiso,
-    cantidadHoras,
-    modalidadesColaboracion = [],
     colectivo,
-    habilidadesRequeridas = [],
     fechaLimite,
+    enlaceSistemaEnFuncionamiento,
+    enlaceCodigoFuente,
+    perfiles = [],
   }) {
-    if (!titulo) throw new ProyectoMissingFieldError('título');
-    if (!descripcion) throw new ProyectoMissingFieldError('descripción');
-    if (!Object.values(UnidadCompromiso).includes(unidadCompromiso)) {
-      throw new ProyectoParamInvalidoError(`unidad de compromiso: ${unidadCompromiso}`);
-    }
-    if (!Number.isInteger(cantidadHoras) || cantidadHoras <= 0) {
-      throw new ProyectoParamInvalidoError('cantidad de horas positivo');
-    }
-    if (
-      !Array.isArray(modalidadesColaboracion) ||
-      modalidadesColaboracion.length === 0 ||
-      modalidadesColaboracion.some((m) => !Object.values(ModalidadColaboracion).includes(m))
-    ) {
-      throw new ProyectoParamInvalidoError('modalidad de colaboración');
-    }
-    if (!colectivo || !(colectivo instanceof (Colectivo))) 
-      throw new ProyectoMissingFieldError('colectivo');
+    if (!titulo) throw new DomainError('El proyecto debe tener un título');
+    if (!descripcion) throw new DomainError('El proyecto debe tener una descripción');
+    if (!colectivo || !(colectivo instanceof (Colectivo))) throw new DomainError('El proyecto debe pertenecer a un colectivo');
+    if (!enlaceSistemaEnFuncionamiento) throw new DomainError("El proyecto debe tener un enlace de sistema en funcionamiento");
+    if (!enlaceCodigoFuente) throw new DomainError("El proyecto debe tener un enlace de código fuente");
 
     const fechaLimiteInstancia = fechaLimite instanceof Date ? fechaLimite : new Date(fechaLimite);
     if (!fechaLimite || isNaN(fechaLimiteInstancia.getTime())) {
@@ -50,42 +35,56 @@ export class Proyecto {
     this.id = id ?? randomUUID();
     this.titulo = titulo;
     this.descripcion = descripcion;
-    this.unidadCompromiso = unidadCompromiso;
-    this.cantidadHoras = cantidadHoras;
-    this.modalidadesColaboracion = modalidadesColaboracion;
     this.estado = EstadoProyecto.PUBLICADO;
     this.fechaAlta = new Date();
     this.fechaLimite = fechaLimiteInstancia;
     this.fechaCierre = null;
+    this.enlaceSistemaEnFuncionamiento = enlaceSistemaEnFuncionamiento;
+    this.enlaceCodigoFuente = enlaceCodigoFuente;
     this.colectivo = colectivo;
-    this.habilidadesRequeridas = habilidadesRequeridas;
+    this.perfiles = perfiles.map(p => (p instanceof Perfil ? p : new Perfil(p)));
     this.colaboraciones = [];
+    this.hitos = [];
   }
 
   estaCerrado() {
     return this.estado === EstadoProyecto.CERRADO;
   }
-
-  anotarColaborador(personaColaboradora) {
-    if (this.estaCerrado()) {
-      throw new ProyectoCerradoError(this.id);
-    }
+  
+  // Lógica a modificar con nuevo dominio
+  // anotarColaborador(personaColaboradora) {
+  //   if (this.estaCerrado()) {
+  //     throw new ProyectoCerradoError(this.id);
+  //   }
     
-    if (!personaColaboradora.poseeAlgunaHabilidad(this.habilidadesRequeridas)) {
-      throw new HabilidadNoCumpleError(this.id);
-    }
+  //   if (!personaColaboradora.poseeAlgunaHabilidad(this.habilidadesRequeridas)) {
+  //     throw new HabilidadNoCumpleError(this.id);
+  //   }
 
-    const colaboracion = new Colaboracion({ personaColaboradora, proyecto: this, fechaInscripcion: new Date()});
+  //   const colaboracion = new Colaboracion({ personaColaboradora, proyecto: this, fechaInscripcion: new Date()});
 
-    this._agregarColaboracion(colaboracion);
-    personaColaboradora._agregarColaboracion(colaboracion);
+  //   this._agregarColaboracion(colaboracion);
+  //   personaColaboradora._agregarColaboracion(colaboracion);
 
-    return colaboracion;
-  }
+  //   return colaboracion;
+  // }
 
    _agregarColaboracion(colaboracion) {
         this.colaboraciones.push(colaboracion);
-    }
+  }
+  
+  agregarPerfil(nuevoPerfil) {
+    if (!(nuevoPerfil instanceof Perfil)) throw new DomainError("El perfil debe ser una instancia de Perfil");
+
+    this.perfiles.push(nuevoPerfil);
+  }
+
+  agregarHito (nuevoHito) {
+    if (!(nuevoHito instanceof Hito)) throw new DomainError("El hito debe ser una instancia de Hito");
+
+    this.hitos.push(nuevoHito);
+  }
+  
   
   cerrar() {
     if (this.estaCerrado()) {

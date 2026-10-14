@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 
 export class Pais {
   constructor({ nombre, id }) {
-    if (!nombre) throw new UbicacionMissingFieldError('nombre', 'pais');
-    this.id = id ?? randomUUID()
+    if (!nombre) throw new DomainError('El pais debe tener un nombre');
+    this.id = id ?? randomUUID();
     this.nombre = nombre;
   }
 }

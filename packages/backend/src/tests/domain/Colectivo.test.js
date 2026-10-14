@@ -4,13 +4,16 @@ import { DomainError } from "../../domain/errors/DomainError.js"
 import { ColectivoMissingFieldError, ColectivoParamInvalidoError } from "../../domain/errors/ColectivoErrors.js"
 import { Pais } from "../../domain/Pais.js"
 import { Provincia } from "../../domain/Provincia.js"
+import { Notificacion } from "../../domain/Notificacion.js"
 import { describe, it, expect } from "@jest/globals"
 
 const datosValidos = () => ({
   nombre: "Ayuda Escolar",
   descripcion: "Colectivo dedicado a apoyo escolar",
-  tipo: new TipoColectivo({nombre: "ONG"}),
+  tipo: new TipoColectivo({ nombre: "ONG" }),
 })
+
+const notificacionValida = () => Object.create(Notificacion.prototype)
 
 describe("Colectivo", () => {
   describe("validaciones de creación", () => {
@@ -48,6 +51,7 @@ describe("Colectivo", () => {
       expect(colectivo.descripcion).toBe("Colectivo dedicado a apoyo escolar")
       expect(colectivo.tipo.nombre).toBe("ONG")
       expect(colectivo.proyectos).toEqual([])
+      expect(colectivo.notificacionesEnviadas).toEqual([])
     })
 
     it("genera un id automáticamente si no se provee", () => {
@@ -89,6 +93,49 @@ describe("Colectivo", () => {
       colectivo.agregarProyecto({ id: "pr2" })
 
       expect(colectivo.proyectos).toHaveLength(2)
+    })
+  })
+
+  describe("agregarNotificacion", () => {
+    it("agrega una notificación a la lista de notificaciones enviadas", () => {
+      const colectivo = new Colectivo(datosValidos())
+      const notificacion = notificacionValida()
+
+      colectivo.agregarNotificacion(notificacion)
+
+      expect(colectivo.notificacionesEnviadas).toHaveLength(1)
+      expect(colectivo.notificacionesEnviadas[0]).toBe(notificacion)
+    })
+
+    it("permite agregar múltiples notificaciones", () => {
+      const colectivo = new Colectivo(datosValidos())
+
+      colectivo.agregarNotificacion(notificacionValida())
+      colectivo.agregarNotificacion(notificacionValida())
+
+      expect(colectivo.notificacionesEnviadas).toHaveLength(2)
+    })
+
+    it("lanza DomainError si no recibe una instancia de Notificacion", () => {
+      const colectivo = new Colectivo(datosValidos())
+
+      expect(() => colectivo.agregarNotificacion({})).toThrow(DomainError)
+      expect(() => colectivo.agregarNotificacion({})).toThrow("La notificación debe ser una instancia de Notificación")
+    })
+
+    it("lanza DomainError si recibe null o undefined", () => {
+      const colectivo = new Colectivo(datosValidos())
+
+      expect(() => colectivo.agregarNotificacion(null)).toThrow(DomainError)
+      expect(() => colectivo.agregarNotificacion(undefined)).toThrow(DomainError)
+    })
+
+    it("no modifica la lista si la notificación es inválida", () => {
+      const colectivo = new Colectivo(datosValidos())
+
+      expect(() => colectivo.agregarNotificacion({})).toThrow()
+
+      expect(colectivo.notificacionesEnviadas).toEqual([])
     })
   })
 })
