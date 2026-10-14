@@ -21,8 +21,8 @@ export class Proyecto {
     if (!titulo) throw new DomainError('El proyecto debe tener un título');
     if (!descripcion) throw new DomainError('El proyecto debe tener una descripción');
     if (!colectivo || !(colectivo instanceof (Colectivo))) throw new DomainError('El proyecto debe pertenecer a un colectivo');
-    if (!enlaceSistemaEnFuncionamiento) throw new DomainError("El poyecto debe tener un enlace de sistema en funcionamiento");
-    if (!enlaceCodigoFuente) throw new DomainError("El poyecto debe tener un enlace de código fuente");
+    if (!enlaceSistemaEnFuncionamiento) throw new DomainError("El proyecto debe tener un enlace de sistema en funcionamiento");
+    if (!enlaceCodigoFuente) throw new DomainError("El proyecto debe tener un enlace de código fuente");
 
     const fechaLimiteInstancia = fechaLimite instanceof Date ? fechaLimite : new Date(fechaLimite);
     if (!fechaLimite || isNaN(fechaLimiteInstancia.getTime())) {
