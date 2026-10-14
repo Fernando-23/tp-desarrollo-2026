@@ -2,6 +2,7 @@
 import { ColaboradorService } from '../../services/ColaboradorService.js';
 import { NotFoundError } from '../../domain/errors/NotFoundError.js';
 import { DatosIdentificacionRequeridosError } from '../../domain/errors/DatosIdentificacionRequeridosError.js';
+import { Habilidad } from '../../domain/Habilidad.js';
 import { describe, jest, test, expect } from '@jest/globals';
 
 describe('ColaboradorService', () => {
@@ -70,7 +71,7 @@ describe('ColaboradorService', () => {
 
         test('Se crea un colaborador con habilidades, resolviendo cada codigo', async () => {
             // ------------- arrange
-            const habilidadFalsa = { codigo: 'desarrollador', titulo: 'Desarrollador' };
+            const habilidadFalsa = new Habilidad({ codigo: 'desarrollador', titulo: 'Desarrollador', descripcion: 'Desarrollo de software' });
 
             const mockColaboradorRepo = {
                 save: jest.fn(async (colaborador) => colaborador),
