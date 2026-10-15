@@ -18,11 +18,11 @@ export class Proyecto {
     enlaceCodigoFuente,
     perfiles = [],
   }) {
-    if (!titulo) throw new DomainError('El proyecto debe tener un título');
-    if (!descripcion) throw new DomainError('El proyecto debe tener una descripción');
-    if (!colectivo || !(colectivo instanceof (Colectivo))) throw new DomainError('El proyecto debe pertenecer a un colectivo');
-    if (!enlaceSistemaEnFuncionamiento) throw new DomainError("El proyecto debe tener un enlace de sistema en funcionamiento");
-    if (!enlaceCodigoFuente) throw new DomainError("El proyecto debe tener un enlace de código fuente");
+    if (!titulo) throw new ProyectoMissingFieldError('título');
+    if (!descripcion) throw new ProyectoMissingFieldError('descripción');
+    if (!colectivo || !(colectivo instanceof Colectivo)) throw new ProyectoMissingFieldError('colectivo');
+    if (!enlaceSistemaEnFuncionamiento) throw new ProyectoMissingFieldError('enlace del sistema en funcionamiento');
+    if (!enlaceCodigoFuente) throw new ProyectoMissingFieldError('enlace del código fuente');
 
     const fechaLimiteInstancia = fechaLimite instanceof Date ? fechaLimite : new Date(fechaLimite);
     if (!fechaLimite || isNaN(fechaLimiteInstancia.getTime())) {

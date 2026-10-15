@@ -1,9 +1,9 @@
-import { DomainError } from "./errors/DomainError.js";
 import { TipoCuenta } from "./enums/TipoCuenta.js";
+import { CuentaParamInvalidoError,CuentaMissingFieldError } from "./errors/ColaboradorErrors.js"
 
 export class Cuenta {
   constructor({ nombreUsuario, tipo }) {
-    if (!nombreUsuario) throw new DomainError("La cuenta debe tener un nombre de usuario");
+    if (!nombreUsuario) throw new CuentaMissingFieldError('nombreUsuario');
     if (!Object.values(TipoCuenta).includes(tipo)) {
       throw new CuentaParamInvalidoError(`tipo: ${tipo}`);
     }

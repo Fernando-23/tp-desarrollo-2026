@@ -30,12 +30,19 @@ const habilidadFake = codigo => ({
   descripcion: `Descripción de la habilidad ${codigo}`,
 })
 
+const habilidadValida = () => new Habilidad({
+  titulo: "Testing E2E",
+  codigo: "cypress",
+  descripcion: "Testing end-to-end con Cypress",
+})
+
 const datosValidos = () => ({
   nombre: "Desarrollador frontend",
   descripcion: "Perfil para desarrollo de interfaces",
   unidadCompromiso: unidadValida,
   cantidadHoras: 10,
   modalidadesColaboracion: [modalidadValida],
+  habilidadesRequeridas: [habilidadValida()],
   proyecto,
 })
 
@@ -87,6 +94,21 @@ describe("Perfil", () => {
       expect(() => new Perfil({ ...datosValidos(), proyecto: { id: "pr1" } })).toThrow("El proyecto debe ser una instancia de Proyecto")
       expect(() => new Perfil({ ...datosValidos(), proyecto: undefined })).toThrow(DomainError)
     })
+
+    it("lanza DomainError si no tiene habilidades requeridas", () => {
+      expect(() => new Perfil({ ...datosValidos(), habilidadesRequeridas: [] }))
+        .toThrow("El perfil debe tener al menos una habilidad requerida")
+    })
+
+    it("lanza DomainError si las habilidades requeridas son null", () => {
+      expect(() => new Perfil({ ...datosValidos(), habilidadesRequeridas: null })).toThrow(DomainError)
+    })
+
+    it("lanza DomainError si las habilidades opcionales son null", () => {
+      expect(() => new Perfil({ ...datosValidos(), habilidadesOpcionales: null }))
+        .toThrow("Las habilidades opcionales deben ser una lista")
+    })
+
   })
 
   describe("creación válida", () => {
@@ -101,10 +123,9 @@ describe("Perfil", () => {
       expect(perfil.proyecto).toBe(proyecto)
     })
 
-    it("asigna valores por defecto para las habilidades", () => {
+    it("asigna lista vacía por defecto a las habilidades opcionales", () => {
       const perfil = new Perfil(datosValidos())
 
-      expect(perfil.habilidadesRequeridas).toEqual([])
       expect(perfil.habilidadesOpcionales).toEqual([])
     })
 
@@ -155,9 +176,9 @@ describe("Perfil", () => {
     it("no modifica las habilidades requeridas", () => {
       const perfil = new Perfil(datosValidos())
 
+      const requeridasAntes = [...perfil.habilidadesRequeridas]
       perfil.agregarModalidadColaboracion(otraModalidad)
-
-      expect(perfil.habilidadesRequeridas).toEqual([])
+      expect(perfil.habilidadesRequeridas).toEqual(requeridasAntes)
     })
 
     it("lanza DomainError si la modalidad es inválida", () => {
@@ -181,10 +202,10 @@ describe("Perfil", () => {
       const perfil = new Perfil(datosValidos())
       const habilidad = new Habilidad(habilidadFake("h1"))
 
+      const cantidadAntes = perfil.habilidadesRequeridas.length
       perfil.agregarHabilidadRequerida(habilidad)
-
-      expect(perfil.habilidadesRequeridas).toHaveLength(1)
-      expect(perfil.habilidadesRequeridas[0]).toBe(habilidad)
+      expect(perfil.habilidadesRequeridas).toHaveLength(cantidadAntes + 1)
+      expect(perfil.habilidadesRequeridas.at(-1)).toBe(habilidad)
     })
 
     it("lanza DomainError si no recibe una instancia de Habilidad", () => {
@@ -198,9 +219,9 @@ describe("Perfil", () => {
     it("no modifica la lista si la habilidad es inválida", () => {
       const perfil = new Perfil(datosValidos())
 
+      const requeridasAntes = [...perfil.habilidadesRequeridas]
       expect(() => perfil.agregarHabilidadRequerida({})).toThrow()
-
-      expect(perfil.habilidadesRequeridas).toEqual([])
+      expect(perfil.habilidadesRequeridas).toEqual(requeridasAntes)
     })
   })
 
@@ -234,9 +255,9 @@ describe("Perfil", () => {
     it("no afecta las habilidades requeridas", () => {
       const perfil = new Perfil(datosValidos())
 
+      const requeridasAntes = [...perfil.habilidadesRequeridas]
       perfil.agregarHabilidadOpcional(new Habilidad(habilidadFake("h1")))
-
-      expect(perfil.habilidadesRequeridas).toEqual([])
+      expect(perfil.habilidadesRequeridas).toEqual(requeridasAntes)
     })
   })
 })

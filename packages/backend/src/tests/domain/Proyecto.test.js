@@ -1,6 +1,6 @@
 import { Proyecto } from "../../domain/Proyecto.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
-import { ProyectoCerradoError } from "../../domain/errors/ProyectoCerradoError.js"
+import { ProyectoCerradoError,ProyectoMissingFieldError,ProyectoFechaLimiteInvalidaError } from "../../domain/errors/ProyectoErrors.js"
 import { EstadoProyecto } from "../../domain/enums/EstadoProyecto.js"
 import { describe, it, expect } from "@jest/globals"
 import { Colectivo } from "../../domain/Colectivo.js"
@@ -41,15 +41,15 @@ describe("Proyecto", () => {
     })
 
     it("lanza DomainError si no se provee un colectivo", () => {
-      expect(() => new Proyecto(datosValidos({ colectivo: undefined }))).toThrow("El proyecto debe pertenecer a un colectivo")
+      expect(() => new Proyecto(datosValidos({ colectivo: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si falta el enlace del sistema en funcionamiento", () => {
-      expect(() => new Proyecto(datosValidos({ enlaceSistemaEnFuncionamiento: undefined }))).toThrow("El proyecto debe tener un enlace de sistema en funcionamiento")
+      expect(() => new Proyecto(datosValidos({ enlaceSistemaEnFuncionamiento: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si falta el enlace del código fuente", () => {
-      expect(() => new Proyecto(datosValidos({ enlaceCodigoFuente: undefined }))).toThrow("El proyecto debe tener un enlace de código fuente")
+      expect(() => new Proyecto(datosValidos({ enlaceCodigoFuente: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si falta la fecha límite", () => {
