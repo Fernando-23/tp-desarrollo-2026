@@ -1,5 +1,5 @@
 import { proyectoSchema } from "../schemas/ProyectoSchema.js";
-import { busquedaProyectosSchema } from "../schemas/BusquedaProyectoSchema.js"
+import { BusquedaProyectosSchema } from "../schemas/BusquedaProyectoSchema.js"
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
 import { ValidationError } from "../domain/errors/ValidationError.js";
 
@@ -32,7 +32,7 @@ export class ProyectoController {
     };
 
     buscarPorHabilidadesDeColaborador = async (req, res) => {
-        const validacion = busquedaProyectosSchema.safeParse(req.query);
+        const validacion = BusquedaProyectosSchema.safeParse(req.query);
         if (!validacion.success) 
             throw new ValidationError(validacion.error.issues);
 

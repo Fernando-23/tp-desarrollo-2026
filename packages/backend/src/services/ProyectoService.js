@@ -1,7 +1,7 @@
 import { ColectivoNotFoundError } from '../domain/errors/ColectivoErrors.js';
 import { ProyectoNotFoundError } from '../domain/errors/ProyectoErrors.js';
 import { Proyecto } from '../domain/Proyecto.js';
-import { randomUUID } from "node:crypto";
+import { Perfil } from '../domain/Perfil.js'
 import { HabilidadNotFoundError } from '../domain/errors/HabilidadErrors.js';
 import { ColaboradorNotFoundError } from '../domain/errors/ColaboradorErrors.js';
 
@@ -19,28 +19,30 @@ export class ProyectoService {
             throw new ColectivoNotFoundError(datos.colectivoId);
         }
 
-        const habilidades = await Promise.all(
-            datos.habilidadesRequeridas.map(async (codigo) => {
-                const habilidad = await this.habilidadService.buscarPorCodigo(codigo);
-                if (!habilidad) {
-                    throw new HabilidadNotFoundError(codigo);
-                }
-                return habilidad;
-            })
-        );
 
         const nuevoProyecto = new Proyecto({
-            id: randomUUID(),
             titulo: datos.titulo,
             descripcion: datos.descripcion,
-            unidadCompromiso: datos.unidadCompromiso,
-            cantidadHoras: datos.cantidadHoras,
-            modalidadesColaboracion: datos.modalidadesColaboracion,
-            colectivo: colectivo, 
-            habilidadesRequeridas: habilidades,
+            colectivo: colectivo,
             fechaLimite: datos.fechaLimite,
+            enlaceSistemaEnFuncionamiento: datos.enlaceSistemaEnFuncionamiento,
+            enlaceCodigoFuente: datos.enlaceCodigoFuente,
         });
 
+        for (const datosPerfil of datos.perfiles ?? []) {
+            const habilidadesRequeridas = await this._resolverHabilidades(datosPerfil.habilidadesRequeridas ?? []);
+            const habilidadesOpcionales = await this._resolverHabilidades(datosPerfil.habilidadesOpcionales ?? []);
+
+            nuevoProyecto.agregarPerfil(new Perfil({
+                ...datosPerfil,
+                habilidadesRequeridas,
+                habilidadesOpcionales,
+                proyecto: nuevoProyecto,
+            }));
+        }
+
+
+    
         return await this.proyectoRepository.save(nuevoProyecto);
     }
 
@@ -60,6 +62,14 @@ export class ProyectoService {
 
     async obtenerTodosLosProyectos() {
         return await this.proyectoRepository.findAll();
+    }
+
+    async _resolverHabilidades(codigos) {
+        return Promise.all(codigos.map(async (codigo) => {
+            const habilidad = await this.habilidadService.buscarPorCodigo(codigo);
+            if (!habilidad) throw new HabilidadNotFoundError(codigo);
+            return habilidad;
+        }));
     }
 
     async buscarPorHabilidadesDeColaborador(colaboradorId) {
