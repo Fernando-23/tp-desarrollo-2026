@@ -71,14 +71,7 @@ export class ProyectoService {
 
         return proyectos.filter((proyecto) =>
             !proyecto.estaCerrado() &&
-            proyecto.perfiles.some((perfil) => this._encajaConPerfil(colaborador, perfil))
-        );
-    }
-
-    _encajaConPerfil(colaborador, perfil) { //perfil lo deje aca pq todavia no tengo el nuevo dominio, pero pinta para moverlo
-        const habilidadesColaborador = colaborador.habilidades.map((h) => h.codigo);
-        return perfil.habilidadesRequeridas.every((requerida) =>
-            habilidadesColaborador.includes(requerida.codigo)
+            proyecto.perfiles.some((perfil) => colaborador.encajaConPerfil(perfil))
         );
     }
 

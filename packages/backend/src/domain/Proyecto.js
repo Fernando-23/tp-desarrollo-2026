@@ -1,6 +1,6 @@
 // domain/Proyecto.js
 import {DomainError} from './errors/DomainError.js';
-import {ProyectoCerradoError} from './errors/ProyectoCerradoError.js';
+import {ProyectoCerradoError,ProyectoFechaLimiteInvalidaError,ProyectoMissingFieldError} from './errors/ProyectoErrors.js';
 import {EstadoProyecto} from './enums/EstadoProyecto.js';
 import { randomUUID } from "node:crypto";
 import { Colectivo } from './Colectivo.js';
