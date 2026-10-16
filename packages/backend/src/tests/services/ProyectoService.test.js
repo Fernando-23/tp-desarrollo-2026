@@ -3,6 +3,7 @@ import { DomainError } from '../../domain/errors/DomainError'
 import { Colectivo } from '../../domain/Colectivo'
 import { TipoColectivo } from '../../domain/TipoColectivo'
 import { NotFoundError } from '../../domain/errors/NotFoundError'
+import { PerfilNotFoundError } from '../../domain/errors/PerfilErrors'
 import { describe, jest, test, expect } from '@jest/globals'
 
 import { Habilidad } from '../../domain/Habilidad'
@@ -233,4 +234,109 @@ describe('ProyectoService', () => {
             expect(mockProyectoRepo.findAll).toHaveBeenCalledTimes(1);
         });
     })
+    describe('búsquedas', () => {
+        let mockProyectoRepo;
+        let mockColaboradorService;
+        let proyectoService;
+
+        beforeEach(() => {
+            mockProyectoRepo = {
+                findAll: jest.fn(),
+                findById: jest.fn(),
+            };
+            mockColaboradorService = {
+                obtenerColaboradorPorId: jest.fn(),
+                obtenerTodosLosColaboradores: jest.fn(),
+            };
+            proyectoService = new ProyectoService(mockProyectoRepo, null, null, mockColaboradorService);
+        });
+
+        describe('buscarPorHabilidadesDeColaborador', () => {
+            test('Devuelve solo proyectos abiertos con algún perfil compatible', async () => {
+                // ------------- arrange
+                const perfilCompatible = { id: 'p1' };
+                const perfilIncompatible = { id: 'p2' };
+                const colaborador = {
+                    encajaConPerfil: jest.fn((perfil) => perfil === perfilCompatible),
+                };
+
+                const abiertoCompatible = { id: '1', estaCerrado: () => false, perfiles: [perfilIncompatible, perfilCompatible] };
+                const abiertoIncompatible = { id: '2', estaCerrado: () => false, perfiles: [perfilIncompatible] };
+                const cerradoCompatible = { id: '3', estaCerrado: () => true, perfiles: [perfilCompatible] };
+
+                mockColaboradorService.obtenerColaboradorPorId.mockResolvedValue(colaborador);
+                mockProyectoRepo.findAll.mockResolvedValue([abiertoCompatible, abiertoIncompatible, cerradoCompatible]);
+
+                // ------------- act
+                const resultado = await proyectoService.buscarPorHabilidadesDeColaborador('colab-1');
+
+                // ------------- assert
+                expect(mockColaboradorService.obtenerColaboradorPorId).toHaveBeenCalledWith('colab-1');
+                expect(resultado).toEqual([abiertoCompatible]);
+            });
+
+            test('Se lanza NotFoundError si el colaborador no existe', async () => {
+                // ------------- arrange
+                mockColaboradorService.obtenerColaboradorPorId.mockResolvedValue(null);
+
+                // ------------- act y assert
+                await expect(
+                    proyectoService.buscarPorHabilidadesDeColaborador('no-existe')
+                ).rejects.toThrow(NotFoundError);
+
+                expect(mockProyectoRepo.findAll).not.toHaveBeenCalled();
+            });
+        })
+
+        describe('buscarPorPerfilDeProyecto', () => {
+            test('Devuelve solo los colaboradores que encajan con el perfil', async () => {
+                // ------------- arrange
+                const perfil = { id: 'perfil-1' };
+                const proyecto = { id: 'pr-1', obtenerPerfilPorId: jest.fn().mockReturnValue(perfil) };
+
+                const compatible = { id: 'c1', encajaConPerfil: jest.fn().mockReturnValue(true) };
+                const incompatible = { id: 'c2', encajaConPerfil: jest.fn().mockReturnValue(false) };
+
+                mockProyectoRepo.findById.mockResolvedValue(proyecto);
+                mockColaboradorService.obtenerTodosLosColaboradores.mockResolvedValue([compatible, incompatible]);
+
+                // ------------- act
+                const resultado = await proyectoService.buscarPorPerfilDeProyecto('pr-1', 'perfil-1');
+
+                // ------------- assert
+                expect(mockProyectoRepo.findById).toHaveBeenCalledWith('pr-1');
+                expect(proyecto.obtenerPerfilPorId).toHaveBeenCalledWith('perfil-1');
+                expect(compatible.encajaConPerfil).toHaveBeenCalledWith(perfil);
+                expect(resultado).toEqual([compatible]);
+            });
+
+            test('Se lanza NotFoundError si el proyecto no existe', async () => {
+                // ------------- arrange
+                mockProyectoRepo.findById.mockResolvedValue(undefined);
+
+                // ------------- act y assert
+                await expect(
+                    proyectoService.buscarPorPerfilDeProyecto('no-existe', 'perfil-1')
+                ).rejects.toThrow(NotFoundError);
+
+                expect(mockColaboradorService.obtenerTodosLosColaboradores).not.toHaveBeenCalled();
+            });
+
+            test('Se lanza PerfilNotFoundError si el perfil no existe en el proyecto', async () => {
+                // ------------- arrange
+                const proyecto = {
+                    id: 'pr-1',
+                    obtenerPerfilPorId: jest.fn(() => { throw new PerfilNotFoundError('no-existe'); }),
+                };
+                mockProyectoRepo.findById.mockResolvedValue(proyecto);
+
+                // ------------- act y assert
+                await expect(
+                    proyectoService.buscarPorPerfilDeProyecto('pr-1', 'no-existe')
+                ).rejects.toThrow(PerfilNotFoundError);
+
+                expect(mockColaboradorService.obtenerTodosLosColaboradores).not.toHaveBeenCalled();
+            });
+        })
+    })   
 })
