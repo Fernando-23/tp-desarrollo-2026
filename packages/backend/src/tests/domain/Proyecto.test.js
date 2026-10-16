@@ -5,6 +5,9 @@ import { EstadoProyecto } from "../../domain/enums/EstadoProyecto.js"
 import { describe, it, expect } from "@jest/globals"
 import { Colectivo } from "../../domain/Colectivo.js"
 import { TipoColectivo } from "../../domain/TipoColectivo.js"
+import {PerfilNotFoundError} from "../../domain/errors/PerfilErrors.js"
+import { Perfil } from "../../domain/Perfil.js"
+import { Habilidad } from "../../domain/Habilidad.js"
 
 // Para el bloque anotarColaborador (comentado más abajo):
 // import { jest } from "@jest/globals"   // sumar jest al import de arriba
@@ -122,6 +125,39 @@ describe("Proyecto", () => {
       const proyecto = new Proyecto(datosValidos())
 
       expect(() => proyecto.agregarHito({})).toThrow(DomainError)
+    })
+  })
+
+  describe("obtenerPerfilPorId", () => {
+    let proyecto
+    let perfil
+
+    beforeEach(() => {
+      proyecto = new Proyecto(datosValidos())
+      perfil = new Perfil({
+        nombre: "Tester",
+        descripcion: "Tests end-to-end",
+        unidadCompromiso: "HORAS_MENSUALES",
+        cantidadHoras: 5,
+        modalidadesColaboracion: ["GRATUITA"],
+        habilidadesRequeridas: [new Habilidad({ titulo: "Testing E2E", codigo: "cypress", descripcion: "Testing con Cypress" })],
+        proyecto,
+      })
+      proyecto.agregarPerfil(perfil)
+    })
+
+    it("devuelve el perfil cuando existe", () => {
+      expect(proyecto.obtenerPerfilPorId(perfil.id)).toBe(perfil)
+    })
+
+    it("lanza PerfilNotFoundError si el perfil no existe", () => {
+      expect(() => proyecto.obtenerPerfilPorId("no-existe")).toThrow(PerfilNotFoundError)
+    })
+
+    it("lanza PerfilNotFoundError si el proyecto no tiene perfiles", () => {
+      const proyectoSinPerfiles = new Proyecto(datosValidos())
+
+      expect(() => proyectoSinPerfiles.obtenerPerfilPorId(perfil.id)).toThrow(PerfilNotFoundError)
     })
   })
 
