@@ -5,6 +5,7 @@ import { Perfil } from '../domain/Perfil.js'
 import { HabilidadNotFoundError } from '../domain/errors/HabilidadErrors.js';
 import { ColaboradorNotFoundError } from '../domain/errors/ColaboradorErrors.js';
 
+
 export class ProyectoService {
     constructor(proyectoRepository, colectivoService, habilidadService, colaboradorService) {
         this.proyectoRepository = proyectoRepository;
@@ -83,6 +84,16 @@ export class ProyectoService {
             !proyecto.estaCerrado() &&
             proyecto.perfiles.some((perfil) => colaborador.encajaConPerfil(perfil))
         );
+    }
+    
+    async buscarPorPerfilDeProyecto(proyectoId,perfilId){
+        const proyecto = await this.obtenerProyectoPorId(proyectoId);
+
+        const perfil = proyecto.obtenerPerfilPorId(perfilId);
+
+        const colaboradores = await this.colaboradorService.obtenerTodosLosColaboradores(); //la misma idea que el anterior, cuando metamos mongo esto vuela
+        
+        return colaboradores.filter((colaborador) => colaborador.encajaConPerfil(perfil));
     }
 
 }

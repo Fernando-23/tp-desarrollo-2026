@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { Colectivo } from './Colectivo.js';
 import { Perfil } from './Perfil.js';
 import { Hito } from './Hito.js';
+import { PerfilNotFoundError } from '../domain/errors/PerfilErrors.js';
 
 export class Proyecto {
   constructor({
@@ -92,5 +93,11 @@ export class Proyecto {
     }
     this.estado = EstadoProyecto.CERRADO;
     this.fechaCierre = new Date();
+  }
+
+  obtenerPerfilPorId(perfilId) {
+    const perfil = this.perfiles.find((perfil) => perfil.id === perfilId);
+    if (!perfil) throw new PerfilNotFoundError(perfilId);
+    return perfil;
   }
 }

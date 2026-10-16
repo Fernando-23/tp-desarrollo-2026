@@ -1,6 +1,7 @@
 import { proyectoSchema } from "../schemas/ProyectoSchema.js";
-import { BusquedaProyectosSchema } from "../schemas/BusquedaProyectoSchema.js"
+import { busquedaProyectosSchema } from "../schemas/BusquedaProyectoSchema.js"
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
+import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js"
 import { ValidationError } from "../domain/errors/ValidationError.js";
 
 export class ProyectoController {
@@ -32,11 +33,20 @@ export class ProyectoController {
     };
 
     buscarPorHabilidadesDeColaborador = async (req, res) => {
-        const validacion = BusquedaProyectosSchema.safeParse(req.query);
+        const validacion = busquedaProyectosSchema.safeParse(req.query);
         if (!validacion.success) 
             throw new ValidationError(validacion.error.issues);
 
         const proyectos = await this.proyectoService.buscarPorHabilidadesDeColaborador(validacion.data.colaboradorId);
         res.status(200).json(ProyectoMapper.toDtoList(proyectos));
     };
+
+    buscarPorPerfilDeProyecto = async (req,res)=>{
+        const proyectoId = req.params.id;
+        const perfilId = req.params.perfilId;
+
+        const potencialesColaboradores = await this.proyectoService.buscarPorPerfilDeProyecto(proyectoId,perfilId);
+
+        res.status(200).json(ColaboradorMapper.toDtoList(potencialesColaboradores));
+    }
 }
