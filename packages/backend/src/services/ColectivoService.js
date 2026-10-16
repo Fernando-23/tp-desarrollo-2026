@@ -1,6 +1,6 @@
 import { Colectivo } from '../domain/Colectivo.js';
-import { NotFoundError } from '../domain/errors/NotFoundError.js';
-import { DomainError } from '../domain/errors/DomainError.js';
+import { ColectivoNotFoundError, TipoColectivoNotFoundError, UbicacionNotFoundError, ColectivoMissingFieldError } from '../domain/errors/ColectivoErrors.js';
+
 
 
 export class ColectivoService {
@@ -32,19 +32,19 @@ export class ColectivoService {
     async obtenerColectivoPorId(id) {
         const colectivo = await this.colectivoRepository.findById(id);
         if (!colectivo) 
-            throw new NotFoundError(`Colectivo con id ${id} no encontrado`);
+            throw new ColectivoNotFoundError(id);
         
         return colectivo;
     }
 
     async _chequearTipo(nombreTipo) {
         if (!nombreTipo) 
-            throw new DomainError("El colectivo debe tener un tipo");
+            throw new ColectivoMissingFieldError("tipo");
         
         const nombreNormalizado = this._normalizar(nombreTipo)
         const tipo = await this.tipoColectivoRepository.findByNombre(nombreNormalizado);
         if (!tipo) 
-            throw new NotFoundError(`No se encontró el tipo de colectivo "${nombreTipo}"`);
+            throw new TipoColectivoNotFoundError(nombreTipo);
         return tipo;
     }
 
@@ -56,7 +56,7 @@ export class ColectivoService {
     
         const pais = await this.paisRepository.findByNombre(nombreNormalizado);
         if (!pais) 
-            throw new NotFoundError(`No se encontró el pais "${nombrePais}"`);
+            throw new UbicacionNotFoundError(nombrePais,'pais');
 
         return pais;
     }
@@ -70,7 +70,7 @@ export class ColectivoService {
 
         const provincia = await this.provinciaRepository.findByNombre(nombreNormalizado);
         if (!provincia) 
-            throw new NotFoundError(`No se encontró la provincia "${nombreProvincia}"`);
+            throw new UbicacionNotFoundError(nombreProvincia,'provincia');
 
         return provincia;
     }

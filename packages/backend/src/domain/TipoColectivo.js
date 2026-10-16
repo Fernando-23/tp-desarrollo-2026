@@ -1,8 +1,8 @@
-import {DomainError} from "./errors/DomainError.js";
+import { TipoColectivoMissingFieldError } from './errors/ColectivoErrors.js';
 
 export class TipoColectivo {
   constructor({ nombre }) {
-    if (!nombre) throw new DomainError('El tipo de colectivo debe tener un nombre');
+    if (!nombre) throw new TipoColectivoMissingFieldError('nombre');
     this.nombre = nombre;
   }
 }

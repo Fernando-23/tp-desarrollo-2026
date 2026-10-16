@@ -1,7 +1,7 @@
 import { ColaboracionService } from '../../services/ColaboracionService.js';
 import { NotFoundError } from '../../domain/errors/NotFoundError.js';
 import { ConflictError } from '../../domain/errors/ConflictError.js';
-import { ProyectoCerradoError } from '../../domain/errors/ProyectoCerradoError.js';
+import { ProyectoCerradoError } from '../../domain/errors/ProyectoErrors.js';
 import { HabilidadNoCumpleError } from '../../domain/errors/HabilidadNoCumpleError.js';
 import { describe, jest, test, expect } from '@jest/globals';
 
