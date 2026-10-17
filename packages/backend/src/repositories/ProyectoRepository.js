@@ -1,23 +1,105 @@
+import { ProyectoModel } from "../models/ProyectoModel.js";
+import { Proyecto } from "../domain/Proyecto.js";
+import { Perfil } from "../domain/Perfil.js";
+import { HabilidadNotFoundError } from "../domain/errors/HabilidadErrors.js";
+import { ColectivoNotFoundError } from "../domain/errors/ColectivoErrors.js";
 export class ProyectoRepository {
-    constructor() {
-        this.proyectosDb = [];
+
+    constructor(colectivoRepository, habilidadRepository, model = ProyectoModel) {
+        this.colectivoRepository = colectivoRepository;
+        this.habilidadRepository = habilidadRepository;
+        this.model = model;
     }
 
+
     async save(proyecto) {
-        const index = this.proyectosDb.findIndex(p => p.id === proyecto.id);
-        if (index >= 0) {
-            this.proyectosDb[index] = proyecto; // Actualiza si ya existe 
-        } else {
-            this.proyectosDb.push(proyecto); // Inserta si es nuevo
-        }
+        const { _id, ...campos } = this._aDocumento(proyecto);
+        await this.model.updateOne(
+            { _id },
+            { $set: campos },
+            { upsert: true });
         return proyecto;
     }
 
     async findById(id) {
-        return this.proyectosDb.find(p => p.id === id);
+        const doc = await this.model.findById(id).lean();
+        return doc ? this._aDominio(doc) : null;
     }
 
     async findAll() {
-        return this.proyectosDb;
+        const docs = await this.model.find().lean();
+        return Promise.all(docs.map(doc => this._aDominio(doc)));
+    }
+
+
+    _aDocumento(proyecto) {
+        return {
+            _id: proyecto.id,
+            titulo: proyecto.titulo,
+            descripcion: proyecto.descripcion,
+            estado: proyecto.estado,
+            fechaAlta: proyecto.fechaAlta,
+            fechaLimite: proyecto.fechaLimite,
+            fechaCierre: proyecto.fechaCierre,
+            enlaceSistemaEnFuncionamiento: proyecto.enlaceSistemaEnFuncionamiento,
+            enlaceCodigoFuente: proyecto.enlaceCodigoFuente,
+            colectivoId: proyecto.colectivo.id,
+            perfiles: proyecto.perfiles.map(perfil => this._perfilADocumento(perfil)),
+        };
+    }
+
+    _perfilADocumento(perfil) {
+        return {
+            _id: perfil.id,
+            nombre: perfil.nombre,
+            descripcion: perfil.descripcion,
+            unidadCompromiso: perfil.unidadCompromiso,
+            cantidadHoras: perfil.cantidadHoras,
+            modalidadesColaboracion: perfil.modalidadesColaboracion,
+            habilidadesRequeridas: perfil.habilidadesRequeridas.map(h => h.codigo),
+            habilidadesOpcionales: perfil.habilidadesOpcionales.map(h => h.codigo),
+        };
+    }
+
+    async _aDominio(doc) {
+        const colectivo = await this.colectivoRepository.findById(doc.colectivoId);
+        if (!colectivo) throw new ColectivoNotFoundError(doc.colectivoId);
+
+        const proyecto = Proyecto.reconstruir({
+            id: doc._id,
+            titulo: doc.titulo,
+            descripcion: doc.descripcion,
+            colectivo: colectivo,
+            estado: doc.estado,
+            fechaAlta: doc.fechaAlta,
+            fechaLimite: doc.fechaLimite,
+            fechaCierre: doc.fechaCierre,
+            enlaceSistemaEnFuncionamiento: doc.enlaceSistemaEnFuncionamiento,
+            enlaceCodigoFuente: doc.enlaceCodigoFuente,
+        });
+
+        for (const perfil of doc.perfiles) {
+            proyecto.agregarPerfil(new Perfil({
+                id: perfil._id,
+                nombre: perfil.nombre,
+                descripcion: perfil.descripcion,
+                unidadCompromiso: perfil.unidadCompromiso,
+                cantidadHoras: perfil.cantidadHoras,
+                modalidadesColaboracion: perfil.modalidadesColaboracion,
+                habilidadesRequeridas: await this._resolverHabilidades(perfil.habilidadesRequeridas),
+                habilidadesOpcionales: await this._resolverHabilidades(perfil.habilidadesOpcionales),
+                proyecto: proyecto,
+            }));
+        }
+
+        return proyecto;
+    }
+
+    async _resolverHabilidades(codigos) {
+        return Promise.all(codigos.map(async (codigo) => {
+            const habilidad = await this.habilidadRepository.buscarPorCodigo(codigo);
+            if (!habilidad) throw new HabilidadNotFoundError(codigo);
+            return habilidad;
+        }));
     }
 }
