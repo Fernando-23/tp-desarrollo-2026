@@ -13,5 +13,4 @@ export class TipoColectivoRepository{
         return [...this.tipos];
     }
 
-    // TODO: agregar method para agregar nuevos.
 }
