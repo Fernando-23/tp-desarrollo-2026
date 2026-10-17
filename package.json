@@ -36,5 +36,8 @@
   "bugs": {
     "url": "https://github.com/ddso-utn/2026-2c-lu-sa-grupo-5/issues"
   },
-  "homepage": "https://github.com/ddso-utn/2026-2c-lu-sa-grupo-5#readme"
+  "homepage": "https://github.com/ddso-utn/2026-2c-lu-sa-grupo-5#readme",
+  "dependencies": {
+    "mongoose": "^9.11.2"
+  }
 }
