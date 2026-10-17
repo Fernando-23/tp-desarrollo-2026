@@ -7,14 +7,14 @@ import { Perfil } from "./Perfil.js";
 
 export class Notificacion {
   constructor({ id, fecha = new Date(), contenido, colectivo, personaColaboradora, perfil, mediosExternosUtilizados = [] }) {
-    if (!contenido) throw new DomainError("La notifación debe tener un contenido");
+    if (typeof contenido !== "string" || !contenido.trim()) throw new DomainError("La notificación debe tener un contenido");
     if (!(colectivo instanceof Colectivo)) throw new DomainError("El colectivo debe ser una instancia de Colectivo");
     if (!(personaColaboradora instanceof PersonaColaboradora)) throw new DomainError("La personaColaboradora debe ser una instancia de PersonaColaboradora");
     if (!(perfil instanceof Perfil)) throw new DomainError("El perfil debe ser una instancia de Perfil");
 
     this.id = id ?? randomUUID();
     this.fecha = fecha;
-    this.contenido = contenido;
+    this.contenido = contenido.trim();
     this.colectivo = colectivo;
     this.personaColaboradora = personaColaboradora;
     this.perfil = perfil;

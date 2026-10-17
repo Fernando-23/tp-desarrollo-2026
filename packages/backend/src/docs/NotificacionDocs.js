@@ -1,0 +1,58 @@
+import { z } from "zod";
+import { registry } from "../config/swagger.js";
+import { crearNotificacionSchema, colectivoNotificacionParamsSchema, colaboradorNotificacionParamsSchema, notificacionResponseSchema } from "../schemas/NotificacionSchema.js";
+
+const crearSchemaDoc = registry.register("CrearNotificacion", crearNotificacionSchema);
+const respuestaSchemaDoc = registry.register("Notificacion", notificacionResponseSchema);
+
+registry.registerPath({
+    method: "get",
+    path: "/api/colaboradores/{id}/notificaciones",
+    summary: "Consulta las notificaciones recibidas por una persona colaboradora",
+    description: "Devuelve únicamente los mensajes destinados a la persona indicada, de cualquier colectivo y del más reciente al más antiguo. Responde una lista vacía si no recibió mensajes. Revocar la aceptación o cerrar un proyecto no oculta mensajes anteriores. Consulta el repositorio en memoria sin exponer destinos de contacto.",
+    request: { params: colaboradorNotificacionParamsSchema },
+    responses: {
+        200: {
+            description: "Listado de notificaciones recibidas, posiblemente vacío",
+            content: { "application/json": { schema: z.array(respuestaSchemaDoc) } },
+        },
+        400: { description: "Identificador de persona inválido" },
+        404: { description: "Persona colaboradora no encontrada" },
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/api/colectivos/{colectivoId}/notificaciones",
+    summary: "Consulta las notificaciones enviadas por un colectivo",
+    description: "Devuelve únicamente los mensajes del colectivo indicado, ordenados del más reciente al más antiguo. Un colectivo existente sin envíos recibe una lista vacía. Consulta el repositorio en memoria, sin exponer destinos de contacto.",
+    request: { params: colectivoNotificacionParamsSchema },
+    responses: {
+        200: {
+            description: "Listado de notificaciones enviadas, posiblemente vacío",
+            content: { "application/json": { schema: z.array(respuestaSchemaDoc) } },
+        },
+        400: { description: "Identificador de colectivo inválido" },
+        404: { description: "Colectivo no encontrado" },
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/api/colectivos/{colectivoId}/notificaciones",
+    summary: "Envía una notificación interna a una persona colaboradora",
+    description: "Requiere proyecto abierto del colectivo, perfil del proyecto, compatibilidad de habilidades y aceptación vigente de mensajería interna. Guarda en memoria; no necesita contactos externos ni realiza réplicas. ID y fecha los asigna el servidor.",
+    request: {
+        params: colectivoNotificacionParamsSchema,
+        body: { content: { "application/json": { schema: crearSchemaDoc } } },
+    },
+    responses: {
+        201: {
+            description: "Notificación creada y agregada a recibidas de la persona y enviadas del colectivo",
+            content: { "application/json": { schema: respuestaSchemaDoc } },
+        },
+        400: { description: "Parámetros, identificadores o contenido inválidos" },
+        404: { description: "Colectivo, persona, proyecto o perfil del proyecto no encontrado" },
+        409: { description: "Proyecto ajeno o cerrado, persona incompatible o mensajería interna no aceptada" },
+    },
+});

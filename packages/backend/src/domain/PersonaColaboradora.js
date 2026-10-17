@@ -99,7 +99,7 @@ export class PersonaColaboradora {
     Object.assign(this, { nombreFantasia, nombre, apellido, pronombres, presentacion, aceptaMensajeriaInterna })
   }
 
-  agregarNotificacionEnviada(nuevaNotificacion) {
+  agregarNotificacionRecibida(nuevaNotificacion) {
     if (!(nuevaNotificacion instanceof Notificacion)) throw new DomainError("La notificación debe ser una instancia de Notificacion")
 
     this.notificacionesRecibidas.push(nuevaNotificacion)

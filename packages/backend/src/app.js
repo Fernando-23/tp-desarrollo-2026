@@ -8,6 +8,7 @@ import { generarSwagger } from "./config/swagger.js";
 import "./docs/ProyectoDocs.js";
 import "./docs/ColaboradorDocs.js";
 import "./docs/MedioDeContactoDocs.js";
+import "./docs/NotificacionDocs.js";
 
 // Repositories
 import { ProyectoRepository } from "./repositories/ProyectoRepository.js";
@@ -16,11 +17,13 @@ import { ColaboracionRepository } from "./repositories/ColaboracionRepository.js
 import { ColectivoRepository } from "./repositories/ColectivoRepository.js";
 import { TipoColectivoRepository } from "./repositories/TipoColectivoRepository.js";
 import { HabilidadRepository } from "./repositories/HabilidadRepository.js";
+import { NotificacionRepository } from "./repositories/NotificacionRepository.js";
 
 // Services
 import { ProyectoService } from "./services/ProyectoService.js";
 import { ColaboradorService } from "./services/ColaboradorService.js";
 import { MedioDeContactoService } from "./services/MedioDeContactoService.js";
+import { NotificacionService } from "./services/NotificacionService.js";
 import { ColaboracionService } from "./services/ColaboracionService.js";
 import { ColectivoService } from "./services/ColectivoService.js";
 import { HabilidadService } from "./services/HabilidadService.js";
@@ -42,6 +45,7 @@ const colaboracionRepository = new ColaboracionRepository();
 const colectivoRepository = new ColectivoRepository();
 const tipoColectivoRepository = new TipoColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
+const notificacionRepository = new NotificacionRepository();
 const paisRepository = new PaisRepository()
 const provinciaRepository = new ProvinciaRepository
 
@@ -53,6 +57,7 @@ const colaboradorService = new ColaboradorService(
                                         colaboradorRepository, habilidadService );
 const medioDeContactoService = new MedioDeContactoService(colaboradorRepository, colaboradorService);
 const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService);
+const notificacionService = new NotificacionService(notificacionRepository, colectivoService, colaboradorService, proyectoService);
 const colaboracionService = new ColaboracionService(
                                         colaboracionRepository, 
                                         colaboradorService, 
@@ -61,7 +66,7 @@ const colaboracionService = new ColaboracionService(
 
 
 
-const services = { proyectoService, colaboradorService, medioDeContactoService, colaboracionService, colectivoService, habilidadService};
+const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colaboracionService, colectivoService, habilidadService};
 
 app.use("/api", crearRoutes(services));
 app.use(errorHandler);

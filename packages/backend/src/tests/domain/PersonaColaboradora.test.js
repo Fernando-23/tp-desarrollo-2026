@@ -235,11 +235,11 @@ describe("PersonaColaboradora", () => {
     })
   })
 
-  describe("agregarNotificacionEnviada", () => {
+  describe("agregarNotificacionRecibida", () => {
     it("lanza DomainError si no recibe una instancia de Notificacion", () => {
       const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev" })
 
-      expect(() => persona.agregarNotificacionEnviada({})).toThrow(DomainError)
+      expect(() => persona.agregarNotificacionRecibida({})).toThrow(DomainError)
     })
   })
 
