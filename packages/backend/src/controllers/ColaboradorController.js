@@ -1,8 +1,9 @@
-import { personaColaboradoraSchema, actualizarColaboradorSchema} from "../schemas/ColaboradorSchema.js";
+import { personaColaboradoraSchema, actualizarColaboradorSchema, mensajeriaInternaSchema} from "../schemas/ColaboradorSchema.js";
 import { cuentaRequestSchema} from "../schemas/CuentaSchema.js";
 import { NotFoundError } from "../domain/errors/NotFoundError.js";
 import { ConflictError } from "../domain/errors/ConflictError.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js";
+
 
 export class ColaboradorController {
     constructor(colaboradorService) {
@@ -66,6 +67,20 @@ export class ColaboradorController {
             this.#manejarError(error, res);
         }
     };
+
+    actualizarMensajeriaInterna = async (req, res) => {
+    const validacion = mensajeriaInternaSchema.safeParse(req.body);
+    if (!validacion.success) {
+        return res.status(400).json({ errores: validacion.error.issues });
+    }
+    try {
+        const colaborador = await this.colaboradorService.actualizarMensajeriaInterna(
+            req.params.id, validacion.data.aceptaMensajeriaInterna);
+        res.status(200).json(ColaboradorMapper.toDto(colaborador));
+    } catch (error) {
+        this.#manejarError(error, res);
+    }
+};
 
     // Gestion Cuentas de Colaborador 
     agregarCuenta = async (req, res) => {

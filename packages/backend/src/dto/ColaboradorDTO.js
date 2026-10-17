@@ -9,7 +9,10 @@ export class ColaboradorDTO {
         this.cuentas = colaborador.cuentas; // Revisar: Cuentas tiene su propia estructura limpia 
         this.habilidades = colaborador.habilidades;
 
-        this.colaboraciones = colaborador.colaboraciones?.map(c => ({
+        this.aceptaMensajeriaInterna = colaborador.aceptaMensajeriaInterna;
+        //no mostramos las anonimas
+        this.colaboraciones = colaborador.colaboraciones?.filter(c => !c.esAnonima)
+        .map(c => ({
             id: c.id,
             proyectoId: c.proyecto?.id || c.proyecto,
             fechaInscripcion: c.fechaInscripcion

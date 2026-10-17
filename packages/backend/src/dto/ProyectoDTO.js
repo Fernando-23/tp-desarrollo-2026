@@ -17,7 +17,8 @@ export class ProyectoDTO {
         this.colaboraciones = proyecto.colaboraciones?.map(c => ({
             id: c.id,
             fechaInscripcion: c.fechaInscripcion,
-            personaId: c.personaId
+            esAnonima: c.esAnonima,
+            personaId: c.esAnonima ? null : (c.personaColaboradora?.id ?? c.personaColaboradora)
         })) || [];
     }
 }

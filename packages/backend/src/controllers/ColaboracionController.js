@@ -27,8 +27,8 @@ export class ColaboracionController {
 
         try {
             const { personaId } = req.params;
-            const { proyectoId } = validacion.data;
-            const colaboracion = await this.colaboracionService.anotarAProyecto(personaId, proyectoId);
+            const { proyectoId, esAnonima } = validacion.data;
+            const colaboracion = await this.colaboracionService.anotarAProyecto(personaId, proyectoId, { esAnonima });
             
             res.status(201).json(ColaboracionMapper.toDto(colaboracion));
         } catch (error) {
@@ -49,7 +49,7 @@ export class ColaboracionController {
     listarTodasLasColaboraciones = async (req, res) => {
         try {
             const colaboraciones = await this.colaboracionService.obtenerTodasLasColaboraciones();
-            res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
+            res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones, { publico: true }));
         } catch (error) {
             this.#manejarError(error, res);
         }

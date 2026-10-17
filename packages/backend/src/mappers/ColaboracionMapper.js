@@ -1,13 +1,13 @@
 import { ColaboracionDTO } from "../dto/ColaboracionDTO.js";
 
 export class ColaboracionMapper {
-    static toDto(colaboracion) {
+    static toDto(colaboracion, opciones = {}) {
         if (!colaboracion) return null;
-        return new ColaboracionDTO(colaboracion);
+        return new ColaboracionDTO(colaboracion, opciones);
     }
 
-    static toDtoList(colaboraciones) {
+    static toDtoList(colaboraciones, opciones = {}) {
         if (!colaboraciones) return [];
-        return colaboraciones.map(c => this.toDto(c));
+        return colaboraciones.map(c => this.toDto(c, opciones));
     }
 }

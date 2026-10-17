@@ -10,7 +10,12 @@ export const personaColaboradoraSchema = z.object({
     pronombres: z.array(z.string()).optional().openapi({ example: ["él", "ella"] }),
     presentacion: z.string().optional().openapi({ example: "Desarrollador backend junior con pasión por el open source." }),
     cuentas: z.array(cuentaSchema).optional().default([]),
-    habilidades: z.array(z.any()).optional()
+    habilidades: z.array(z.any()).optional(),
+    aceptaMensajeriaInterna: z.boolean().optional()
+}).strict();
+
+export const mensajeriaInternaSchema = z.object({
+    aceptaMensajeriaInterna: z.boolean().openapi({ example: true })
 }).strict();
 
 export const actualizarColaboradorSchema = z.object({
@@ -20,3 +25,5 @@ export const actualizarColaboradorSchema = z.object({
     pronombres: z.array(z.string()).optional(),
     presentacion: z.string().optional()
 }).strict();
+
+

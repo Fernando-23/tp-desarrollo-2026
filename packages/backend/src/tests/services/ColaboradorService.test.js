@@ -231,4 +231,38 @@ describe('ColaboradorService', () => {
         });
     });
 
+    describe('actualizarMensajeriaInterna', () => {
+    const armar = () => {
+        const colaboradorFalso = {
+            id: 1,
+            habilitarMensajeriaInterna: jest.fn(),
+            deshabilitarMensajeriaInterna: jest.fn(),
+        };
+        const repo = {
+            findById: jest.fn().mockResolvedValue(colaboradorFalso),
+            save: jest.fn(async c => c),
+        };
+        return { colaboradorFalso, repo, service: new ColaboradorService(repo, {}) };
+    };
+
+    test('habilita la mensajería interna', async () => {
+        const { colaboradorFalso, repo, service } = armar();
+        await service.actualizarMensajeriaInterna(1, true);
+        expect(colaboradorFalso.habilitarMensajeriaInterna).toHaveBeenCalled();
+        expect(repo.save).toHaveBeenCalledWith(colaboradorFalso);
+    });
+
+    test('deshabilita la mensajería interna', async () => {
+        const { colaboradorFalso, service } = armar();
+        await service.actualizarMensajeriaInterna(1, false);
+        expect(colaboradorFalso.deshabilitarMensajeriaInterna).toHaveBeenCalled();
+    });
+
+    test('lanza NotFoundError si el colaborador no existe', async () => {
+        const service = new ColaboradorService({ findById: jest.fn().mockResolvedValue(undefined) }, {});
+        await expect(service.actualizarMensajeriaInterna(9, true)).rejects.toThrow(NotFoundError);
+    });
+
+    });
+
 });
