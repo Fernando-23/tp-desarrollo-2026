@@ -12,20 +12,23 @@ export class ColaboracionController {
         if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
         const { personaId } = req.params;
-        const { proyectoId } = validacion.data;
-        const colaboracion = await this.colaboracionService.anotarAProyecto(personaId, proyectoId);
-
+        const { proyectoId, esAnonima } = validacion.data;
+        const colaboracion = await this.colaboracionService.anotarAProyecto(personaId, proyectoId, { esAnonima });
+            
         res.status(201).json(ColaboracionMapper.toDto(colaboracion));
+        
     };
 
     obtenerColaboracionesPorPersona = async (req, res) => {
         const { personaId } = req.params;
         const colaboraciones = await this.colaboracionService.obtenerColaboracionesPorColaborador(personaId);
-        res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
+        const publicas = colaboraciones.filter(c => !c.esAnonima);
+        res.status(200).json(ColaboracionMapper.toDtoList(publicas));
     };
 
     listarTodasLasColaboraciones = async (req, res) => {
         const colaboraciones = await this.colaboracionService.obtenerTodasLasColaboraciones();
         res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
+        
     };
 }

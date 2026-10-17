@@ -4,6 +4,7 @@ import { ConflictError } from '../../domain/errors/ConflictError.js';
 import { ProyectoCerradoError } from '../../domain/errors/ProyectoErrors.js';
 import { HabilidadNoCumpleError } from '../../domain/errors/HabilidadNoCumpleError.js';
 import { describe, jest, test, expect } from '@jest/globals';
+import { ColaboracionDTO } from "../../dto/ColaboracionDTO.js"
 
 describe('ColaboracionService', () => {
 
@@ -37,7 +38,7 @@ describe('ColaboracionService', () => {
             // ------------- assert
             expect(mockColaboradorService.obtenerColaboradorPorId).toHaveBeenCalledWith(1);
             expect(mockProyectoService.obtenerProyectoPorId).toHaveBeenCalledWith(10);
-            expect(proyectoFalso.anotarColaborador).toHaveBeenCalledWith(colaboradorFalso);
+            expect(proyectoFalso.anotarColaborador).toHaveBeenCalledWith(colaboradorFalso, { esAnonima: false });
             expect(mockColaboracionRepo.save).toHaveBeenCalledWith(colaboracionFalsa);
             expect(resultado).toEqual(colaboracionFalsa);
         });
@@ -151,6 +152,21 @@ describe('ColaboracionService', () => {
             await expect(service.anotarAProyecto(1, 10)).rejects.toThrow(HabilidadNoCumpleError);
             expect(mockColaboracionRepo.save).not.toHaveBeenCalled();
         });
+
+        test('anota de forma anónima cuando se indica', async () => {
+            const colaboradorFalso = { id: 1 };
+            const colaboracionFalsa = { esAnonima: true };
+            const proyectoFalso = { id: 10, anotarColaborador: jest.fn().mockReturnValue(colaboracionFalsa) };
+            const service = new ColaboracionService(
+                { save: jest.fn(async c => c) },
+                { obtenerColaboradorPorId: jest.fn().mockResolvedValue(colaboradorFalso) },
+                { obtenerProyectoPorId: jest.fn().mockResolvedValue(proyectoFalso) }
+            );
+
+            await service.anotarAProyecto(1, 10, { esAnonima: true });
+
+            expect(proyectoFalso.anotarColaborador).toHaveBeenCalledWith(colaboradorFalso, { esAnonima: true });
+        });
     });
 
     describe('obtenerTodasLasColaboraciones', () => {
@@ -219,5 +235,21 @@ describe('ColaboracionService', () => {
             expect(mockColaboracionRepo.findByColaboradorId).not.toHaveBeenCalled();
         });
     });
+
+
+    describe("ColaboracionDTO", () => {
+        const base = { id: "c1", fechaInscripcion: new Date(), proyecto: { id: "pr1" } }
+
+        it("expone personaId si la colaboración es pública", () => {
+            const dto = new ColaboracionDTO({ ...base, esAnonima: false, personaColaboradora: { id: "p1" } })
+            expect(dto.personaId).toBe("p1")
+        })
+
+        it("oculta personaId si la colaboración es anónima", () => {
+            const dto = new ColaboracionDTO({ ...base, esAnonima: true, personaColaboradora: { id: "p1" } })
+            expect(dto.personaId).toBeNull()
+            expect(dto.esAnonima).toBe(true)
+        })
+    })
 
 });

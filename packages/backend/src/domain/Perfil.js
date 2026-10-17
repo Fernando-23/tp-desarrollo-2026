@@ -49,4 +49,8 @@ export class Perfil {
 
     this.habilidadesOpcionales.push(nuevaHabilidadOpc);
   }
+
+  cumpleRequisitos(personaColaboradora) {
+  return personaColaboradora.poseeTodasLasHabilidades(this.habilidadesRequeridas)
+}
 }

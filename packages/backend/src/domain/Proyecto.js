@@ -6,6 +6,8 @@ import { randomUUID } from "node:crypto";
 import { Colectivo } from './Colectivo.js';
 import { Perfil } from './Perfil.js';
 import { Hito } from './Hito.js';
+import { Colaboracion } from './Colaboracion.js';
+import { HabilidadNoCumpleError } from './errors/HabilidadNoCumpleError.js';
 import { PerfilNotFoundError } from '../domain/errors/PerfilErrors.js';
 
 export class Proyecto {
@@ -52,23 +54,32 @@ export class Proyecto {
     return this.estado === EstadoProyecto.CERRADO;
   }
   
-  // Lógica a modificar con nuevo dominio
-  // anotarColaborador(personaColaboradora) {
-  //   if (this.estaCerrado()) {
-  //     throw new ProyectoCerradoError(this.id);
-  //   }
-    
-  //   if (!personaColaboradora.poseeAlgunaHabilidad(this.habilidadesRequeridas)) {
-  //     throw new HabilidadNoCumpleError(this.id);
-  //   }
+  anotarColaborador(personaColaboradora, { esAnonima = false } = {}) {
+  if (this.estaCerrado()) {
+    throw new ProyectoCerradoError(this.id);
+  }
 
-  //   const colaboracion = new Colaboracion({ personaColaboradora, proyecto: this, fechaInscripcion: new Date()});
+  if (!this.admiteA(personaColaboradora)) {
+    throw new HabilidadNoCumpleError();
+  }
 
-  //   this._agregarColaboracion(colaboracion);
-  //   personaColaboradora._agregarColaboracion(colaboracion);
+  const colaboracion = new Colaboracion({
+    personaColaboradora,
+    proyecto: this,
+    esAnonima,
+  });
 
-  //   return colaboracion;
-  // }
+  this._agregarColaboracion(colaboracion);
+  personaColaboradora._agregarColaboracion(colaboracion);
+
+  return colaboracion;
+}
+
+// Cumple al menos un perfil. Si el proyecto no definió perfiles, no hay requisitos.
+admiteA(personaColaboradora) {
+  if (this.perfiles.length === 0) return true;
+  return this.perfiles.some(perfil => perfil.cumpleRequisitos(personaColaboradora));
+}
 
    _agregarColaboracion(colaboracion) {
         this.colaboraciones.push(colaboracion);
