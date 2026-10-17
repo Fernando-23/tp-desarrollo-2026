@@ -44,6 +44,12 @@ const crearPersona = ({ id = "persona1", cumple = true } = {}) => {
   return persona
 }
 
+const habilidadRequerida = new Habilidad({
+  codigo: "cypress",
+  titulo: "Cypress",
+  descripcion: "Testing E2E con Cypress",
+})
+
 const proyectoConPerfil = () => {
   const proyecto = new Proyecto(datosValidos())
   proyecto.agregarPerfil(new Perfil({
@@ -52,6 +58,7 @@ const proyectoConPerfil = () => {
     unidadCompromiso: "HORAS_MENSUALES",
     cantidadHoras: 5,
     modalidadesColaboracion: ["GRATUITA"],
+    habilidadesRequeridas: [habilidadRequerida],
     proyecto,
   }))
   return proyecto
