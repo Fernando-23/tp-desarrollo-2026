@@ -4,6 +4,7 @@ import { ConflictError } from '../../domain/errors/ConflictError.js';
 import { ProyectoCerradoError } from '../../domain/errors/ProyectoErrors.js';
 import { HabilidadNoCumpleError } from '../../domain/errors/HabilidadNoCumpleError.js';
 import { describe, jest, test, expect } from '@jest/globals';
+import { ColaboracionDTO } from "../../dto/ColaboracionDTO.js"
 
 describe('ColaboracionService', () => {
 
@@ -234,5 +235,21 @@ describe('ColaboracionService', () => {
             expect(mockColaboracionRepo.findByColaboradorId).not.toHaveBeenCalled();
         });
     });
+
+
+    describe("ColaboracionDTO", () => {
+        const base = { id: "c1", fechaInscripcion: new Date(), proyecto: { id: "pr1" } }
+
+        it("expone personaId si la colaboración es pública", () => {
+            const dto = new ColaboracionDTO({ ...base, esAnonima: false, personaColaboradora: { id: "p1" } })
+            expect(dto.personaId).toBe("p1")
+        })
+
+        it("oculta personaId si la colaboración es anónima", () => {
+            const dto = new ColaboracionDTO({ ...base, esAnonima: true, personaColaboradora: { id: "p1" } })
+            expect(dto.personaId).toBeNull()
+            expect(dto.esAnonima).toBe(true)
+        })
+    })
 
 });

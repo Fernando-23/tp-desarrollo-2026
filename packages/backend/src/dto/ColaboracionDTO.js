@@ -1,5 +1,5 @@
 export class ColaboracionDTO {
-    constructor(colaboracion, { publico = false } = {}) {
+    constructor(colaboracion) {
         this.id = colaboracion.id;
         this.fechaInscripcion = colaboracion.fechaInscripcion;
         this.esAnonima = colaboracion.esAnonima;
@@ -7,9 +7,9 @@ export class ColaboracionDTO {
         // Extraemos solo los IDs para romper la bidireccionalidad
 
         //una colaboracion anonima no dice de quien es
-        this.personaId = (publico && colaboracion.esAnonima)
+        this.personaId = colaboracion.esAnonima
         ? null : colaboracion.personaColaboradora?.id || colaboracion.personaColaboradora;
-        
+
         this.proyectoId = colaboracion.proyecto?.id || colaboracion.proyecto;
     }
 }
