@@ -3,6 +3,11 @@ import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { cuentaSchema } from './CuentaSchema.js';
 extendZodWithOpenApi(z);
 
+const medioDeContactoSchema = z.object({
+    tipo: z.enum(["EMAIL", "WHATSAPP", "SMS"]),
+    valor: z.string().min(1),
+}).strict();
+
 export const personaColaboradoraSchema = z.object({
     nombreFantasia: z.string().optional().openapi({ example: "DevCoder" }),
     nombre: z.string().optional().openapi({ example: "Juan" }),
@@ -10,8 +15,9 @@ export const personaColaboradoraSchema = z.object({
     pronombres: z.array(z.string()).optional().openapi({ example: ["él", "ella"] }),
     presentacion: z.string().optional().openapi({ example: "Desarrollador backend junior con pasión por el open source." }),
     cuentas: z.array(cuentaSchema).optional().default([]),
-    habilidades: z.array(z.any()).optional(),
-    aceptaMensajeriaInterna: z.boolean().optional()
+    mediosDeContacto: z.array(medioDeContactoSchema).optional(),    
+    habilidades: z.array(z.any()).optional().openapi({ example: ["dev_1"] }),
+    aceptaMensajeriaInterna: z.boolean().optional().openapi({ example: true })
 }).strict();
 
 export const mensajeriaInternaSchema = z.object({

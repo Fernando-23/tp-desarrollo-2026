@@ -1,11 +1,13 @@
 import { Proyecto } from "../../domain/Proyecto.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
-import { ProyectoCerradoError } from "../../domain/errors/ProyectoCerradoError.js"
+import { ProyectoCerradoError,ProyectoMissingFieldError,ProyectoFechaLimiteInvalidaError } from "../../domain/errors/ProyectoErrors.js"
 import { EstadoProyecto } from "../../domain/enums/EstadoProyecto.js"
 import { describe, it, expect } from "@jest/globals"
 import { Colectivo } from "../../domain/Colectivo.js"
 import { TipoColectivo } from "../../domain/TipoColectivo.js"
+import {PerfilNotFoundError} from "../../domain/errors/PerfilErrors.js"
 import { Perfil } from "../../domain/Perfil.js"
+import { Habilidad } from "../../domain/Habilidad.js"
 import { Colaboracion } from "../../domain/Colaboracion.js"
 import { PersonaColaboradora } from "../../domain/PersonaColaboradora.js"
 import { HabilidadNoCumpleError } from "../../domain/errors/HabilidadNoCumpleError.js"
@@ -60,36 +62,36 @@ const proyectoConPerfil = () => {
 describe("Proyecto", () => {
   describe("validaciones de creación", () => {
     it("lanza DomainError si falta el título", () => {
-      expect(() => new Proyecto(datosValidos({ titulo: undefined }))).toThrow("El proyecto debe tener un título")
+      expect(() => new Proyecto(datosValidos({ titulo: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si falta la descripción", () => {
-      expect(() => new Proyecto(datosValidos({ descripcion: undefined }))).toThrow("El proyecto debe tener una descripción")
+      expect(() => new Proyecto(datosValidos({ descripcion: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si no se provee un colectivo", () => {
-      expect(() => new Proyecto(datosValidos({ colectivo: undefined }))).toThrow("El proyecto debe pertenecer a un colectivo")
+      expect(() => new Proyecto(datosValidos({ colectivo: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si falta el enlace del sistema en funcionamiento", () => {
-      expect(() => new Proyecto(datosValidos({ enlaceSistemaEnFuncionamiento: undefined }))).toThrow("El proyecto debe tener un enlace de sistema en funcionamiento")
+      expect(() => new Proyecto(datosValidos({ enlaceSistemaEnFuncionamiento: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si falta el enlace del código fuente", () => {
-      expect(() => new Proyecto(datosValidos({ enlaceCodigoFuente: undefined }))).toThrow("El proyecto debe tener un enlace de código fuente")
+      expect(() => new Proyecto(datosValidos({ enlaceCodigoFuente: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si falta la fecha límite", () => {
-      expect(() => new Proyecto(datosValidos({ fechaLimite: undefined }))).toThrow("El proyecto debe tener una fecha límite válida")
+      expect(() => new Proyecto(datosValidos({ fechaLimite: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si la fecha límite no es una fecha válida", () => {
-      expect(() => new Proyecto(datosValidos({ fechaLimite: "no-es-una-fecha" }))).toThrow("El proyecto debe tener una fecha límite válida")
+      expect(() => new Proyecto(datosValidos({ fechaLimite: "no-es-una-fecha" }))).toThrow(ProyectoMissingFieldError)
     })
 
     it("lanza DomainError si la fecha límite es anterior a la fecha actual", () => {
       const ayer = new Date(Date.now() - 24 * 60 * 60 * 1000)
-      expect(() => new Proyecto(datosValidos({ fechaLimite: ayer }))).toThrow("La fecha límite debe ser posterior a la fecha actual")
+      expect(() => new Proyecto(datosValidos({ fechaLimite: ayer }))).toThrow(ProyectoFechaLimiteInvalidaError)
     })
   })
 
@@ -152,47 +154,80 @@ describe("Proyecto", () => {
     })
   })
 
+  describe("obtenerPerfilPorId", () => {
+    let proyecto
+    let perfil
+
+    beforeEach(() => {
+      proyecto = new Proyecto(datosValidos())
+      perfil = new Perfil({
+        nombre: "Tester",
+        descripcion: "Tests end-to-end",
+        unidadCompromiso: "HORAS_MENSUALES",
+        cantidadHoras: 5,
+        modalidadesColaboracion: ["GRATUITA"],
+        habilidadesRequeridas: [new Habilidad({ titulo: "Testing E2E", codigo: "cypress", descripcion: "Testing con Cypress" })],
+        proyecto,
+      })
+      proyecto.agregarPerfil(perfil)
+    })
+
+    it("devuelve el perfil cuando existe", () => {
+      expect(proyecto.obtenerPerfilPorId(perfil.id)).toBe(perfil)
+    })
+
+    it("lanza PerfilNotFoundError si el perfil no existe", () => {
+      expect(() => proyecto.obtenerPerfilPorId("no-existe")).toThrow(PerfilNotFoundError)
+    })
+
+    it("lanza PerfilNotFoundError si el proyecto no tiene perfiles", () => {
+      const proyectoSinPerfiles = new Proyecto(datosValidos())
+
+      expect(() => proyectoSinPerfiles.obtenerPerfilPorId(perfil.id)).toThrow(PerfilNotFoundError)
+    })
+  })  
+
   describe("anotarColaborador", () => {
-  it("lanza ProyectoCerradoError si el proyecto está cerrado", () => {
-    const proyecto = proyectoConPerfil()
-    proyecto.cerrar()
-    expect(() => proyecto.anotarColaborador(crearPersona())).toThrow(ProyectoCerradoError)
-  })
+    it("lanza ProyectoCerradoError si el proyecto está cerrado", () => {
+      const proyecto = proyectoConPerfil()
+      proyecto.cerrar()
+      expect(() => proyecto.anotarColaborador(crearPersona())).toThrow(ProyectoCerradoError)
+    })
 
-  it("lanza HabilidadNoCumpleError si la persona no cumple ningún perfil", () => {
-    const proyecto = proyectoConPerfil()
-    expect(() => proyecto.anotarColaborador(crearPersona({ cumple: false }))).toThrow(HabilidadNoCumpleError)
-  })
+    it("lanza HabilidadNoCumpleError si la persona no cumple ningún perfil", () => {
+      const proyecto = proyectoConPerfil()
+      expect(() => proyecto.anotarColaborador(crearPersona({ cumple: false }))).toThrow(HabilidadNoCumpleError)
+    })
 
-  it("prioriza el error de cierre sobre el de habilidad", () => {
-    const proyecto = proyectoConPerfil()
-    proyecto.cerrar()
-    expect(() => proyecto.anotarColaborador(crearPersona({ cumple: false }))).toThrow(ProyectoCerradoError)
-  })
+    it("prioriza el error de cierre sobre el de habilidad", () => {
+      const proyecto = proyectoConPerfil()
+      proyecto.cerrar()
+      expect(() => proyecto.anotarColaborador(crearPersona({ cumple: false }))).toThrow(ProyectoCerradoError)
+    })
 
-  it("permite anotarse si el proyecto no tiene perfiles", () => {
-    const proyecto = new Proyecto(datosValidos())
-    expect(() => proyecto.anotarColaborador(crearPersona({ cumple: false }))).not.toThrow()
-  })
+    it("permite anotarse si el proyecto no tiene perfiles", () => {
+      const proyecto = new Proyecto(datosValidos())
+      expect(() => proyecto.anotarColaborador(crearPersona({ cumple: false }))).not.toThrow()
+    })
 
-  it("crea la colaboración y la sincroniza en proyecto y persona", () => {
-    const proyecto = proyectoConPerfil()
-    const persona = crearPersona()
+    it("crea la colaboración y la sincroniza en proyecto y persona", () => {
+      const proyecto = proyectoConPerfil()
+      const persona = crearPersona()
 
-    const colaboracion = proyecto.anotarColaborador(persona)
+      const colaboracion = proyecto.anotarColaborador(persona)
 
-    expect(colaboracion).toBeInstanceOf(Colaboracion)
-    expect(colaboracion.proyecto).toBe(proyecto)
-    expect(colaboracion.personaColaboradora).toBe(persona)
-    expect(proyecto.colaboraciones).toContain(colaboracion)
-    expect(persona._agregarColaboracion).toHaveBeenCalledWith(colaboracion)
-  })
+      expect(colaboracion).toBeInstanceOf(Colaboracion)
+      expect(colaboracion.proyecto).toBe(proyecto)
+      expect(colaboracion.personaColaboradora).toBe(persona)
+      expect(proyecto.colaboraciones).toContain(colaboracion)
+      expect(persona._agregarColaboracion).toHaveBeenCalledWith(colaboracion)
+    })
 
-  it("es pública por defecto y anónima si se indica", () => {
-    const proyecto = proyectoConPerfil()
-    expect(proyecto.anotarColaborador(crearPersona({ id: "p1" })).esAnonima).toBe(false)
-    expect(proyecto.anotarColaborador(crearPersona({ id: "p2" }), { esAnonima: true }).esAnonima).toBe(true)
-  })
+    it("es pública por defecto y anónima si se indica", () => {
+      const proyecto = proyectoConPerfil()
+      expect(proyecto.anotarColaborador(crearPersona({ id: "p1" })).esAnonima).toBe(false)
+      expect(proyecto.anotarColaborador(crearPersona({ id: "p2" }), { esAnonima: true }).esAnonima).toBe(true)
+    })
 
 
 })

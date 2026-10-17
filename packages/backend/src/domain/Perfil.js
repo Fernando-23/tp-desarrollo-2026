@@ -7,14 +7,17 @@ import { Proyecto } from "./Proyecto.js";
 
 export class Perfil {
   constructor({ id, nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas = [], habilidadesOpcionales = [], proyecto }) {
-    if (!nombre) throw new DomainError("El colectivo debe tener un nombre");
-    if (!descripcion) throw new DomainError("El colectivo debe tener una descripcion");
+    if (!nombre) throw new DomainError("El perfil debe tener un nombre");
+    if (!descripcion) throw new DomainError("El perfil debe tener una descripcion");
 
     if (!Object.values(UnidadCompromiso).includes(unidadCompromiso)) throw new DomainError(`Unidad de compromiso inválida: ${unidadCompromiso}`);
 
     if (!Array.isArray(modalidadesColaboracion) || modalidadesColaboracion.length === 0 || modalidadesColaboracion.some(m => !Object.values(ModalidadColaboracion).includes(m))) throw new DomainError("Debe indicarse al menos una modalidad de colaboración válida");
 
     if (!Number.isInteger(cantidadHoras) || cantidadHoras <= 0) throw new DomainError("La cantidad de horas debe ser un entero positivo");
+
+    if (!Array.isArray(habilidadesRequeridas) || habilidadesRequeridas.length === 0) throw new DomainError("El perfil debe tener al menos una habilidad requerida"); //debe tener al menos una habilidad requerida
+    if (!Array.isArray(habilidadesOpcionales)) throw new DomainError("Las habilidades opcionales deben ser una lista"); // este medio q lo deje asi pq despues en un ejemplo no tiene opcionales
 
     if (!(proyecto instanceof Proyecto)) throw new DomainError("El proyecto debe ser una instancia de Proyecto");
 

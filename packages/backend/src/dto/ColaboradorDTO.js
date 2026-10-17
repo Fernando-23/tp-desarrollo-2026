@@ -6,7 +6,7 @@ export class ColaboradorDTO {
         this.apellido = colaborador.apellido;
         this.pronombres = colaborador.pronombres;
         this.presentacion = colaborador.presentacion;
-        this.cuentas = colaborador.cuentas; // Revisar: Cuentas tiene su propia estructura limpia 
+        this.cuentas = colaborador.cuentas; 
         this.habilidades = colaborador.habilidades;
 
         this.aceptaMensajeriaInterna = colaborador.aceptaMensajeriaInterna;

@@ -133,4 +133,11 @@ export class PersonaColaboradora {
   _agregarColaboracion(colaboracion) {
     this.colaboraciones.push(colaboracion)
   }
+
+  encajaConPerfil(perfil) {
+        const habilidadesColaborador = this.habilidades.map((h) => h.codigo);
+        return perfil.habilidadesRequeridas.every((requerida) =>
+            habilidadesColaborador.includes(requerida.codigo)
+        );
+    }
 }
