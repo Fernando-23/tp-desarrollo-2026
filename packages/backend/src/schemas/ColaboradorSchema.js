@@ -1,12 +1,8 @@
 import { z } from 'zod';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { cuentaSchema } from './CuentaSchema.js';
+import { medioDeContactoSchema } from './MedioDeContactoSchema.js';
 extendZodWithOpenApi(z);
-
-const medioDeContactoSchema = z.object({
-    tipo: z.enum(["EMAIL", "WHATSAPP", "SMS"]),
-    valor: z.string().min(1),
-}).strict();
 
 export const personaColaboradoraSchema = z.object({
     nombreFantasia: z.string().optional().openapi({ example: "DevCoder" }),
@@ -25,5 +21,8 @@ export const actualizarColaboradorSchema = z.object({
     nombre: z.string().optional().openapi({ example: "Juan Carlos" }),
     apellido: z.string().optional().openapi({ example: "Pérez Gómez" }),
     pronombres: z.array(z.string()).optional(),
-    presentacion: z.string().optional()
-}).strict();
+    presentacion: z.string().optional(),
+    aceptaMensajeriaInterna: z.boolean().optional().openapi({ example: false }),
+}).strict().refine(datos => Object.values(datos).some(valor => valor !== undefined), {
+    message: "Debe indicar al menos un dato de la persona colaboradora",
+});

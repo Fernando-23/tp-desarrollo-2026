@@ -3,6 +3,7 @@ import { ColaboradorService } from '../../services/ColaboradorService.js';
 import { NotFoundError } from '../../domain/errors/NotFoundError.js';
 import { DatosIdentificacionRequeridosError } from '../../domain/errors/DatosIdentificacionRequeridosError.js';
 import { Habilidad } from '../../domain/Habilidad.js';
+import { ColaboradorRepository } from '../../repositories/ColaboradorRepository.js';
 import { describe, jest, test, expect } from '@jest/globals';
 
 describe('ColaboradorService', () => {
@@ -170,6 +171,46 @@ describe('ColaboradorService', () => {
 
             // ------------- assert
             expect(resultado).toEqual(colaboradoresFalsos);
+        });
+    });
+
+    describe('actualización de datos y aceptación con repositorio en memoria', () => {
+        test('permite actualizar datos y aceptación juntos o por separado sin modificar medios', async () => {
+            const repository = new ColaboradorRepository();
+            const service = new ColaboradorService(repository, {});
+            const persona = await service.crearColaborador({
+                nombre: 'Ana', apellido: 'Pérez',
+                mediosDeContacto: [{ tipo: 'EMAIL', valor: 'ana@example.com' }],
+            });
+            const mediosOriginales = persona.mediosDeContacto;
+
+            await service.actualizarColaborador(persona.id, {
+                nombre: 'Anita', presentacion: 'Backend', aceptaMensajeriaInterna: true,
+            });
+            await service.actualizarColaborador(persona.id, { aceptaMensajeriaInterna: false });
+            await service.actualizarColaborador(persona.id, { apellido: 'García' });
+
+            const guardada = await repository.findById(persona.id);
+            expect(guardada.nombre).toBe('Anita');
+            expect(guardada.apellido).toBe('García');
+            expect(guardada.presentacion).toBe('Backend');
+            expect(guardada.aceptaMensajeriaInterna).toBe(false);
+            expect(guardada.mediosDeContacto).toBe(mediosOriginales);
+        });
+
+        test('una actualización inválida no deja cambios en datos ni aceptación almacenados', async () => {
+            const repository = new ColaboradorRepository();
+            const service = new ColaboradorService(repository, {});
+            const persona = await service.crearColaborador({ nombreFantasia: 'Ana', presentacion: 'Original' });
+
+            await expect(service.actualizarColaborador(persona.id, {
+                nombreFantasia: '', presentacion: 'Nueva', aceptaMensajeriaInterna: true,
+            })).rejects.toThrow('La persona colaboradora no puede quedarse sin datos de identificación.');
+
+            const guardada = await repository.findById(persona.id);
+            expect(guardada.nombreFantasia).toBe('Ana');
+            expect(guardada.presentacion).toBe('Original');
+            expect(guardada.aceptaMensajeriaInterna).toBe(false);
         });
     });
 

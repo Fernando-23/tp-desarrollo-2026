@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
-import { proyectoSchema } from "../schemas/proyectoSchema.js";
+import { proyectoSchema } from "../schemas/ProyectoSchema.js";
 
 const proyectoSchemaDoc = registry.register("Proyecto", proyectoSchema);
 

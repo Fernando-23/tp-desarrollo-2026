@@ -7,6 +7,7 @@ import { generarSwagger } from "./config/swagger.js";
 // Importa y ejecuta el registro de cada entidad en el registry compartido
 import "./docs/ProyectoDocs.js";
 import "./docs/ColaboradorDocs.js";
+import "./docs/MedioDeContactoDocs.js";
 
 // Repositories
 import { ProyectoRepository } from "./repositories/ProyectoRepository.js";
@@ -19,6 +20,7 @@ import { HabilidadRepository } from "./repositories/HabilidadRepository.js";
 // Services
 import { ProyectoService } from "./services/ProyectoService.js";
 import { ColaboradorService } from "./services/ColaboradorService.js";
+import { MedioDeContactoService } from "./services/MedioDeContactoService.js";
 import { ColaboracionService } from "./services/ColaboracionService.js";
 import { ColectivoService } from "./services/ColectivoService.js";
 import { HabilidadService } from "./services/HabilidadService.js";
@@ -49,6 +51,7 @@ const habilidadService = new HabilidadService(habilidadRepository);
 
 const colaboradorService = new ColaboradorService(
                                         colaboradorRepository, habilidadService );
+const medioDeContactoService = new MedioDeContactoService(colaboradorRepository, colaboradorService);
 const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService);
 const colaboracionService = new ColaboracionService(
                                         colaboracionRepository, 
@@ -58,7 +61,7 @@ const colaboracionService = new ColaboracionService(
 
 
 
-const services = { proyectoService, colaboradorService, colaboracionService, colectivoService, habilidadService};
+const services = { proyectoService, colaboradorService, medioDeContactoService, colaboracionService, colectivoService, habilidadService};
 
 app.use("/api", crearRoutes(services));
 app.use(errorHandler);

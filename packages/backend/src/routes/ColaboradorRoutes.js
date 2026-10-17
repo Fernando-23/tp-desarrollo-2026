@@ -1,5 +1,6 @@
 import express from "express";
 import { ColaboradorController } from "../controllers/ColaboradorController.js";
+import { crearMedioDeContactoRoutes } from "./MedioDeContactoRoutes.js";
 
 
 export const crearColaboradorRoutes = (services) => {
@@ -12,6 +13,8 @@ export const crearColaboradorRoutes = (services) => {
     router.get("/:id", controller.obtenerPorId);
     router.get("/", controller.listarTodos);
     router.patch("/:id", controller.actualizar);
+
+    router.use("/:id/medios-de-contacto", crearMedioDeContactoRoutes(services.medioDeContactoService));
 
     // Rutas de cuentas de la persona colaboradora
     router.post("/:id/cuentas", controller.agregarCuenta);
