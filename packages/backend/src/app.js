@@ -17,6 +17,7 @@ import { ColectivoRepository } from "./repositories/ColectivoRepository.js";
 import { TipoColectivoRepository } from "./repositories/TipoColectivoRepository.js";
 import { HabilidadRepository } from "./repositories/HabilidadRepository.js";
 
+
 // Services
 import { ProyectoService } from "./services/ProyectoService.js";
 import { ColaboradorService } from "./services/ColaboradorService.js";
@@ -36,11 +37,12 @@ app.use(cors());
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
 
 
-const colaboradorRepository = new ColaboradorRepository(); 
-const colaboracionRepository = new ColaboracionRepository();
+
 const colectivoRepository = new ColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
 const proyectoRepository = new ProyectoRepository(colectivoRepository,habilidadRepository);
+const colaboradorRepository = new ColaboradorRepository(habilidadRepository); 
+const colaboracionRepository = new ColaboracionRepository(colaboradorRepository, proyectoRepository);
 const tipoColectivoRepository = new TipoColectivoRepository();
 const paisRepository = new PaisRepository();
 const provinciaRepository = new ProvinciaRepository();
@@ -51,7 +53,7 @@ const habilidadService = new HabilidadService(habilidadRepository);
 
 const colaboradorService = new ColaboradorService(
                                         colaboradorRepository, habilidadService );
-const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService);
+const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService, colaboracionRepository);
 const colaboracionService = new ColaboracionService(
                                         colaboracionRepository, 
                                         colaboradorService, 

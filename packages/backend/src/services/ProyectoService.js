@@ -7,11 +7,12 @@ import { ColaboradorNotFoundError } from '../domain/errors/ColaboradorErrors.js'
 
 
 export class ProyectoService {
-    constructor(proyectoRepository, colectivoService, habilidadService, colaboradorService) {
+    constructor(proyectoRepository, colectivoService, habilidadService, colaboradorService, colaboracionRepository) {
         this.proyectoRepository = proyectoRepository;
         this.colectivoService = colectivoService;
         this.habilidadService = habilidadService;
         this.colaboradorService = colaboradorService;
+        this.colaboracionRepository = colaboracionRepository
     }
 
     async crearProyecto(datos) {
@@ -87,9 +88,22 @@ export class ProyectoService {
 
         const perfil = proyecto.obtenerPerfilPorId(perfilId);
 
-        const colaboradores = await this.colaboradorService.obtenerTodosLosColaboradores(); //la misma idea que el anterior, cuando metamos mongo esto vuela
+        const codigos = perfil.habilidadesRequeridas.map(h => h.codigo);
         
-        return colaboradores.filter((colaborador) => colaborador.encajaConPerfil(perfil));
+        return await this.colaboradorService.buscarConTodasLasHabilidades(codigos);
     }
 
+    async obtenerProyectoConColaboraciones(id) {
+    const proyecto = await this.obtenerProyectoPorId(id);
+    proyecto.colaboraciones = await this.colaboracionRepository.findByProyectoId(id);
+    return proyecto;
+    }
+
+    async obtenerTodosConColaboraciones() {
+        const proyectos = await this.proyectoRepository.findAll();
+        await Promise.all(proyectos.map(async (p) => {
+            p.colaboraciones = await this.colaboracionRepository.findByProyectoId(p.id);
+        }));
+        return proyectos;
+    }
 }

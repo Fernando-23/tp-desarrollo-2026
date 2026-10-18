@@ -17,6 +17,15 @@ import { ColectivoService } from "../services/ColectivoService.js";
 import { HabilidadService } from "../services/HabilidadService.js";
 import { ProyectoService } from "../services/ProyectoService.js";
 
+import { ColaboradorModel } from "../models/ColaboradorModel.js";
+import { ColaboracionModel } from "../models/ColaboracionModel.js";
+
+import { ColaboradorRepository } from "../repositories/ColaboradorRepository.js";
+import { ColaboracionRepository } from "../repositories/ColaboracionRepository.js";
+
+import { ColaboradorService } from "../services/ColaboradorService.js";
+import { ColaboracionService } from "../services/ColaboracionService.js";
+
 const diasDesdeHoy = (dias) => new Date(Date.now() + dias * 24 * 60 * 60 * 1000);
 
 async function limpiar() {
@@ -24,6 +33,8 @@ async function limpiar() {
         ProyectoModel.deleteMany({}),
         ColectivoModel.deleteMany({}),
         HabilidadModel.deleteMany({}),
+        ColaboradorModel.deleteMany({}),
+        ColaboracionModel.deleteMany({}),
     ]);
 }
 
@@ -33,7 +44,9 @@ async function seed() {
 
     const colectivoRepository = new ColectivoRepository();
     const habilidadRepository = new HabilidadRepository();
+    const colaboradorRepository = new ColaboradorRepository(habilidadRepository);
     const proyectoRepository = new ProyectoRepository(colectivoRepository, habilidadRepository);
+    const colaboracionRepository = new ColaboracionRepository(colaboradorRepository, proyectoRepository);
 
     const colectivoService = new ColectivoService(
         colectivoRepository,
@@ -42,7 +55,9 @@ async function seed() {
         new ProvinciaRepository()
     );
     const habilidadService = new HabilidadService(habilidadRepository);
-    const proyectoService = new ProyectoService(proyectoRepository, colectivoService, habilidadService, null);
+    const colaboradorService = new ColaboradorService(colaboradorRepository, habilidadService);
+    const proyectoService = new ProyectoService(proyectoRepository, colectivoService, habilidadService, colaboradorService);
+    const colaboracionService = new ColaboracionService(colaboracionRepository, colaboradorService, proyectoService);
 
     const habilidades = [
         { titulo: "JavaScript", descripcion: "Desarrollo con JavaScript moderno" },
@@ -79,7 +94,7 @@ async function seed() {
         modalidadesColaboracion: ["GRATUITA"],
     };
 
-    await proyectoService.crearProyecto({
+    const turnos = await proyectoService.crearProyecto({
         titulo: "Plataforma de turnos",
         descripcion: "Sistema web para que los vecinos saquen turno en los talleres",
         colectivoId: fundacion.id,
@@ -95,7 +110,7 @@ async function seed() {
         }],
     });
 
-    await proyectoService.crearProyecto({
+    const inventario = await proyectoService.crearProyecto({
         titulo: "Sistema de inventario de donaciones",
         descripcion: "Registro de alimentos donados y control de vencimientos",
         colectivoId: comedor.id,
@@ -127,6 +142,37 @@ async function seed() {
     await proyectoService.cerrarProyecto(sitio.id);
 
     console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 3 proyectos (1 cerrado).`);
+
+    const ana = await colaboradorService.crearColaborador({
+        nombre: "Ana",
+        apellido: "Pérez",
+        pronombres: ["ella"],
+        presentacion: "Desarrolladora frontend con experiencia en React",
+        aceptaMensajeriaInterna: true,
+        cuentas: [{ nombreUsuario: "ana-dev", tipo: "GITHUB" }],
+        mediosDeContacto: [{ tipo: "EMAIL", valor: "ana@ejemplo.com" }],
+        habilidades: ["javascript", "react", "diseno_ux"],
+    });
+
+    const pythonista = await colaboradorService.crearColaborador({
+        nombreFantasia: "Pythonista",
+        aceptaMensajeriaInterna: false,
+        habilidades: ["python"],
+    });
+
+    // Solo tiene una de las dos requeridas del perfil Frontend: no debe aparecer como compatible
+    await colaboradorService.crearColaborador({
+        nombreFantasia: "Novato JS",
+        aceptaMensajeriaInterna: true,
+        habilidades: ["javascript"],
+    });
+
+    // ---------- colaboraciones ----------
+    await colaboracionService.anotarAProyecto(ana.id, turnos.id, { esAnonima: true });
+    await colaboracionService.anotarAProyecto(pythonista.id, inventario.id, { esAnonima: false });
+
+    console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 3 proyectos (1 cerrado), 3 colaboradores, 2 colaboraciones (1 anónima).`);
+    console.log(`Ids para probar -> Ana: ${ana.id} | Pythonista: ${pythonista.id} | Proyecto turnos: ${turnos.id}`);
 }
 
 seed()

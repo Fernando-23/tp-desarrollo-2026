@@ -55,4 +55,8 @@ export class ColaboradorService {
         else colaborador.deshabilitarMensajeriaInterna();
         return await this.colaboradorRepository.save(colaborador);
     }
+
+    async buscarConTodasLasHabilidades(codigos) {
+        return await this.colaboradorRepository.findConTodasLasHabilidades(codigos);
+    }
 }

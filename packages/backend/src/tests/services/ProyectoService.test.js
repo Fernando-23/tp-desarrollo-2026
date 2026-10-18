@@ -248,6 +248,7 @@ describe('ProyectoService', () => {
             mockColaboradorService = {
                 obtenerColaboradorPorId: jest.fn(),
                 obtenerTodosLosColaboradores: jest.fn(),
+                buscarConTodasLasHabilidades: jest.fn(),
             };
             proyectoService = new ProyectoService(mockProyectoRepo, null, null, mockColaboradorService);
         });
@@ -288,14 +289,16 @@ describe('ProyectoService', () => {
         describe('buscarPorPerfilDeProyecto', () => {
             test('Devuelve solo los colaboradores que encajan con el perfil', async () => {
                 // ------------- arrange
-                const perfil = { id: 'perfil-1' };
+                const perfil = { 
+                    id: 'perfil-1' ,
+                    habilidadesRequeridas: [{ codigo: 'react' }, { codigo: 'javascript' }],
+                };
                 const proyecto = { id: 'pr-1', obtenerPerfilPorId: jest.fn().mockReturnValue(perfil) };
 
-                const compatible = { id: 'c1', encajaConPerfil: jest.fn().mockReturnValue(true) };
-                const incompatible = { id: 'c2', encajaConPerfil: jest.fn().mockReturnValue(false) };
+                const compatible = { id: 'c1'};
 
                 mockProyectoRepo.findById.mockResolvedValue(proyecto);
-                mockColaboradorService.obtenerTodosLosColaboradores.mockResolvedValue([compatible, incompatible]);
+                mockColaboradorService.buscarConTodasLasHabilidades.mockResolvedValue([compatible]);
 
                 // ------------- act
                 const resultado = await proyectoService.buscarPorPerfilDeProyecto('pr-1', 'perfil-1');
@@ -303,7 +306,7 @@ describe('ProyectoService', () => {
                 // ------------- assert
                 expect(mockProyectoRepo.findById).toHaveBeenCalledWith('pr-1');
                 expect(proyecto.obtenerPerfilPorId).toHaveBeenCalledWith('perfil-1');
-                expect(compatible.encajaConPerfil).toHaveBeenCalledWith(perfil);
+                expect(mockColaboradorService.buscarConTodasLasHabilidades).toHaveBeenCalledWith(['react', 'javascript']);
                 expect(resultado).toEqual([compatible]);
             });
 
