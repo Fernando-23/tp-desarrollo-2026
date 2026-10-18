@@ -1,7 +1,6 @@
-import { NotFoundError } from "../domain/errors/NotFoundError.js";
-import { DomainError } from "../domain/errors/DomainError.js";
 import { PerfilMapper } from "../mappers/PerfilMapper.js";
-import { validarePerfilSchema, actualizarPerfilSchema } from "../schemas/PerfilSchema.js";
+import { perfilSchema, actualizarPerfilSchema } from "../schemas/PerfilSchema.js";
+import { ValidationError } from "../domain/errors/ValidationError.js";
 
 export class PerfilController {
   constructor(perfilService) {
@@ -9,69 +8,38 @@ export class PerfilController {
   }
 
   obtenerPorId = async (req, res) => {
-    try {
-      const perfil = await this.perfilService.obtenerPerfilPorId({ id: req.params.id });
-      res.status(200).json(PerfilMapper.toDto(perfil));
-    } catch (error) {
-      this.#manejarError(error, res);
-    }
+    const perfil = await this.perfilService.obtenerPerfilPorId({
+      proyectoId: req.params.proyectoId, id: req.params.perfilId,
+    });
+    res.status(200).json(PerfilMapper.toDto(perfil));
   };
 
   obtenerTodos = async (req, res) => {
-    try {
-      const perfiles = await this.perfilService.obtenerTodosPorProyecto({ proyectoId: req.query.proyectoId });
-      res.status(200).json(PerfilMapper.toDtoList(perfiles));
-    } catch (error) {
-      this.#manejarError(error, res);
-    }
+    const perfiles = await this.perfilService.obtenerTodosPorProyecto({ proyectoId: req.params.proyectoId });
+    res.status(200).json(PerfilMapper.toDtoList(perfiles));
   };
 
   crear = async (req, res) => {
-    const validacion = validarePerfilSchema(req.body);
+    const validacion = perfilSchema.safeParse(req.body);
+    if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
-    if (!validacion.success) {
-      return res.status(400).json({ errores: validacion.error.issues });
-    }
-
-    try {
-      const perfil = await this.perfilService.crearPerfil(validacion.data);
-      res.status(201).json(PerfilMapper.toDto(perfil));
-    } catch (error) {
-      this.#manejarError(error, res);
-    }
+    const perfil = await this.perfilService.crearPerfil({ ...validacion.data, proyectoId: req.params.proyectoId });
+    res.location(`${req.baseUrl}/${perfil.id}`);
+    res.status(201).json(PerfilMapper.toDto(perfil));
   };
 
   actualizar = async (req, res) => {
     const validacion = actualizarPerfilSchema.safeParse(req.body);
+    if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
-    if (!validacion.success) {
-      return res.status(400).json({ errores: validacion.error.issues });
-    }
-
-    try {
-      const perfil = await this.perfilService.actualizarPerfil({ id: req.params.id, datos: validacion.data });
-      res.status(200).json(PerfilMapper.toDto(perfil));
-    } catch (error) {
-      this.#manejarError(error, res);
-    }
+    const perfil = await this.perfilService.actualizarPerfil({
+      proyectoId: req.params.proyectoId, id: req.params.perfilId, datos: validacion.data,
+    });
+    res.status(200).json(PerfilMapper.toDto(perfil));
   };
 
   eliminar = async (req, res) => {
-    try {
-      await this.perfilService.eliminarPerfil({ id: req.params.id });
-      res.status(204).send();
-    } catch (error) {
-      this.#manejarError(error, res);
-    }
+    await this.perfilService.eliminarPerfil({ proyectoId: req.params.proyectoId, id: req.params.perfilId });
+    res.status(204).send();
   };
-
-  #manejarError(error, res) {
-    if (error instanceof NotFoundError) {
-      return res.status(404).json({ error: error.message });
-    }
-    if (error instanceof DomainError) {
-      return res.status(400).json({ error: error.message });
-    }
-    return res.status(500).json({ error: error.message });
-  }
 }

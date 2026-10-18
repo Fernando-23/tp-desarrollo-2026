@@ -1,36 +1,46 @@
+import { ProyectoNotFoundError } from "../domain/errors/ProyectoErrors.js";
+
 export class PerfilRepository {
-  constructor() {
-    this.perfilesDb = [];
+  constructor(proyectoRepository) {
+    this.proyectoRepository = proyectoRepository;
   }
 
   async save(perfil) {
-    const index = this.perfilesDb.findIndex(p => p.id === perfil.id);
+    const proyecto = perfil.proyecto;
+    const index = proyecto.perfiles.findIndex(p => p.id === perfil.id);
     if (index >= 0) {
-      this.perfilesDb[index] = perfil;
+      proyecto.perfiles[index] = perfil;
     } else {
-      this.perfilesDb.push(perfil);
+      proyecto.agregarPerfil(perfil);
     }
+    await this.proyectoRepository.save(proyecto);
     return perfil;
   }
 
-  async findById(id) {
-    return this.perfilesDb.find(p => p.id === id);
-  }
-
-  async findAll() {
-    return this.perfilesDb;
+  async findById(proyectoId, id) {
+    const proyecto = await this.#obtenerProyecto(proyectoId);
+    return proyecto.perfiles.find(p => p.id === id) ?? null;
   }
 
   async findAllByProyectoId(proyectoId) {
-    return this.perfilesDb.filter(p => p.proyecto.id === proyectoId);
+    const proyecto = await this.#obtenerProyecto(proyectoId);
+    return proyecto.perfiles;
   }
 
-  async delete(id) {
-    const index = this.perfilesDb.findIndex(p => p.id === id);
+  async delete(proyectoId, id) {
+    const proyecto = await this.#obtenerProyecto(proyectoId);
+    const index = proyecto.perfiles.findIndex(p => p.id === id);
     if (index === -1) {
       return false;
     }
-    this.perfilesDb.splice(index, 1);
+    proyecto.perfiles.splice(index, 1);
+    await this.proyectoRepository.save(proyecto);
     return true;
+  }
+
+  async #obtenerProyecto(proyectoId) {
+    const proyecto = await this.proyectoRepository.findById(proyectoId);
+    if (!proyecto) throw new ProyectoNotFoundError(proyectoId);
+    return proyecto;
   }
 }

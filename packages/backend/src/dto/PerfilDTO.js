@@ -6,8 +6,8 @@ export class PerfilDTO{
     this.unidadCompromiso = perfil.unidadCompromiso;
     this.cantidadHoras = perfil.cantidadHoras;
     this.modalidadesColaboracion = perfil.modalidadesColaboracion;
-    this.proyecto = perfil.proyecto?.titulo || perfil.proyecto?.id;
-    this.habilidadesRequeridas = perfil.habilidadesRequeridas?.map(r => r.titulo || r) || [];
-    this.habilidadesOpcionales = perfil.habilidadesOpcionales?.map(o => o.titulo || o) || [];
+    this.proyectoId = perfil.proyecto.id;
+    this.habilidadesRequeridas = perfil.habilidadesRequeridas.map(r => r.codigo);
+    this.habilidadesOpcionales = perfil.habilidadesOpcionales.map(o => o.codigo);
   }
 }

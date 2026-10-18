@@ -6,7 +6,7 @@ import { Habilidad } from "../../domain/Habilidad.js"
 import { UnidadCompromiso } from "../../domain/enums/UnidadCompromiso.js"
 import { ModalidadColaboracion } from "../../domain/enums/ModalidadColaboracion.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
-import { describe, it, expect } from "@jest/globals"
+import { describe, it, expect, jest } from "@jest/globals"
 
 const colectivo = new Colectivo({ nombre: "col1", descripcion: "Un colectivo", tipo: new TipoColectivo({ nombre: "FUNDACION" }) })
 const proyecto = new Proyecto({
@@ -260,4 +260,22 @@ describe("Perfil", () => {
       expect(perfil.habilidadesRequeridas).toEqual(requeridasAntes)
     })
   })
+
+  describe("cumpleRequisitos", () => {
+    it("delega en la persona usando las habilidades requeridas", () => {
+      const perfil = new Perfil(datosValidos())
+      const persona = { poseeTodasLasHabilidades: jest.fn(() => true) }
+
+      expect(perfil.cumpleRequisitos(persona)).toBe(true)
+      expect(persona.poseeTodasLasHabilidades).toHaveBeenCalledWith(perfil.habilidadesRequeridas)
+    })
+
+    it("devuelve false si la persona no cumple", () => {
+      const perfil = new Perfil(datosValidos())
+      const persona = { poseeTodasLasHabilidades: jest.fn(() => false) }
+
+      expect(perfil.cumpleRequisitos(persona)).toBe(false)
+    })
+  })
+
 })

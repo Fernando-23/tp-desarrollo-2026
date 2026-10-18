@@ -16,7 +16,7 @@ export const personaColaboradoraSchema = z.object({
     presentacion: z.string().optional().openapi({ example: "Desarrollador backend junior con pasión por el open source." }),
     cuentas: z.array(cuentaSchema).optional().default([]),
     mediosDeContacto: z.array(medioDeContactoSchema).optional(),    
-    habilidades: z.array(z.any()).optional().openapi({ example: ["dev_1"] }),
+    habilidades: z.array(z.string()).optional().openapi({ example: ["dev_1"] }),
     aceptaMensajeriaInterna: z.boolean().optional().openapi({ example: true })
 }).strict();
 

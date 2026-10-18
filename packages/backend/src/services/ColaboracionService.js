@@ -1,4 +1,5 @@
 //import { Colaboracion } from '../domain/Colaboracion.js';
+import { ColaboracionNotFoundError } from "../domain/errors/ColaboracionErrors.js";
 
 export class ColaboracionService {
     constructor(colaboracionRepository, colaboradorService, proyectoService) {
@@ -21,11 +22,23 @@ export class ColaboracionService {
     }
 
     async obtenerTodasLasColaboraciones() {
-        return await this.colaboracionRepository.findAll();
+        return await this.colaboracionRepository.findResumenAll();
     }
 
-    async obtenerColaboracionesPorColaborador(colaboradorId) {
+    async obtenerColaboracionPorId(id) {
+        const colaboracion = await this.colaboracionRepository.findResumenById(id);
+        if (!colaboracion) throw new ColaboracionNotFoundError(id);
+        return colaboracion;
+    }
+
+    // Sin login nadie es "el dueño": por defecto no se incluyen las anónimas
+    async obtenerColaboracionesPorColaborador(colaboradorId, { incluirAnonimas = false } = {}) {
         await this.colaboradorService.obtenerColaboradorPorId(colaboradorId);
-        return await this.colaboracionRepository.findByColaboradorId(colaboradorId);
+        const colaboraciones = await this.colaboracionRepository.findResumenByColaboradorId(colaboradorId);
+        return incluirAnonimas ? colaboraciones : colaboraciones.filter(c => !c.esAnonima);
+    }
+
+    async obtenerColaboracionesPorProyectos(proyectoIds) {
+        return await this.colaboracionRepository.findResumenByProyectoIds(proyectoIds);
     }
 }

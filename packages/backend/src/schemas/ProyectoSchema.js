@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
+import { perfilSchema } from "./PerfilSchema.js";
+
+export { perfilSchema } from "./PerfilSchema.js";
 
 extendZodWithOpenApi(z);
 
@@ -8,18 +11,6 @@ const HOY_INICIO_DIA = () => {
     hoy.setHours(0, 0, 0, 0);
     return hoy;
 };
-
-export const perfilSchema = z.object({
-    nombre: z.string().min(1).openapi({ example: "Tester" }),
-    descripcion: z.string().min(1).openapi({ example: "Persona que arme y mantenga los tests." }),
-    unidadCompromiso: z.enum(["HORAS_TOTALES", "HORAS_SEMANALES", "HORAS_MENSUALES"]),
-    cantidadHoras: z.number().int().positive().openapi({ example: 5 }),
-    modalidadesColaboracion: z
-        .array(z.enum(["GRATUITA", "CON_INCENTIVO_ECONOMICO", "CON_POSIBILIDAD_CONTRATACION"]))
-        .min(1),
-    habilidadesRequeridas: z.array(z.string()).min(1).openapi({ example: ["testing_e2e_cypress"] }),
-    habilidadesOpcionales: z.array(z.string()).optional().openapi({ example: ["soap_ui"] }),
-}).strict();
 
 export const proyectoSchema = z.object({
     titulo: z.string().min(3).openapi({ example: "Desarrollo App Solidaria" }),

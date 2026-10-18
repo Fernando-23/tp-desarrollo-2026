@@ -8,14 +8,7 @@ export class ColaboradorDTO {
         this.presentacion = colaborador.presentacion;
         this.cuentas = colaborador.cuentas; 
         this.habilidades = colaborador.habilidades;
-
         this.aceptaMensajeriaInterna = colaborador.aceptaMensajeriaInterna;
-        //no mostramos las anonimas
-        this.colaboraciones = colaborador.colaboraciones?.filter(c => !c.esAnonima)
-        .map(c => ({
-            id: c.id,
-            proyectoId: c.proyecto?.id || c.proyecto,
-            fechaInscripcion: c.fechaInscripcion
-        })) || [];
+        
     }
 }

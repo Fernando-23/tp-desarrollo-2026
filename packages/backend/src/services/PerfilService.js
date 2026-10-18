@@ -1,4 +1,6 @@
-import { NotFoundError } from "../domain/errors/NotFoundError.js";
+import { PerfilNotFoundError } from "../domain/errors/PerfilErrors.js";
+import { ProyectoNotFoundError } from "../domain/errors/ProyectoErrors.js";
+import { HabilidadNotFoundError } from "../domain/errors/HabilidadErrors.js";
 import { Perfil } from "../domain/Perfil.js";
 import { randomUUID } from "node:crypto";
 
@@ -9,9 +11,9 @@ export class PerfilService {
     this.habilidadService = habilidadService;
   }
 
-  async obtenerPerfilPorId({ id }) {
-    const perfil = await this.perfilRepository.findById(id);
-    if (!perfil) throw new NotFoundError(`El perfil con id ${id} no encontrado`);
+  async obtenerPerfilPorId({ proyectoId, id }) {
+    const perfil = await this.perfilRepository.findById(proyectoId, id);
+    if (!perfil) throw new PerfilNotFoundError(id);
     return perfil;
   }
 
@@ -22,11 +24,11 @@ export class PerfilService {
   async crearPerfil(datos) {
     const proyecto = await this.proyectoService.obtenerProyectoPorId(datos.proyectoId);
     if (!proyecto) {
-      throw new NotFoundError(`El proyecto con ID ${datos.proyectoId} no existe.`);
+      throw new ProyectoNotFoundError(datos.proyectoId);
     }
 
-    const habilidadesRequeridas = await this.#resolverHabilidades(datos.habilidadesRequeridas, "requerida");
-    const habilidadesOpcionales = await this.#resolverHabilidades(datos.habilidadesOpcionales, "opcional");
+    const habilidadesRequeridas = await this.#resolverHabilidades(datos.habilidadesRequeridas);
+    const habilidadesOpcionales = await this.#resolverHabilidades(datos.habilidadesOpcionales);
 
     const nuevoPerfil = new Perfil({
       id: randomUUID(),
@@ -43,33 +45,33 @@ export class PerfilService {
     return await this.perfilRepository.save(nuevoPerfil);
   }
 
-  async actualizarPerfil({ id, datos }) {
-    const perfil = await this.obtenerPerfilPorId({ id });
+  async actualizarPerfil({ proyectoId, id, datos }) {
+    const perfil = await this.obtenerPerfilPorId({ proyectoId, id });
 
     const datosActualizados = { ...datos };
 
     if (datos.habilidadesRequeridas !== undefined) {
-      datosActualizados.habilidadesRequeridas = await this.#resolverHabilidades(datos.habilidadesRequeridas, "requerida");
+      datosActualizados.habilidadesRequeridas = await this.#resolverHabilidades(datos.habilidadesRequeridas);
     }
     if (datos.habilidadesOpcionales !== undefined) {
-      datosActualizados.habilidadesOpcionales = await this.#resolverHabilidades(datos.habilidadesOpcionales, "opcional");
+      datosActualizados.habilidadesOpcionales = await this.#resolverHabilidades(datos.habilidadesOpcionales);
     }
 
     perfil.actualizar(datosActualizados);
     return await this.perfilRepository.save(perfil);
   }
 
-  async eliminarPerfil({ id }) {
-    await this.obtenerPerfilPorId({ id });
-    await this.perfilRepository.delete(id);
+  async eliminarPerfil({ proyectoId, id }) {
+    const eliminado = await this.perfilRepository.delete(proyectoId, id);
+    if (!eliminado) throw new PerfilNotFoundError(id);
   }
 
-  async #resolverHabilidades(codigos = [], tipo) {
+  async #resolverHabilidades(codigos = []) {
     return await Promise.all(
       codigos.map(async codigo => {
         const habilidad = await this.habilidadService.buscarPorCodigo(codigo);
         if (!habilidad) {
-          throw new NotFoundError(`La habilidad ${tipo} con código '${codigo}' no es válida o no está precargada.`);
+          throw new HabilidadNotFoundError(codigo);
         }
         return habilidad;
       }),

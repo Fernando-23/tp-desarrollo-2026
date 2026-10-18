@@ -4,84 +4,79 @@ import { perfilSchema, actualizarPerfilSchema } from "../schemas/PerfilSchema.js
 
 const perfilCreacionDoc = registry.register("PerfilCreacion", perfilSchema);
 const perfilActualizacionDoc = registry.register("PerfilActualizacion", actualizarPerfilSchema);
-
-const perfilDoc = registry.register(
-  "Perfil",
-  perfilSchema.omit({ proyectoId: true }).extend({
-    id: z.string().openapi({ example: "204835a7-d364-421f-8a65-ac2ec1ceaac9" }),
-    proyecto: z.string().openapi({ example: "Plataforma de gestión de donaciones" }),
-    habilidadesRequeridas: z.array(z.string()).openapi({ example: ["Desarrollo Backend"] }),
-    habilidadesOpcionales: z.array(z.string()).openapi({ example: ["Node JS"] }),
-  }),
-);
+const perfilDoc = registry.register("Perfil", perfilSchema.extend({
+  id: z.string().openapi({ example: "204835a7-d364-421f-8a65-ac2ec1ceaac9" }),
+  proyectoId: z.string().openapi({ description: "ID del proyecto al que pertenece el perfil" }),
+}));
+const paramsProyecto = z.object({ proyectoId: z.string() });
+const paramsPerfil = paramsProyecto.extend({ perfilId: z.string() });
 
 registry.registerPath({
   method: "post",
-  path: "/api/perfiles",
-  summary: "Crea un nuevo perfil para un proyecto",
-  request: { body: { content: { "application/json": { schema: perfilCreacionDoc } } } },
+  path: "/api/proyectos/{proyectoId}/perfiles",
+  summary: "Agrega un perfil al proyecto y lo persiste dentro de él",
+  request: {
+    params: paramsProyecto,
+    body: { content: { "application/json": { schema: perfilCreacionDoc } } },
+  },
   responses: {
     201: {
       description: "Perfil creado",
+      headers: { Location: { description: "URL del perfil creado", schema: { type: "string" } } },
       content: { "application/json": { schema: perfilDoc } },
     },
     400: { description: "Datos inválidos" },
-    404: { description: "El proyecto o alguna de las habilidades no existe" },
+    404: { description: "El proyecto o alguna habilidad no existe" },
   },
 });
 
 registry.registerPath({
   method: "get",
-  path: "/api/perfiles",
-  summary: "Obtiene los perfiles de un proyecto",
-  request: { query: z.object({ proyectoId: z.string() }) },
+  path: "/api/proyectos/{proyectoId}/perfiles",
+  summary: "Obtiene los perfiles persistidos de un proyecto",
+  request: { params: paramsProyecto },
   responses: {
     200: {
-      description: "Array con los perfiles del proyecto",
+      description: "Perfiles del proyecto; array vacío si no tiene",
       content: { "application/json": { schema: z.array(perfilDoc) } },
     },
+    404: { description: "Proyecto no encontrado" },
   },
 });
 
 registry.registerPath({
   method: "get",
-  path: "/api/perfiles/{id}",
-  summary: "Busca un perfil específico por su ID",
-  request: { params: z.object({ id: z.string() }) },
+  path: "/api/proyectos/{proyectoId}/perfiles/{perfilId}",
+  summary: "Obtiene un perfil que pertenece al proyecto indicado",
+  request: { params: paramsPerfil },
   responses: {
-    200: {
-      description: "Perfil encontrado",
-      content: { "application/json": { schema: perfilDoc } },
-    },
-    404: { description: "Perfil no encontrado" },
+    200: { description: "Perfil encontrado", content: { "application/json": { schema: perfilDoc } } },
+    404: { description: "Proyecto o perfil no encontrado en ese proyecto" },
   },
 });
 
 registry.registerPath({
   method: "patch",
-  path: "/api/perfiles/{id}",
-  summary: "Actualiza parcialmente un perfil",
+  path: "/api/proyectos/{proyectoId}/perfiles/{perfilId}",
+  summary: "Actualiza un perfil embebido y persiste el proyecto",
   request: {
-    params: z.object({ id: z.string() }),
+    params: paramsPerfil,
     body: { content: { "application/json": { schema: perfilActualizacionDoc } } },
   },
   responses: {
-    200: {
-      description: "Perfil actualizado",
-      content: { "application/json": { schema: perfilDoc } },
-    },
+    200: { description: "Perfil actualizado", content: { "application/json": { schema: perfilDoc } } },
     400: { description: "Datos inválidos" },
-    404: { description: "El perfil o alguna de las habilidades no existe" },
+    404: { description: "Proyecto, perfil o habilidad no encontrado" },
   },
 });
 
 registry.registerPath({
   method: "delete",
-  path: "/api/perfiles/{id}",
-  summary: "Elimina un perfil",
-  request: { params: z.object({ id: z.string() }) },
+  path: "/api/proyectos/{proyectoId}/perfiles/{perfilId}",
+  summary: "Elimina el perfil del proyecto y persiste el cambio",
+  request: { params: paramsPerfil },
   responses: {
     204: { description: "Perfil eliminado" },
-    404: { description: "Perfil no encontrado" },
+    404: { description: "Proyecto o perfil no encontrado en ese proyecto" },
   },
 });

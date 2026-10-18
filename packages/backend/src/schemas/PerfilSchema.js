@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
+
+extendZodWithOpenApi(z);
 
 export const perfilSchema = z
   .object({
@@ -14,10 +17,9 @@ export const perfilSchema = z
     habilidadesOpcionales: z
       .array(z.string())
       .openapi({ example: ["java", "python", "django"] }),
-    proyectoId: z.string().min(1),
   })
   .strict();
 
-export const actualizarPerfilSchema = perfilSchema.omit({ proyectoId: true }).partial();
+export const actualizarPerfilSchema = perfilSchema.partial();
 
 export const validarePerfilSchema = data => perfilSchema.safeParse(data);

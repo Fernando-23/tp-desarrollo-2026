@@ -7,11 +7,12 @@ import { ColaboradorNotFoundError } from '../domain/errors/ColaboradorErrors.js'
 
 
 export class ProyectoService {
-    constructor(proyectoRepository, colectivoService, habilidadService, colaboradorService) {
+    constructor(proyectoRepository, colectivoService, habilidadService, colaboradorService, colaboracionRepository) {
         this.proyectoRepository = proyectoRepository;
         this.colectivoService = colectivoService;
         this.habilidadService = habilidadService;
         this.colaboradorService = colaboradorService;
+        this.colaboracionRepository = colaboracionRepository
     }
 
     async crearProyecto(datos) {
@@ -77,13 +78,9 @@ export class ProyectoService {
         const colaborador = await this.colaboradorService.obtenerColaboradorPorId(colaboradorId);
         if (!colaborador) throw new ColaboradorNotFoundError(colaboradorId);
 
-        
-        const proyectos = await this.proyectoRepository.findAll(); //este findall cuando metamos mongo vuela
+        const codigos = colaborador.habilidades.map(h => h.codigo);
 
-        return proyectos.filter((proyecto) =>
-            !proyecto.estaCerrado() &&
-            proyecto.perfiles.some((perfil) => colaborador.encajaConPerfil(perfil))
-        );
+        return await this.proyectoRepository.findAbiertosParaHabilidades(codigos);
     }
     
     async buscarPorPerfilDeProyecto(proyectoId,perfilId){
@@ -91,9 +88,27 @@ export class ProyectoService {
 
         const perfil = proyecto.obtenerPerfilPorId(perfilId);
 
-        const colaboradores = await this.colaboradorService.obtenerTodosLosColaboradores(); //la misma idea que el anterior, cuando metamos mongo esto vuela
+        const codigos = perfil.habilidadesRequeridas.map(h => h.codigo);
         
-        return colaboradores.filter((colaborador) => colaborador.encajaConPerfil(perfil));
+        return await this.colaboradorService.buscarConTodasLasHabilidades(codigos);
     }
 
+    async obtenerProyectoConColaboraciones(id) {
+    const proyecto = await this.obtenerProyectoPorId(id);
+    proyecto.colaboraciones = await this.colaboracionRepository.findResumenByProyectoIds([id]);
+    return proyecto;
+    }
+
+    async obtenerTodosConColaboraciones() {
+        const proyectos = await this.proyectoRepository.findAll();
+        const resumenes = await this.colaboracionRepository.findResumenByProyectoIds(proyectos.map(p => p.id));
+        
+        const porProyecto = new Map();
+        for (const r of resumenes) {
+            porProyecto.set(r.proyecto, [...(porProyecto.get(r.proyecto) ?? []), r]);
+        }
+        for (const p of proyectos) p.colaboraciones = porProyecto.get(p.id) ?? [];
+        return proyectos;
+    }
+    
 }

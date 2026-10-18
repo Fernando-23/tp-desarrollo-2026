@@ -8,6 +8,8 @@ import { generarSwagger } from "./config/swagger.js";
 import "./docs/ProyectoDocs.js";
 import "./docs/ColaboradorDocs.js";
 import "./docs/PerfilDocs.js";
+import "./docs/ColaboracionDocs.js";
+import "./docs/ColectivoDocs.js";
 
 // Repositories
 import { ProyectoRepository } from "./repositories/ProyectoRepository.js";
@@ -16,6 +18,7 @@ import { ColaboracionRepository } from "./repositories/ColaboracionRepository.js
 import { ColectivoRepository } from "./repositories/ColectivoRepository.js";
 import { TipoColectivoRepository } from "./repositories/TipoColectivoRepository.js";
 import { HabilidadRepository } from "./repositories/HabilidadRepository.js";
+
 
 // Services
 import { ProyectoService } from "./services/ProyectoService.js";
@@ -37,15 +40,16 @@ app.use(cors());
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
 
-const proyectoRepository = new ProyectoRepository();
-const colaboradorRepository = new ColaboradorRepository(); 
-const colaboracionRepository = new ColaboracionRepository();
+
 const colectivoRepository = new ColectivoRepository();
-const tipoColectivoRepository = new TipoColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
-const paisRepository = new PaisRepository()
-const provinciaRepository = new ProvinciaRepository
-const perfilRepository = new PerfilRepository();
+const proyectoRepository = new ProyectoRepository(colectivoRepository,habilidadRepository);
+const colaboradorRepository = new ColaboradorRepository(habilidadRepository);
+const colaboracionRepository = new ColaboracionRepository(colaboradorRepository, proyectoRepository);
+const tipoColectivoRepository = new TipoColectivoRepository();
+const paisRepository = new PaisRepository();
+const provinciaRepository = new ProvinciaRepository();
+const perfilRepository = new PerfilRepository(proyectoRepository);
 
 const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository,paisRepository,provinciaRepository);
 
@@ -53,14 +57,14 @@ const habilidadService = new HabilidadService(habilidadRepository);
 
 const colaboradorService = new ColaboradorService(
                                         colaboradorRepository, habilidadService );
-const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService);
+const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService, colaboracionRepository);
 const colaboracionService = new ColaboracionService(
                                         colaboracionRepository, 
                                         colaboradorService, 
                                         proyectoService
 );
 
-const perfilService = new PerfilService(perfilRepository, proyectoService, habilidadService); 
+const perfilService = new PerfilService(perfilRepository, proyectoService, habilidadService);
 
 
 
