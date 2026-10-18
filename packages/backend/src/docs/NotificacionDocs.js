@@ -9,7 +9,7 @@ registry.registerPath({
     method: "get",
     path: "/api/colaboradores/{id}/notificaciones",
     summary: "Consulta las notificaciones recibidas por una persona colaboradora",
-    description: "Devuelve únicamente los mensajes destinados a la persona indicada, de cualquier colectivo y del más reciente al más antiguo. Responde una lista vacía si no recibió mensajes. Revocar la aceptación o cerrar un proyecto no oculta mensajes anteriores. Consulta el repositorio en memoria sin exponer destinos de contacto.",
+    description: "Devuelve únicamente los mensajes destinados a la persona indicada, de cualquier colectivo y del más reciente al más antiguo. Responde una lista vacía si no recibió mensajes. Revocar la aceptación o cerrar un proyecto no oculta mensajes anteriores. Consulta las notificaciones persistidas en MongoDB sin exponer destinos de contacto ni requerir que siga existiendo el perfil.",
     request: { params: colaboradorNotificacionParamsSchema },
     responses: {
         200: {
@@ -25,7 +25,7 @@ registry.registerPath({
     method: "get",
     path: "/api/colectivos/{colectivoId}/notificaciones",
     summary: "Consulta las notificaciones enviadas por un colectivo",
-    description: "Devuelve únicamente los mensajes del colectivo indicado, ordenados del más reciente al más antiguo. Un colectivo existente sin envíos recibe una lista vacía. Consulta el repositorio en memoria, sin exponer destinos de contacto.",
+    description: "Devuelve únicamente los mensajes del colectivo indicado, ordenados del más reciente al más antiguo. Un colectivo existente sin envíos recibe una lista vacía. Consulta las notificaciones persistidas en MongoDB, sin exponer destinos de contacto ni requerir que siga existiendo el perfil.",
     request: { params: colectivoNotificacionParamsSchema },
     responses: {
         200: {
@@ -41,7 +41,7 @@ registry.registerPath({
     method: "post",
     path: "/api/colectivos/{colectivoId}/notificaciones",
     summary: "Envía una notificación interna a una persona colaboradora",
-    description: "Requiere proyecto abierto del colectivo, perfil del proyecto, compatibilidad de habilidades y aceptación vigente de mensajería interna. Guarda primero el interno en memoria y espera los envíos externos de los canales habilitados y configurados: EMAIL y SMS replican el contenido; WHATSAPP envía solamente la plantilla de prueba configurada, sin el texto libre del interno. No necesita contactos externos; los fallos externos conservan el interno y no impiden intentar otros destinos. El 201 confirma creación interna, no entrega externa. ID y fecha los asigna el servidor.",
+    description: "Requiere proyecto abierto del colectivo, perfil del proyecto, compatibilidad de habilidades y aceptación vigente de mensajería interna. Persiste primero el interno en MongoDB y espera los envíos externos de los canales habilitados y configurados: EMAIL y SMS replican el contenido; WHATSAPP envía solamente la plantilla de prueba configurada, sin el texto libre del interno. Guarda copias históricas de los medios aceptados. No necesita contactos externos; los fallos externos conservan el interno y no impiden intentar otros destinos. El 201 confirma creación interna, no entrega externa. ID y fecha los asigna el servidor.",
     request: {
         params: colectivoNotificacionParamsSchema,
         body: { content: { "application/json": { schema: crearSchemaDoc } } },

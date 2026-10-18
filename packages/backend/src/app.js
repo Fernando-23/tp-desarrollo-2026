@@ -12,6 +12,8 @@ import "./docs/NotificacionDocs.js";
 import "./docs/PerfilDocs.js";
 import "./docs/ColaboracionDocs.js";
 import "./docs/ColectivoDocs.js";
+import "./docs/HabilidadDocs.js";
+import "./docs/HealthDocs.js";
 
 // Repositories
 import { ProyectoRepository } from "./repositories/ProyectoRepository.js";

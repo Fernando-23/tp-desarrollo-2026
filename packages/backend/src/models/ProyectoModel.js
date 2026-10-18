@@ -1,5 +1,15 @@
 import mongoose from "mongoose";
 
+const hitoSchema = new mongoose.Schema(
+  {
+    _id: { type: String, required: true },
+    fecha: { type: Date, required: true },
+    porcentajeConcrecion: { type: Number, required: true },
+    descripcion: { type: String, required: true },
+  },
+  { versionKey: false }
+);
+
 const perfilSchema = new mongoose.Schema(
   {
     _id: { 
@@ -62,6 +72,7 @@ const proyectoSchema = new mongoose.Schema(
         ref: "Colectivo",
         index: true },
     perfiles: [perfilSchema],
+    hitos: [hitoSchema],
   },
   { versionKey: false }
 );
