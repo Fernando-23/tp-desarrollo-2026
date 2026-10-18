@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { registry } from '../config/swagger.js';
-import { colaboracionRequestSchema } from '../schemas/ColaboracionSchema.js';
+import { colaboracionRequestSchema, colaboracionResponseSchema } from '../schemas/ColaboracionSchema.js';
 
 const colaboracionRequestSchemaDoc = registry.register('ColaboracionRequest', colaboracionRequestSchema);
+const colaboracionResponseDoc = registry.register('Colaboracion', colaboracionResponseSchema);
 
 // Colaboracion
 
@@ -43,4 +44,16 @@ registry.registerPath({
             content: { 'application/json': { schema: z.array(z.any()) } } 
         }
     }
+});
+
+registry.registerPath({
+    method: 'get',
+    path: '/api/colaboraciones/{id}',
+    summary: 'Obtiene una colaboración puntual (si es anónima, personaId es null)',
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+        200: { description: 'Colaboración encontrada',
+               content: { 'application/json': { schema: colaboracionResponseDoc } } },
+        404: { description: 'Colaboración no encontrada' },
+    },
 });

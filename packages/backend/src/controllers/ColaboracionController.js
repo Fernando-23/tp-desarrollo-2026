@@ -22,8 +22,12 @@ export class ColaboracionController {
     obtenerColaboracionesPorPersona = async (req, res) => {
         const { personaId } = req.params;
         const colaboraciones = await this.colaboracionService.obtenerColaboracionesPorColaborador(personaId);
-        const publicas = colaboraciones.filter(c => !c.esAnonima);
-        res.status(200).json(ColaboracionMapper.toDtoList(publicas));
+        res.status(200).json(ColaboracionMapper.toDtoList(colaboraciones));
+    };
+
+    obtenerPorId = async (req, res) => {
+        const colaboracion = await this.colaboracionService.obtenerColaboracionPorId(req.params.id);
+        res.status(200).json(ColaboracionMapper.toDto(colaboracion));
     };
 
     listarTodasLasColaboraciones = async (req, res) => {

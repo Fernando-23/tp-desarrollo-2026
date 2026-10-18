@@ -106,6 +106,7 @@ async function seed() {
         modalidadesColaboracion: ["GRATUITA"],
     };
 
+    // ---------- proyectos ----------
     const turnos = await proyectoService.crearProyecto({
         titulo: "Plataforma de turnos",
         descripcion: "Sistema web para que los vecinos saquen turno en los talleres",
@@ -151,10 +152,36 @@ async function seed() {
             habilidadesRequeridas: ["diseno_ux"],
         }],
     });
-    await proyectoService.cerrarProyecto(sitio.id);
+    
 
-    console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 3 proyectos (1 cerrado).`);
+    // Dos perfiles: alcanza con cumplir uno completo
+    const integral = await proyectoService.crearProyecto({
+        titulo: "Plataforma integral",
+        descripcion: "Aplicación completa con frontend y backend para gestionar voluntarios",
+        colectivoId: comedor.id,
+        fechaLimite: diasDesdeHoy(45),
+        enlaceSistemaEnFuncionamiento: "https://integral.lospibes.org",
+        enlaceCodigoFuente: "https://github.com/lospibes/integral",
+        perfiles: [
+            { ...perfilBase, nombre: "Frontend", descripcion: "Interfaz de la plataforma",
+            habilidadesRequeridas: ["javascript", "react"] },
+            { ...perfilBase, nombre: "Backend", descripcion: "API de la plataforma",
+            habilidadesRequeridas: ["python"] },
+        ],
+    });
 
+    // Sin perfiles todavía: está abierto a cualquiera
+    const sinPerfiles = await proyectoService.crearProyecto({
+        titulo: "Relevamiento inicial",
+        descripcion: "Proyecto abierto a cualquier persona, todavía sin perfiles definidos",
+        colectivoId: fundacion.id,
+        fechaLimite: diasDesdeHoy(20),
+        enlaceSistemaEnFuncionamiento: "https://relevamiento.manosunidas.org",
+        enlaceCodigoFuente: "https://github.com/manosunidas/relevamiento",
+        perfiles: [],
+    });
+
+    // ---------- colaborador ----------
     const ana = await colaboradorService.crearColaborador({
         nombre: "Ana",
         apellido: "Pérez",
@@ -168,23 +195,81 @@ async function seed() {
 
     const pythonista = await colaboradorService.crearColaborador({
         nombreFantasia: "Pythonista",
-        aceptaMensajeriaInterna: false,
+        aceptaMensajeriaInterna: true,
         habilidades: ["python"],
     });
 
-    // Solo tiene una de las dos requeridas del perfil Frontend: no debe aparecer como compatible
-    await colaboradorService.crearColaborador({
+    // Solo una de las dos requeridas del perfil Frontend
+    const novatoJs =await colaboradorService.crearColaborador({
         nombreFantasia: "Novato JS",
         aceptaMensajeriaInterna: true,
         habilidades: ["javascript"],
     });
 
-    // ---------- colaboraciones ----------
-    await colaboracionService.anotarAProyecto(ana.id, turnos.id, { esAnonima: true });
-    await colaboracionService.anotarAProyecto(pythonista.id, inventario.id, { esAnonima: false });
+    // Perfil completo: dos cuentas, tres medios de contacto, todas las habilidades
+    const fullstack = await colaboradorService.crearColaborador({
+        nombreFantasia: "LuFull",
+        nombre: "Lucía",
+        apellido: "Fernández",
+        pronombres: ["ella", "elle"],
+        presentacion: "Fullstack con experiencia en proyectos comunitarios",
+        aceptaMensajeriaInterna: true,
+        cuentas: [
+            { nombreUsuario: "lufull", tipo: "GITHUB" },
+            { nombreUsuario: "lufull-gl", tipo: "GITLAB" },
+        ],
+        mediosDeContacto: [
+            { tipo: "EMAIL", valor: "lucia@ejemplo.com" },
+            { tipo: "WHATSAPP", valor: "+5491100000000" },
+            { tipo: "SMS", valor: "+5491100000000" },
+        ],
+        habilidades: ["javascript", "react", "python", "diseno_ux"],
+    });
 
-    console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 3 proyectos (1 cerrado), 3 colaboradores, 2 colaboraciones (1 anónima).`);
-    console.log(`Ids para probar -> Ana: ${ana.id} | Pythonista: ${pythonista.id} | Proyecto turnos: ${turnos.id}`);
+    const disenadora = await colaboradorService.crearColaborador({
+        nombreFantasia: "Pixel",
+        aceptaMensajeriaInterna: true,
+        habilidades: ["diseno_ux"],
+    });
+
+    // Sin habilidades cargadas todavía
+    const sinHabilidades = await colaboradorService.crearColaborador({
+        nombreFantasia: "Recién llegado",
+        aceptaMensajeriaInterna: false,
+        habilidades: [],
+    });
+
+    // Identificada solo por su cuenta
+    const soloCuenta = await colaboradorService.crearColaborador({
+        cuentas: [{ nombreUsuario: "usuario-gitlab", tipo: "GITLAB" }],
+        habilidades: ["javascript"],
+    });
+
+    // ---------- colaboraciones ----------
+    // Ana: anónima
+    await colaboracionService.anotarAProyecto(ana.id, turnos.id, { esAnonima: true });
+
+    // LuFull: dos públicas y una anónima
+    await colaboracionService.anotarAProyecto(fullstack.id, turnos.id, { esAnonima: false });
+    await colaboracionService.anotarAProyecto(fullstack.id, inventario.id, { esAnonima: true });
+    await colaboracionService.anotarAProyecto(fullstack.id, integral.id, { esAnonima: false });
+
+    // Pythonista: pública en inventario, anónima en integral (cumple el perfil Backend)
+    await colaboracionService.anotarAProyecto(pythonista.id, inventario.id, { esAnonima: false });
+    await colaboracionService.anotarAProyecto(pythonista.id, integral.id, { esAnonima: true });
+
+    // Proyecto sin perfiles
+    await colaboracionService.anotarAProyecto(sinHabilidades.id, sinPerfiles.id, { esAnonima: false });
+    await colaboracionService.anotarAProyecto(soloCuenta.id, sinPerfiles.id, { esAnonima: true });
+
+    // Colaboración en un proyecto que después se cierra
+    await colaboracionService.anotarAProyecto(disenadora.id, sitio.id, { esAnonima: false });
+    
+    await proyectoService.cerrarProyecto(sitio.id);
+
+    console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 5 proyectos (1 cerrado), 8 colaboradores, 9 colaboraciones (4 anónimas).`);
+    console.log(`Colaboradores -> Ana: ${ana.id} | Pythonista: ${pythonista.id} | LuFull: ${fullstack.id} | Pixel: ${disenadora.id} | Solo cuenta: ${soloCuenta.id}`);
+    console.log(`Proyectos -> turnos: ${turnos.id} | inventario: ${inventario.id} | integral: ${integral.id} | sin perfiles: ${sinPerfiles.id} | sitio (cerrado): ${sitio.id}`);
 }
 
 seed()

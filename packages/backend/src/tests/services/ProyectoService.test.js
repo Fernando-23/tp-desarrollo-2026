@@ -319,7 +319,7 @@ describe('ProyectoService', () => {
                     proyectoService.buscarPorPerfilDeProyecto('no-existe', 'perfil-1')
                 ).rejects.toThrow(NotFoundError);
 
-                expect(mockColaboradorService.obtenerTodosLosColaboradores).not.toHaveBeenCalled();
+                expect(mockColaboradorService.buscarConTodasLasHabilidades).not.toHaveBeenCalled();
             });
 
             test('Se lanza PerfilNotFoundError si el perfil no existe en el proyecto', async () => {
@@ -335,7 +335,7 @@ describe('ProyectoService', () => {
                     proyectoService.buscarPorPerfilDeProyecto('pr-1', 'no-existe')
                 ).rejects.toThrow(PerfilNotFoundError);
 
-                expect(mockColaboradorService.obtenerTodosLosColaboradores).not.toHaveBeenCalled();
+                expect(mockColaboradorService.buscarConTodasLasHabilidades).not.toHaveBeenCalled();
             });
         })
     })   

@@ -95,15 +95,20 @@ export class ProyectoService {
 
     async obtenerProyectoConColaboraciones(id) {
     const proyecto = await this.obtenerProyectoPorId(id);
-    proyecto.colaboraciones = await this.colaboracionRepository.findByProyectoId(id);
+    proyecto.colaboraciones = await this.colaboracionRepository.findResumenByProyectoIds([id]);
     return proyecto;
     }
 
     async obtenerTodosConColaboraciones() {
         const proyectos = await this.proyectoRepository.findAll();
-        await Promise.all(proyectos.map(async (p) => {
-            p.colaboraciones = await this.colaboracionRepository.findByProyectoId(p.id);
-        }));
+        const resumenes = await this.colaboracionRepository.findResumenByProyectoIds(proyectos.map(p => p.id));
+        
+        const porProyecto = new Map();
+        for (const r of resumenes) {
+            porProyecto.set(r.proyecto, [...(porProyecto.get(r.proyecto) ?? []), r]);
+        }
+        for (const p of proyectos) p.colaboraciones = porProyecto.get(p.id) ?? [];
         return proyectos;
     }
+    
 }

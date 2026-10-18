@@ -8,6 +8,7 @@ export const crearColaboracionRoutes = (services) => {
     router.post("/colaborador/:personaId", controller.anotarAProyecto);
     router.get("/colaborador/:personaId", controller.obtenerColaboracionesPorPersona);
     router.get("/", controller.listarTodasLasColaboraciones);
+    router.get("/:id", controller.obtenerPorId);
 
     return router;
 };
