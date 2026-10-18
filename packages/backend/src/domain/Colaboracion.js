@@ -12,7 +12,7 @@ export class Colaboracion {
 
     if (typeof esAnonima !== "boolean") throw new DomainError("El argumento esAnonima debe ser un boolean");
 
-    this.id = id ?? randomUUID();;
+    this.id = id ?? randomUUID();
     this.personaColaboradora = personaColaboradora;
     this.proyecto = proyecto;
     this.fechaInscripcion = fechaInscripcion;

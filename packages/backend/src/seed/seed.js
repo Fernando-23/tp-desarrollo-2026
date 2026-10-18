@@ -68,7 +68,7 @@ async function seed() {
     );
     const habilidadService = new HabilidadService(habilidadRepository);
     const colaboradorService = new ColaboradorService(colaboradorRepository, habilidadService);
-    const proyectoService = new ProyectoService(proyectoRepository, colectivoService, habilidadService, colaboradorService);
+    const proyectoService = new ProyectoService(proyectoRepository, colectivoService, habilidadService, colaboradorService, colaboracionRepository);
     const colaboracionService = new ColaboracionService(colaboracionRepository, colaboradorService, proyectoService);
 
     const habilidades = [
@@ -200,7 +200,7 @@ async function seed() {
     });
 
     // Solo una de las dos requeridas del perfil Frontend
-    const novatoJs =await colaboradorService.crearColaborador({
+    await colaboradorService.crearColaborador({
         nombreFantasia: "Novato JS",
         aceptaMensajeriaInterna: true,
         habilidades: ["javascript"],
@@ -267,7 +267,7 @@ async function seed() {
     
     await proyectoService.cerrarProyecto(sitio.id);
 
-    console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 5 proyectos (1 cerrado), 8 colaboradores, 9 colaboraciones (4 anónimas).`);
+    console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 5 proyectos (1 cerrado), 7 colaboradores, 9 colaboraciones (4 anónimas).`);
     console.log(`Colaboradores -> Ana: ${ana.id} | Pythonista: ${pythonista.id} | LuFull: ${fullstack.id} | Pixel: ${disenadora.id} | Solo cuenta: ${soloCuenta.id}`);
     console.log(`Proyectos -> turnos: ${turnos.id} | inventario: ${inventario.id} | integral: ${integral.id} | sin perfiles: ${sinPerfiles.id} | sitio (cerrado): ${sitio.id}`);
 }

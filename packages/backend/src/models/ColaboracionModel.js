@@ -3,8 +3,8 @@ import mongoose from "mongoose";
 const colaboracionSchema = new mongoose.Schema(
   {
     _id: { type: String },
-    personaId: { type: String, required: true, index: true },
-    proyectoId: { type: String, required: true, index: true },
+    personaColaboradoraId: { type: String, required: true, index: true, ref: "Colaborador" },
+    proyectoId: { type: String, required: true, index: true, ref: "Proyecto" },
     fechaInscripcion: { type: Date, required: true },
     esAnonima: { type: Boolean, required: true, default: false },
   },

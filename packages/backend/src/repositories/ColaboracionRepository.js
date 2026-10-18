@@ -1,5 +1,7 @@
 import { ColaboracionModel } from "../models/ColaboracionModel.js";
 import { Colaboracion } from "../domain/Colaboracion.js";
+import { ColaboradorNotFoundError } from "../domain/errors/ColaboradorErrors.js";
+import { ProyectoNotFoundError } from "../domain/errors/ProyectoErrors.js";
 
 export class ColaboracionRepository {
     constructor(colaboradorRepository, proyectoRepository, model = ColaboracionModel) {
@@ -25,7 +27,7 @@ export class ColaboracionRepository {
     }
 
     async findByColaboradorId(colaboradorId) {
-        const docs = await this.model.find({ personaId: colaboradorId }).lean();
+        const docs = await this.model.find(this._filtroPorColaborador(colaboradorId)).lean();
         return Promise.all(docs.map(d => this._aDominio(d)));
     }
 
@@ -39,14 +41,22 @@ export class ColaboracionRepository {
         return doc ? this._aDominio(doc) : null;
     }
 
+    _filtroPorColaborador(colaboradorId) {
+        // Compatibilidad de lectura con documentos creados por la otra rama.
+        return { $or: [
+            { personaColaboradoraId: colaboradorId },
+            { personaColaboradoraId: { $exists: false }, personaId: colaboradorId },
+        ] };
+    }
+
     _aResumen(d) {
-    return {
-        id: d._id,
-        fechaInscripcion: d.fechaInscripcion,
-        esAnonima: d.esAnonima,
-        personaColaboradora: d.personaId, // string: el DTO ya lo soporta
-        proyecto: d.proyectoId,
-    };
+        return {
+            id: d._id,
+            fechaInscripcion: d.fechaInscripcion,
+            esAnonima: d.esAnonima,
+            personaColaboradora: d.personaColaboradoraId ?? d.personaId,
+            proyecto: d.proyectoId,
+        };
     }
 
     async findResumenById(id) {
@@ -60,7 +70,7 @@ export class ColaboracionRepository {
     }
 
     async findResumenByColaboradorId(colaboradorId) {
-        const docs = await this.model.find({ personaId: colaboradorId }).lean();
+        const docs = await this.model.find(this._filtroPorColaborador(colaboradorId)).lean();
         return docs.map(d => this._aResumen(d));
     }
 
@@ -72,7 +82,7 @@ export class ColaboracionRepository {
     _aDocumento(c) {
         return {
             _id: c.id,
-            personaId: c.personaColaboradora.id,
+            personaColaboradoraId: c.personaColaboradora.id,
             proyectoId: c.proyecto.id,
             fechaInscripcion: c.fechaInscripcion,
             esAnonima: c.esAnonima,
@@ -80,8 +90,13 @@ export class ColaboracionRepository {
     }
 
     async _aDominio(doc) {
-        const personaColaboradora = await this.colaboradorRepository.findById(doc.personaId);
-        const proyecto = await this.proyectoRepository.findById(doc.proyectoId);
+        const personaId = doc.personaColaboradoraId ?? doc.personaId;
+        const [personaColaboradora, proyecto] = await Promise.all([
+            this.colaboradorRepository.findById(personaId),
+            this.proyectoRepository.findById(doc.proyectoId),
+        ]);
+        if (!personaColaboradora) throw new ColaboradorNotFoundError(personaId);
+        if (!proyecto) throw new ProyectoNotFoundError(doc.proyectoId);
         return new Colaboracion({
             id: doc._id,
             personaColaboradora,

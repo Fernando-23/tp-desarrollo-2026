@@ -15,6 +15,7 @@ export class ColaboracionController {
         const { proyectoId, esAnonima } = validacion.data;
         const colaboracion = await this.colaboracionService.anotarAProyecto(personaId, proyectoId, { esAnonima });
             
+        res.location(`/api/colaboraciones/${colaboracion.id}`);
         res.status(201).json(ColaboracionMapper.toDto(colaboracion));
         
     };

@@ -38,7 +38,6 @@ app.use(cors());
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
 
 
-
 const colectivoRepository = new ColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
 const proyectoRepository = new ProyectoRepository(colectivoRepository,habilidadRepository);
