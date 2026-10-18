@@ -28,7 +28,7 @@ export class PersonaColaboradora {
     this.presentacion = presentacion
     this.aceptaMensajeriaInterna = aceptaMensajeriaInterna
     this.cuentas = cuentas.map(c => (c instanceof Cuenta ? c : new Cuenta(c)))
-    this.mediosDeContacto = mediosDeContacto.map(m => (m instanceof MedioDeContacto ? m : new MedioDeContacto(m)))
+    this.mediosDeContacto = PersonaColaboradora.crearMediosDeContacto(mediosDeContacto)
     this.habilidades = habilidades.map(h => (h instanceof Habilidad ? h : new Habilidad(h)))
     this.colaboraciones = []
     this.notificacionesRecibidas = []
@@ -87,23 +87,28 @@ export class PersonaColaboradora {
     }
   }
 
-  actualizarDatos({ nombreFantasia, nombre, apellido, pronombres, presentacion }) {
-    if (nombreFantasia !== undefined) this.nombreFantasia = nombreFantasia
-    if (nombre !== undefined) this.nombre = nombre
-    if (apellido !== undefined) this.apellido = apellido
-    if (pronombres !== undefined) this.pronombres = pronombres
-    if (presentacion !== undefined) this.presentacion = presentacion
+  actualizarDatos({
+    nombreFantasia = this.nombreFantasia,
+    nombre = this.nombre,
+    apellido = this.apellido,
+    pronombres = this.pronombres,
+    presentacion = this.presentacion,
+    aceptaMensajeriaInterna = this.aceptaMensajeriaInterna,
+  }) {
+    if (typeof aceptaMensajeriaInterna !== "boolean") throw new DomainError("El argumento aceptaMensajeriaInterna debe ser un boolean")
 
-    const tieneNombreFantasia = !!this.nombreFantasia
-    const tieneNombreCompleto = !!this.nombre && !!this.apellido
+    const tieneNombreFantasia = !!nombreFantasia
+    const tieneNombreCompleto = !!nombre && !!apellido
     const tieneCuenta = this.cuentas.length > 0
 
     if (!tieneNombreFantasia && !tieneNombreCompleto && !tieneCuenta) {
       throw new DomainError("La persona colaboradora no puede quedarse sin datos de identificación.")
     }
+
+    Object.assign(this, { nombreFantasia, nombre, apellido, pronombres, presentacion, aceptaMensajeriaInterna })
   }
 
-  agregarNotificacionEnviada(nuevaNotificacion) {
+  agregarNotificacionRecibida(nuevaNotificacion) {
     if (!(nuevaNotificacion instanceof Notificacion)) throw new DomainError("La notificación debe ser una instancia de Notificacion")
 
     this.notificacionesRecibidas.push(nuevaNotificacion)
@@ -112,7 +117,49 @@ export class PersonaColaboradora {
   agregarMedioDeContacto(nuevoMedio) {
     if (!(nuevoMedio instanceof MedioDeContacto)) throw new DomainError("El medio de contacto debe ser una instancia de MedioDeContacto")
 
-    this.mediosDeContacto.push(nuevoMedio)
+    this.mediosDeContacto = PersonaColaboradora.crearMediosDeContacto([...this.mediosDeContacto, nuevoMedio])
+    return nuevoMedio
+  }
+
+  static crearMediosDeContacto(mediosDeContacto) {
+    if (!Array.isArray(mediosDeContacto)) throw new DomainError("Los medios de contacto deben ser una lista")
+
+    const medios = mediosDeContacto.map(medio => {
+      if (!medio || typeof medio !== "object") throw new DomainError("El medio de contacto debe tener un tipo y un valor")
+      return medio instanceof MedioDeContacto ? medio : new MedioDeContacto(medio)
+    })
+
+    const registrados = new Set()
+
+    for (const medio of medios) {
+      const clave = `${medio.tipo}:${medio.valor.toLowerCase()}`
+      if (registrados.has(clave)) throw new ConflictError("El medio de contacto ya se encuentra registrado para este colaborador.")
+      registrados.add(clave)
+    }
+    return medios
+  }
+
+  obtenerMedioDeContactoPorId(medioId) {
+    const medio = this.mediosDeContacto.find(medio => medio.id === medioId)
+    if (!medio) throw new NotFoundError("El medio de contacto especificado no existe para este colaborador.")
+    return medio
+  }
+
+  actualizarMedioDeContacto(medioId, { tipo, valor }) {
+    const medio = this.obtenerMedioDeContactoPorId(medioId)
+    const actualizado = new MedioDeContacto({
+      id: medio.id,
+      tipo: tipo === undefined ? medio.tipo : tipo,
+      valor: valor === undefined ? medio.valor : valor,
+    })
+    const nuevosMedios = this.mediosDeContacto.map(actual => actual.id === medioId ? actualizado : actual)
+    this.mediosDeContacto = PersonaColaboradora.crearMediosDeContacto(nuevosMedios)
+    return actualizado
+  }
+
+  eliminarMedioDeContacto(medioId) {
+    this.obtenerMedioDeContactoPorId(medioId)
+    this.mediosDeContacto = this.mediosDeContacto.filter(medio => medio.id !== medioId)
   }
 
   agregarHabilidad(nuevaHabilidad) {

@@ -1,6 +1,7 @@
 import { ProyectoModel } from "../models/ProyectoModel.js";
 import { Proyecto } from "../domain/Proyecto.js";
 import { Perfil } from "../domain/Perfil.js";
+import { Hito } from "../domain/Hito.js";
 import { EstadoProyecto } from "../domain/enums/EstadoProyecto.js";
 import { HabilidadNotFoundError } from "../domain/errors/HabilidadErrors.js";
 import { ColectivoNotFoundError } from "../domain/errors/ColectivoErrors.js";
@@ -48,6 +49,7 @@ export class ProyectoRepository {
             enlaceCodigoFuente: proyecto.enlaceCodigoFuente,
             colectivoId: proyecto.colectivo.id,
             perfiles: proyecto.perfiles.map(perfil => this._perfilADocumento(perfil)),
+            hitos: proyecto.hitos.map(hito => this._hitoADocumento(hito)),
         };
     }
 
@@ -61,6 +63,15 @@ export class ProyectoRepository {
             modalidadesColaboracion: perfil.modalidadesColaboracion,
             habilidadesRequeridas: perfil.habilidadesRequeridas.map(h => h.codigo),
             habilidadesOpcionales: perfil.habilidadesOpcionales.map(h => h.codigo),
+        };
+    }
+
+    _hitoADocumento(hito) {
+        return {
+            _id: hito.id,
+            fecha: hito.fecha,
+            porcentajeConcrecion: hito.porcentajeConcrecion,
+            descripcion: hito.descripcion,
         };
     }
 
@@ -92,6 +103,16 @@ export class ProyectoRepository {
                 habilidadesRequeridas: await this._resolverHabilidades(perfil.habilidadesRequeridas),
                 habilidadesOpcionales: await this._resolverHabilidades(perfil.habilidadesOpcionales),
                 proyecto: proyecto,
+            }));
+        }
+
+        for (const hito of doc.hitos ?? []) {
+            proyecto.agregarHito(new Hito({
+                id: hito._id,
+                fecha: hito.fecha,
+                porcentajeConcrecion: hito.porcentajeConcrecion,
+                descripcion: hito.descripcion,
+                proyecto,
             }));
         }
 

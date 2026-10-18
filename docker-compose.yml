@@ -1,6 +1,8 @@
 services:
   backend:
     image: backend
+    env_file:
+      - .env
     environment:
       - SERVER_PORT=${SERVER_PORT}
       - MONGO_URI=mongodb://mongo:27017/codigo-a-voluntad

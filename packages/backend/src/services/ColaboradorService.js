@@ -51,13 +51,6 @@ export class ColaboradorService {
         return await this.colaboradorRepository.save(colaborador);
     }
 
-    async actualizarMensajeriaInterna(id, aceptaMensajeriaInterna) {
-        const colaborador = await this.obtenerColaboradorPorId(id);
-        if (aceptaMensajeriaInterna) colaborador.habilitarMensajeriaInterna();
-        else colaborador.deshabilitarMensajeriaInterna();
-        return await this.colaboradorRepository.save(colaborador);
-    }
-
     async buscarConTodasLasHabilidades(codigos) {
         return await this.colaboradorRepository.findConTodasLasHabilidades(codigos);
     }

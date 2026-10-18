@@ -173,18 +173,73 @@ describe("PersonaColaboradora", () => {
       expect(persona.apellido).toBe("Pérez")
     })
 
-    it("lanza DomainError si la persona se queda sin datos de identificación", () => {
+    it("rechaza un cambio que deja sin identificación sin modificar otros datos o aceptación", () => {
+      const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev", presentacion: "Original" })
+
+      expect(() => persona.actualizarDatos({
+        nombreFantasia: null,
+        presentacion: "Nueva",
+        aceptaMensajeriaInterna: true,
+      })).toThrow(DomainError)
+
+      expect(persona.nombreFantasia).toBe("AnaDev")
+      expect(persona.presentacion).toBe("Original")
+      expect(persona.aceptaMensajeriaInterna).toBe(false)
+    })
+
+    it("rechaza aceptación no booleana sin cambiar los datos personales", () => {
       const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev" })
 
-      expect(() => persona.actualizarDatos({ nombreFantasia: null })).toThrow(DomainError)
+      expect(() => persona.actualizarDatos({ nombreFantasia: "Nuevo", aceptaMensajeriaInterna: "false" })).toThrow(DomainError)
+
+      expect(persona.nombreFantasia).toBe("AnaDev")
+      expect(persona.aceptaMensajeriaInterna).toBe(false)
     })
   })
 
-  describe("agregarNotificacionEnviada", () => {
+  describe("actualizarMedioDeContacto", () => {
+    it("rechaza un cambio de tipo si el valor resultante es incompatible, sin alterar otros medios", () => {
+      const persona = new PersonaColaboradora({
+        nombreFantasia: "Ana",
+        aceptaMensajeriaInterna: true,
+        mediosDeContacto: [
+          { tipo: "EMAIL", valor: "ana@example.com" },
+          { tipo: "SMS", valor: "+5491123456789" },
+        ],
+      })
+      const contactosOriginales = persona.mediosDeContacto
+
+      expect(() => persona.actualizarMedioDeContacto(contactosOriginales[0].id, { tipo: "SMS" })).toThrow(DomainError)
+
+      expect(persona.mediosDeContacto).toBe(contactosOriginales)
+      expect(persona.mediosDeContacto[0].valor).toBe("ana@example.com")
+      expect(persona.aceptaMensajeriaInterna).toBe(true)
+    })
+
+    it("rechaza una edición que duplica otro medio sin perder el original", () => {
+      const persona = new PersonaColaboradora({
+        nombreFantasia: "Ana",
+        mediosDeContacto: [
+          { tipo: "EMAIL", valor: "ana@example.com" },
+          { tipo: "EMAIL", valor: "otra@example.com" },
+        ],
+      })
+      const contactosOriginales = persona.mediosDeContacto
+
+      expect(() => persona.actualizarMedioDeContacto(contactosOriginales[0].id, {
+        valor: " OTRA@example.com ",
+      })).toThrow(ConflictError)
+
+      expect(persona.mediosDeContacto).toBe(contactosOriginales)
+      expect(persona.mediosDeContacto[0].valor).toBe("ana@example.com")
+    })
+  })
+
+  describe("agregarNotificacionRecibida", () => {
     it("lanza DomainError si no recibe una instancia de Notificacion", () => {
       const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev" })
 
-      expect(() => persona.agregarNotificacionEnviada({})).toThrow(DomainError)
+      expect(() => persona.agregarNotificacionRecibida({})).toThrow(DomainError)
     })
   })
 

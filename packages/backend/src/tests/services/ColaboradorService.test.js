@@ -3,6 +3,7 @@ import { ColaboradorService } from '../../services/ColaboradorService.js';
 import { NotFoundError } from '../../domain/errors/NotFoundError.js';
 import { DatosIdentificacionRequeridosError } from '../../domain/errors/DatosIdentificacionRequeridosError.js';
 import { Habilidad } from '../../domain/Habilidad.js';
+import { crearColaboradorRepository } from '../helpers/crearColaboradorRepository.js';
 import { describe, jest, test, expect } from '@jest/globals';
 
 describe('ColaboradorService', () => {
@@ -186,6 +187,46 @@ describe('ColaboradorService', () => {
         });
     });
 
+    describe('actualización de datos y aceptación con modelo de almacenamiento simulado', () => {
+        test('permite actualizar datos y aceptación juntos o por separado sin modificar medios', async () => {
+            const repository = crearColaboradorRepository();
+            const service = new ColaboradorService(repository, {});
+            const persona = await service.crearColaborador({
+                nombre: 'Ana', apellido: 'Pérez',
+                mediosDeContacto: [{ tipo: 'EMAIL', valor: 'ana@example.com' }],
+            });
+            const mediosOriginales = persona.mediosDeContacto;
+
+            await service.actualizarColaborador(persona.id, {
+                nombre: 'Anita', presentacion: 'Backend', aceptaMensajeriaInterna: true,
+            });
+            await service.actualizarColaborador(persona.id, { aceptaMensajeriaInterna: false });
+            await service.actualizarColaborador(persona.id, { apellido: 'García' });
+
+            const guardada = await repository.findById(persona.id);
+            expect(guardada.nombre).toBe('Anita');
+            expect(guardada.apellido).toBe('García');
+            expect(guardada.presentacion).toBe('Backend');
+            expect(guardada.aceptaMensajeriaInterna).toBe(false);
+            expect(guardada.mediosDeContacto).toEqual(mediosOriginales);
+        });
+
+        test('una actualización inválida no deja cambios en datos ni aceptación almacenados', async () => {
+            const repository = crearColaboradorRepository();
+            const service = new ColaboradorService(repository, {});
+            const persona = await service.crearColaborador({ nombreFantasia: 'Ana', presentacion: 'Original' });
+
+            await expect(service.actualizarColaborador(persona.id, {
+                nombreFantasia: '', presentacion: 'Nueva', aceptaMensajeriaInterna: true,
+            })).rejects.toThrow('La persona colaboradora no puede quedarse sin datos de identificación.');
+
+            const guardada = await repository.findById(persona.id);
+            expect(guardada.nombreFantasia).toBe('Ana');
+            expect(guardada.presentacion).toBe('Original');
+            expect(guardada.aceptaMensajeriaInterna).toBe(false);
+        });
+    });
+
     describe('gestión de cuentas (agregar y eliminar)', () => {
         test('agrega una cuenta correctamente a un colaborador existente', async () => {
             // ------------- arrange
@@ -242,40 +283,6 @@ describe('ColaboradorService', () => {
             expect(mockColaboradorRepo.save).toHaveBeenCalledWith(colaboradorFalso);
             expect(resultado.cuentas).toHaveLength(0);
         });
-    });
-
-    describe('actualizarMensajeriaInterna', () => {
-    const armar = () => {
-        const colaboradorFalso = {
-            id: 1,
-            habilitarMensajeriaInterna: jest.fn(),
-            deshabilitarMensajeriaInterna: jest.fn(),
-        };
-        const repo = {
-            findById: jest.fn().mockResolvedValue(colaboradorFalso),
-            save: jest.fn(async c => c),
-        };
-        return { colaboradorFalso, repo, service: new ColaboradorService(repo, {}) };
-    };
-
-    test('habilita la mensajería interna', async () => {
-        const { colaboradorFalso, repo, service } = armar();
-        await service.actualizarMensajeriaInterna(1, true);
-        expect(colaboradorFalso.habilitarMensajeriaInterna).toHaveBeenCalled();
-        expect(repo.save).toHaveBeenCalledWith(colaboradorFalso);
-    });
-
-    test('deshabilita la mensajería interna', async () => {
-        const { colaboradorFalso, service } = armar();
-        await service.actualizarMensajeriaInterna(1, false);
-        expect(colaboradorFalso.deshabilitarMensajeriaInterna).toHaveBeenCalled();
-    });
-
-    test('lanza NotFoundError si el colaborador no existe', async () => {
-        const service = new ColaboradorService({ findById: jest.fn().mockResolvedValue(undefined) }, {});
-        await expect(service.actualizarMensajeriaInterna(9, true)).rejects.toThrow(NotFoundError);
-    });
-
     });
 
     describe('buscarConTodasLasHabilidades', () => {

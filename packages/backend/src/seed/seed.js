@@ -272,9 +272,9 @@ async function seed() {
     console.log(`Proyectos -> turnos: ${turnos.id} | inventario: ${inventario.id} | integral: ${integral.id} | sin perfiles: ${sinPerfiles.id} | sitio (cerrado): ${sitio.id}`);
 }
 
-seed()
-    .catch((error) => {
-        console.error("Error en el seed:", error);
-        process.exitCode = 1;
-    })
-    .finally(() => mongoose.disconnect());
+// seed()
+//     .catch((error) => {
+//         console.error("Error en el seed:", error);
+//         process.exitCode = 1;
+//     })
+//     .finally(() => mongoose.disconnect());
