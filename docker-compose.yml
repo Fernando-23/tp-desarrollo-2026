@@ -6,7 +6,7 @@ services:
       - MONGO_URI=mongodb://mongo:27017/codigo-a-voluntad
     build:
       context: .
-      dockerfile: packages/backend/Dockerfile
+      dockerfile: Dockerfile
     ports:
       - "${SERVER_PORT}:${SERVER_PORT}"
       
