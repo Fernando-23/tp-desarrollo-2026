@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
 import { proyectoSchema } from "../schemas/ProyectoSchema.js";
-
+import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js";
 const proyectoSchemaDoc = registry.register("Proyecto", proyectoSchema);
 
 registry.registerPath({
@@ -43,5 +43,31 @@ registry.registerPath({
             content: { "application/json": { schema: proyectoSchemaDoc } },
         },
         404: { description: "Proyecto no encontrado" },
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/api/proyectos/compatibles",
+    summary: "Busca proyectos abiertos con algún perfil compatible con las habilidades de un colaborador",
+    request: { query: busquedaProyectoSchema },
+    responses: {
+        200: {
+            description: "Proyectos compatibles",
+            content: { "application/json": { schema: z.array(proyectoSchemaDoc) } },
+        },
+        400: { description: "Falta el colaboradorId o es inválido" },
+        404: { description: "Colaborador no encontrado" },
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/api/proyectos/{id}/perfiles/{perfilId}/colaboradores-compatibles",
+    summary: "Busca colaboradores que cumplan todas las habilidades requeridas de un perfil",
+    request: { params: z.object({ id: z.string(), perfilId: z.string() }) },
+    responses: {
+        200: { description: "Colaboradores compatibles con el perfil" },
+        404: { description: "Proyecto o perfil no encontrado" },
     },
 });

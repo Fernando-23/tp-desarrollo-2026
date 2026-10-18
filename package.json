@@ -16,8 +16,10 @@
     "test:backend:domain": "npm run test:domain --workspace=backend",
     "test:backend:services": "npm run test:services --workspace=backend",
     "db": "docker compose up -d mongo",
+    "docker:up": "docker compose up -d --build",
     "db:stop": "docker compose stop mongo",
-    "docker:up": "docker compose up -d --build"
+    "backend:stop": "docker compose stop backend",
+    "docker:stop": "docker compose stop"
   },
   "keywords": [],
   "license": "ISC",
