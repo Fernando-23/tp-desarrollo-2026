@@ -5,7 +5,10 @@ import { conectarDB } from "../config/db.js";
 import { ColectivoModel } from "../models/ColectivoModel.js";
 import { HabilidadModel } from "../models/HabilidadModel.js";
 import { ProyectoModel } from "../models/ProyectoModel.js";
-
+import { PaisModel } from "../models/PaisModel.js";
+import { ProvinciaModel } from "../models/ProvinciaModel.js";
+import { TipoColectivoModel } from "../models/TipoColectivoModel.js";
+import { Dataloader } from "../repositories/Dataloader.js";
 import { ColectivoRepository } from "../repositories/ColectivoRepository.js";
 import { HabilidadRepository } from "../repositories/HabilidadRepository.js";
 import { ProyectoRepository } from "../repositories/ProyectoRepository.js";
@@ -35,6 +38,9 @@ async function limpiar() {
         HabilidadModel.deleteMany({}),
         ColaboradorModel.deleteMany({}),
         ColaboracionModel.deleteMany({}),
+        TipoColectivoModel.deleteMany({}),
+        PaisModel.deleteMany({}),
+        ProvinciaModel.deleteMany({}),
     ]);
 }
 
@@ -47,12 +53,18 @@ async function seed() {
     const colaboradorRepository = new ColaboradorRepository(habilidadRepository);
     const proyectoRepository = new ProyectoRepository(colectivoRepository, habilidadRepository);
     const colaboracionRepository = new ColaboracionRepository(colaboradorRepository, proyectoRepository);
+    const tipoColectivoRepository = new TipoColectivoRepository();
+    const paisRepository = new PaisRepository();
+    const provinciaRepository = new ProvinciaRepository();
 
+    for (const tipo of Dataloader.cargarTiposIniciales()) await tipoColectivoRepository.save(tipo);
+    for (const pais of Dataloader.cargarPaises()) await paisRepository.save(pais);
+    for (const provincia of Dataloader.cargarProvincias()) await provinciaRepository.save(provincia);
     const colectivoService = new ColectivoService(
         colectivoRepository,
-        new TipoColectivoRepository(),
-        new PaisRepository(),
-        new ProvinciaRepository()
+        tipoColectivoRepository,
+        paisRepository,
+        provinciaRepository
     );
     const habilidadService = new HabilidadService(habilidadRepository);
     const colaboradorService = new ColaboradorService(colaboradorRepository, habilidadService);
