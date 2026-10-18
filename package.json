@@ -15,6 +15,7 @@
     "test:backend": "npm run test --workspace=backend",
     "test:backend:domain": "npm run test:domain --workspace=backend",
     "test:backend:services": "npm run test:services --workspace=backend",
+    "seed": "npm run seed --workspace=backend",
     "db": "docker compose up -d mongo",
     "docker:up": "docker compose up -d --build",
     "db:stop": "docker compose stop mongo",
