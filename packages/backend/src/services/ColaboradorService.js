@@ -1,4 +1,4 @@
-import { NotFoundError } from '../domain/errors/NotFoundError.js';
+import { ColaboradorNotFoundError } from '../domain/errors/ColaboradorErrors.js';
 import { PersonaColaboradora } from '../domain/PersonaColaboradora.js';
 
 
@@ -22,7 +22,7 @@ export class ColaboradorService {
     async obtenerColaboradorPorId(id) {
         const colaborador = await this.colaboradorRepository.findById(id);
         if (!colaborador) {
-            throw new NotFoundError(`Persona colaboradora con id ${id} no encontrada`);
+            throw new ColaboradorNotFoundError(id);
         }
         return colaborador;
     }
@@ -46,6 +46,13 @@ export class ColaboradorService {
     async eliminarCuenta(id, nombreUsuario, tipo) {
         const colaborador = await this.obtenerColaboradorPorId(id);
         colaborador.eliminarCuenta(nombreUsuario, tipo);
+        return await this.colaboradorRepository.save(colaborador);
+    }
+
+    async actualizarMensajeriaInterna(id, aceptaMensajeriaInterna) {
+        const colaborador = await this.obtenerColaboradorPorId(id);
+        if (aceptaMensajeriaInterna) colaborador.habilitarMensajeriaInterna();
+        else colaborador.deshabilitarMensajeriaInterna();
         return await this.colaboradorRepository.save(colaborador);
     }
 }

@@ -1,4 +1,5 @@
 import { PersonaColaboradora } from "../../domain/PersonaColaboradora.js"
+import { Habilidad } from "../../domain/Habilidad.js"
 import { DatosIdentificacionRequeridosError } from "../../domain/errors/DatosIdentificacionRequeridosError.js"
 import { ConflictError } from "../../domain/errors/ConflictError.js"
 import { NotFoundError } from "../../domain/errors/NotFoundError.js"
@@ -206,4 +207,59 @@ describe("PersonaColaboradora", () => {
       expect(persona.colaboraciones[0]).toBe(colaboracionFake)
     })
   })
+
+  describe("encajaConPerfil", () => {
+    let cypress
+    let selenium
+    let pandas
+    let colaborador
+
+    beforeEach(() => {
+      cypress = new Habilidad({ titulo: "Testing E2E", codigo: "cypress", descripcion: "Testing con Cypress" })
+      selenium = new Habilidad({ titulo: "Selenium", codigo: "selenium", descripcion: "Testing con Selenium" })
+      pandas = new Habilidad({ titulo: "Pandas", codigo: "pandas", descripcion: "Análisis de datos con Pandas" })
+
+      colaborador = new PersonaColaboradora({ nombreFantasia: "Ana", habilidades: [cypress, pandas] })
+    })
+
+    it("encaja si tiene la habilidad requerida", () => {
+      const perfil = { habilidadesRequeridas: [cypress] }
+
+      expect(colaborador.encajaConPerfil(perfil)).toBe(true)
+    })
+
+    it("encaja si tiene todas las habilidades requeridas", () => {
+      const perfil = { habilidadesRequeridas: [cypress, pandas] }
+
+      expect(colaborador.encajaConPerfil(perfil)).toBe(true)
+    })
+
+    it("no encaja si le falta alguna habilidad requerida", () => {
+      const perfil = { habilidadesRequeridas: [cypress, selenium] }
+
+      expect(colaborador.encajaConPerfil(perfil)).toBe(false)
+    })
+
+    it("las habilidades opcionales no influyen", () => {
+      const perfil = { habilidadesRequeridas: [cypress], habilidadesOpcionales: [selenium] }
+
+      expect(colaborador.encajaConPerfil(perfil)).toBe(true)
+    })
+
+    it("compara por código y no por instancia", () => {
+      const otraInstanciaDeCypress = new Habilidad({ titulo: "Cypress", codigo: "cypress", descripcion: "Otra instancia" })
+      const perfil = { habilidadesRequeridas: [otraInstanciaDeCypress] }
+
+      expect(colaborador.encajaConPerfil(perfil)).toBe(true)
+    })
+
+    it("no encaja si el colaborador no tiene habilidades", () => {
+      const sinHabilidades = new PersonaColaboradora({ nombreFantasia: "Beto" })
+      const perfil = { habilidadesRequeridas: [cypress] }
+
+      expect(sinHabilidades.encajaConPerfil(perfil)).toBe(false)
+    })
+  })
+
+  
 })

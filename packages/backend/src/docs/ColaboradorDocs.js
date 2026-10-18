@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { registry } from '../config/swagger.js';
 import { cuentaSchema } from '../schemas/CuentaSchema.js';
-import { personaColaboradoraSchema, actualizarColaboradorSchema } from '../schemas/ColaboradorSchema.js';
+import { personaColaboradoraSchema, actualizarColaboradorSchema, mensajeriaInternaSchema } from '../schemas/ColaboradorSchema.js';
 
 const cuentaSchemaDoc = registry.register('Cuenta', cuentaSchema);
 const personaColaboradoraSchemaDoc = registry.register('PersonaColaboradora', personaColaboradoraSchema);
 const actualizarColaboradorSchemaDoc = registry.register('ActualizarColaborador', actualizarColaboradorSchema);
+const mensajeriaInternaSchemaDoc = registry.register('MensajeriaInterna', mensajeriaInternaSchema);
 
 // Colaborador 
 registry.registerPath({
@@ -55,6 +56,21 @@ registry.registerPath({
     },
     responses: { 
         200: { description: 'Colaborador actualizado con éxito' },
+        400: { description: 'Datos inválidos' },
+        404: { description: 'Persona colaboradora no encontrada' }
+    }
+});
+
+registry.registerPath({
+    method: 'patch',
+    path: '/api/colaboradores/{id}/mensajeria-interna',
+    summary: 'Activa o desactiva la recepción de mensajes internos según habilidades',
+    request: {
+        params: z.object({ id: z.string() }),
+        body: { content: { 'application/json': { schema: mensajeriaInternaSchemaDoc } } }
+    },
+    responses: {
+        200: { description: 'Preferencia actualizada' },
         400: { description: 'Datos inválidos' },
         404: { description: 'Persona colaboradora no encontrada' }
     }

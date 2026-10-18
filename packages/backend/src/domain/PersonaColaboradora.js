@@ -46,6 +46,15 @@ export class PersonaColaboradora {
     return this.habilidades.some(h => habilidadesRequeridas.some(req => req.codigo === h.codigo))
   }
 
+  //entrega 2: habiulidades requeridas obligatorias(debe tenerlas todas??)
+  poseeTodasLasHabilidades(habilidadesRequeridas) {
+  if (!habilidadesRequeridas || habilidadesRequeridas.length === 0) {
+    return true
+  }
+
+  return habilidadesRequeridas.every(req => this.habilidades.some(h => h.codigo === req.codigo))
+}
+
   // Métodos de negocio para cuentas (Agregar, Modificar, Eliminar)
   agregarCuenta(cuentaData) {
     const nuevaCuenta = new Cuenta(cuentaData)
@@ -124,4 +133,11 @@ export class PersonaColaboradora {
   _agregarColaboracion(colaboracion) {
     this.colaboraciones.push(colaboracion)
   }
+
+  encajaConPerfil(perfil) {
+        const habilidadesColaborador = this.habilidades.map((h) => h.codigo);
+        return perfil.habilidadesRequeridas.every((requerida) =>
+            habilidadesColaborador.includes(requerida.codigo)
+        );
+    }
 }

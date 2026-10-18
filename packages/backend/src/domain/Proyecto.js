@@ -1,11 +1,14 @@
 // domain/Proyecto.js
 import {DomainError} from './errors/DomainError.js';
-import {ProyectoCerradoError} from './errors/ProyectoCerradoError.js';
+import {ProyectoCerradoError,ProyectoFechaLimiteInvalidaError,ProyectoMissingFieldError} from './errors/ProyectoErrors.js';
 import {EstadoProyecto} from './enums/EstadoProyecto.js';
 import { randomUUID } from "node:crypto";
 import { Colectivo } from './Colectivo.js';
 import { Perfil } from './Perfil.js';
 import { Hito } from './Hito.js';
+import { Colaboracion } from './Colaboracion.js';
+import { HabilidadNoCumpleError } from './errors/HabilidadNoCumpleError.js';
+import { PerfilNotFoundError } from '../domain/errors/PerfilErrors.js';
 
 export class Proyecto {
   constructor({
@@ -18,18 +21,18 @@ export class Proyecto {
     enlaceCodigoFuente,
     perfiles = [],
   }) {
-    if (!titulo) throw new DomainError('El proyecto debe tener un título');
-    if (!descripcion) throw new DomainError('El proyecto debe tener una descripción');
-    if (!colectivo || !(colectivo instanceof (Colectivo))) throw new DomainError('El proyecto debe pertenecer a un colectivo');
-    if (!enlaceSistemaEnFuncionamiento) throw new DomainError("El proyecto debe tener un enlace de sistema en funcionamiento");
-    if (!enlaceCodigoFuente) throw new DomainError("El proyecto debe tener un enlace de código fuente");
+    if (!titulo) throw new ProyectoMissingFieldError('título');
+    if (!descripcion) throw new ProyectoMissingFieldError('descripción');
+    if (!colectivo || !(colectivo instanceof Colectivo)) throw new ProyectoMissingFieldError('colectivo');
+    if (!enlaceSistemaEnFuncionamiento) throw new ProyectoMissingFieldError('enlace del sistema en funcionamiento');
+    if (!enlaceCodigoFuente) throw new ProyectoMissingFieldError('enlace del código fuente');
 
     const fechaLimiteInstancia = fechaLimite instanceof Date ? fechaLimite : new Date(fechaLimite);
     if (!fechaLimite || isNaN(fechaLimiteInstancia.getTime())) {
-      throw new DomainError('El proyecto debe tener una fecha límite válida');
+      throw new ProyectoMissingFieldError('fecha límite');
     }
     if (fechaLimiteInstancia <= new Date()) {
-      throw new DomainError('La fecha límite debe ser posterior a la fecha actual');
+      throw new ProyectoFechaLimiteInvalidaError();
     }
 
     this.id = id ?? randomUUID();
@@ -51,23 +54,32 @@ export class Proyecto {
     return this.estado === EstadoProyecto.CERRADO;
   }
   
-  // Lógica a modificar con nuevo dominio
-  // anotarColaborador(personaColaboradora) {
-  //   if (this.estaCerrado()) {
-  //     throw new ProyectoCerradoError(this.id);
-  //   }
-    
-  //   if (!personaColaboradora.poseeAlgunaHabilidad(this.habilidadesRequeridas)) {
-  //     throw new HabilidadNoCumpleError(this.id);
-  //   }
+  anotarColaborador(personaColaboradora, { esAnonima = false } = {}) {
+  if (this.estaCerrado()) {
+    throw new ProyectoCerradoError(this.id);
+  }
 
-  //   const colaboracion = new Colaboracion({ personaColaboradora, proyecto: this, fechaInscripcion: new Date()});
+  if (!this.admiteA(personaColaboradora)) {
+    throw new HabilidadNoCumpleError();
+  }
 
-  //   this._agregarColaboracion(colaboracion);
-  //   personaColaboradora._agregarColaboracion(colaboracion);
+  const colaboracion = new Colaboracion({
+    personaColaboradora,
+    proyecto: this,
+    esAnonima,
+  });
 
-  //   return colaboracion;
-  // }
+  this._agregarColaboracion(colaboracion);
+  personaColaboradora._agregarColaboracion(colaboracion);
+
+  return colaboracion;
+}
+
+// Cumple al menos un perfil. Si el proyecto no definió perfiles, no hay requisitos.
+admiteA(personaColaboradora) {
+  if (this.perfiles.length === 0) return true;
+  return this.perfiles.some(perfil => perfil.cumpleRequisitos(personaColaboradora));
+}
 
    _agregarColaboracion(colaboracion) {
         this.colaboraciones.push(colaboracion);
@@ -92,5 +104,11 @@ export class Proyecto {
     }
     this.estado = EstadoProyecto.CERRADO;
     this.fechaCierre = new Date();
+  }
+
+  obtenerPerfilPorId(perfilId) {
+    const perfil = this.perfiles.find((perfil) => perfil.id === perfilId);
+    if (!perfil) throw new PerfilNotFoundError(perfilId);
+    return perfil;
   }
 }

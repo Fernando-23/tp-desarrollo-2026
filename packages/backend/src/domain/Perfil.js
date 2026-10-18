@@ -52,6 +52,10 @@ export class Perfil {
     this.habilidadesOpcionales.push(nuevaHabilidadOpc);
   }
 
+  cumpleRequisitos(personaColaboradora) {
+  return personaColaboradora.poseeTodasLasHabilidades(this.habilidadesRequeridas)
+}
+
   actualizar(datos) {
     const nuevos = {
       nombre: datos.nombre ?? this.nombre,

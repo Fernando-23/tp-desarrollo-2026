@@ -28,6 +28,8 @@ import { ProvinciaRepository } from "./repositories/ProvinciaRepository.js";
 import { PerfilRepository } from "./repositories/PerfilRepository.js";
 import { PerfilService } from "./services/PerfilService.js";
 
+import { errorHandler } from "./middlewares/ErrorHandler.js";
+
 const app = express();
 
 app.use(express.json());
@@ -51,7 +53,7 @@ const habilidadService = new HabilidadService(habilidadRepository);
 
 const colaboradorService = new ColaboradorService(
                                         colaboradorRepository, habilidadService );
-const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService);
+const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService);
 const colaboracionService = new ColaboracionService(
                                         colaboracionRepository, 
                                         colaboradorService, 
@@ -65,5 +67,6 @@ const perfilService = new PerfilService(perfilRepository, proyectoService, habil
 const services = { proyectoService, colaboradorService, colaboracionService, colectivoService, habilidadService, perfilService };
 
 app.use("/api", crearRoutes(services));
+app.use(errorHandler);
 
 export default app;

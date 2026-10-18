@@ -1,8 +1,7 @@
-import {DomainError} from './DomainError.js';
+import { DomainError } from './DomainError.js';
 
 export class ConflictError extends DomainError {
     constructor(message) {
-        super(message);
-        this.name = this.constructor.name;
+        super(message, 409);
     }
 }
