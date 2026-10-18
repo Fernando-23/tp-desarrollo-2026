@@ -243,6 +243,7 @@ describe('ProyectoService', () => {
             mockProyectoRepo = {
                 findAll: jest.fn(),
                 findById: jest.fn(),
+                findAbiertosParaHabilidades: jest.fn(),
             };
             mockColaboradorService = {
                 obtenerColaboradorPorId: jest.fn(),
@@ -252,41 +253,37 @@ describe('ProyectoService', () => {
         });
 
         describe('buscarPorHabilidadesDeColaborador', () => {
-            test('Devuelve solo proyectos abiertos con algún perfil compatible', async () => {
-                // ------------- arrange
-                const perfilCompatible = { id: 'p1' };
-                const perfilIncompatible = { id: 'p2' };
-                const colaborador = {
-                    encajaConPerfil: jest.fn((perfil) => perfil === perfilCompatible),
-                };
+        test('Busca en el repo los proyectos abiertos compatibles con los códigos de habilidad del colaborador', async () => {
+            // ------------- arrange
+            const colaborador = {
+                habilidades: [{ codigo: 'react' }, { codigo: 'javascript' }],
+            };
+            const proyectosCompatibles = [{ id: '1' }, { id: '2' }];
 
-                const abiertoCompatible = { id: '1', estaCerrado: () => false, perfiles: [perfilIncompatible, perfilCompatible] };
-                const abiertoIncompatible = { id: '2', estaCerrado: () => false, perfiles: [perfilIncompatible] };
-                const cerradoCompatible = { id: '3', estaCerrado: () => true, perfiles: [perfilCompatible] };
+            mockColaboradorService.obtenerColaboradorPorId.mockResolvedValue(colaborador);
+            mockProyectoRepo.findAbiertosParaHabilidades.mockResolvedValue(proyectosCompatibles);
 
-                mockColaboradorService.obtenerColaboradorPorId.mockResolvedValue(colaborador);
-                mockProyectoRepo.findAll.mockResolvedValue([abiertoCompatible, abiertoIncompatible, cerradoCompatible]);
+            // ------------- act
+            const resultado = await proyectoService.buscarPorHabilidadesDeColaborador('colab-1');
 
-                // ------------- act
-                const resultado = await proyectoService.buscarPorHabilidadesDeColaborador('colab-1');
+            // ------------- assert
+            expect(mockColaboradorService.obtenerColaboradorPorId).toHaveBeenCalledWith('colab-1');
+            expect(mockProyectoRepo.findAbiertosParaHabilidades).toHaveBeenCalledWith(['react', 'javascript']);
+            expect(resultado).toEqual(proyectosCompatibles);
+        });
 
-                // ------------- assert
-                expect(mockColaboradorService.obtenerColaboradorPorId).toHaveBeenCalledWith('colab-1');
-                expect(resultado).toEqual([abiertoCompatible]);
-            });
+        test('Se lanza NotFoundError si el colaborador no existe', async () => {
+            // ------------- arrange
+            mockColaboradorService.obtenerColaboradorPorId.mockResolvedValue(null);
 
-            test('Se lanza NotFoundError si el colaborador no existe', async () => {
-                // ------------- arrange
-                mockColaboradorService.obtenerColaboradorPorId.mockResolvedValue(null);
+            // ------------- act y assert
+            await expect(
+                proyectoService.buscarPorHabilidadesDeColaborador('no-existe')
+            ).rejects.toThrow(NotFoundError);
 
-                // ------------- act y assert
-                await expect(
-                    proyectoService.buscarPorHabilidadesDeColaborador('no-existe')
-                ).rejects.toThrow(NotFoundError);
-
-                expect(mockProyectoRepo.findAll).not.toHaveBeenCalled();
-            });
-        })
+            expect(mockProyectoRepo.findAbiertosParaHabilidades).not.toHaveBeenCalled();
+        });
+    })
 
         describe('buscarPorPerfilDeProyecto', () => {
             test('Devuelve solo los colaboradores que encajan con el perfil', async () => {
