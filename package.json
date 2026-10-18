@@ -14,7 +14,10 @@
     "format": "prettier . --write",
     "test:backend": "npm run test --workspace=backend",
     "test:backend:domain": "npm run test:domain --workspace=backend",
-    "test:backend:services": "npm run test:services --workspace=backend"
+    "test:backend:services": "npm run test:services --workspace=backend",
+    "db": "docker compose up -d mongo",
+    "db:stop": "docker compose stop mongo",
+    "docker:up": "docker compose up -d --build"
   },
   "keywords": [],
   "license": "ISC",
@@ -36,8 +39,5 @@
   "bugs": {
     "url": "https://github.com/ddso-utn/2026-2c-lu-sa-grupo-5/issues"
   },
-  "homepage": "https://github.com/ddso-utn/2026-2c-lu-sa-grupo-5#readme",
-  "dependencies": {
-    "mongoose": "^9.11.2"
-  }
+  "homepage": "https://github.com/ddso-utn/2026-2c-lu-sa-grupo-5#readme"
 }
