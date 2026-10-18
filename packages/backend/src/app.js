@@ -9,6 +9,9 @@ import "./docs/ProyectoDocs.js";
 import "./docs/ColaboradorDocs.js";
 import "./docs/MedioDeContactoDocs.js";
 import "./docs/NotificacionDocs.js";
+import "./docs/PerfilDocs.js";
+import "./docs/ColaboracionDocs.js";
+import "./docs/ColectivoDocs.js";
 
 // Repositories
 import { ProyectoRepository } from "./repositories/ProyectoRepository.js";
@@ -18,6 +21,7 @@ import { ColectivoRepository } from "./repositories/ColectivoRepository.js";
 import { TipoColectivoRepository } from "./repositories/TipoColectivoRepository.js";
 import { HabilidadRepository } from "./repositories/HabilidadRepository.js";
 import { NotificacionRepository } from "./repositories/NotificacionRepository.js";
+
 
 // Services
 import { ProyectoService } from "./services/ProyectoService.js";
@@ -35,6 +39,8 @@ import { ColectivoService } from "./services/ColectivoService.js";
 import { HabilidadService } from "./services/HabilidadService.js";
 import { PaisRepository } from "./repositories/PaisRepository.js";
 import { ProvinciaRepository } from "./repositories/ProvinciaRepository.js";
+import { PerfilRepository } from "./repositories/PerfilRepository.js";
+import { PerfilService } from "./services/PerfilService.js";
 
 import { errorHandler } from "./middlewares/ErrorHandler.js";
 
@@ -45,15 +51,17 @@ app.use(cors());
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
 
-const proyectoRepository = new ProyectoRepository();
-const colaboradorRepository = new ColaboradorRepository(); 
-const colaboracionRepository = new ColaboracionRepository();
+
 const colectivoRepository = new ColectivoRepository();
-const tipoColectivoRepository = new TipoColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
+const proyectoRepository = new ProyectoRepository(colectivoRepository,habilidadRepository);
+const colaboradorRepository = new ColaboradorRepository(habilidadRepository);
+const colaboracionRepository = new ColaboracionRepository(colaboradorRepository, proyectoRepository);
+const tipoColectivoRepository = new TipoColectivoRepository();
+const paisRepository = new PaisRepository();
+const provinciaRepository = new ProvinciaRepository();
+const perfilRepository = new PerfilRepository(proyectoRepository);
 const notificacionRepository = new NotificacionRepository();
-const paisRepository = new PaisRepository()
-const provinciaRepository = new ProvinciaRepository
 
 const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository,paisRepository,provinciaRepository);
 
@@ -62,7 +70,7 @@ const habilidadService = new HabilidadService(habilidadRepository);
 const colaboradorService = new ColaboradorService(
                                         colaboradorRepository, habilidadService );
 const medioDeContactoService = new MedioDeContactoService(colaboradorRepository, colaboradorService);
-const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService);
+const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService, colaboracionRepository);
 const configuracionNotificaciones = cargarNotificacionesExternas();
 const adaptadoresNotificacion = new Map();
 
@@ -84,9 +92,10 @@ const colaboracionService = new ColaboracionService(
                                         proyectoService
 );
 
+const perfilService = new PerfilService(perfilRepository, proyectoService, habilidadService);
 
 
-const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colaboracionService, colectivoService, habilidadService};
+const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colaboracionService, colectivoService, habilidadService, perfilService };
 
 app.use("/api", crearRoutes(services));
 app.use(errorHandler);

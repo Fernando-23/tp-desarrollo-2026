@@ -4,7 +4,7 @@ import { DatosIdentificacionRequeridosError } from "../../domain/errors/DatosIde
 import { ConflictError } from "../../domain/errors/ConflictError.js"
 import { NotFoundError } from "../../domain/errors/NotFoundError.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
-import { describe, it, expect } from "@jest/globals"
+import { describe, it, expect, beforeEach } from "@jest/globals"
 
 const cuentaFake = { nombreUsuario: "ana123", tipo: "GITHUB" }
 const habilidadFake = codigo => ({
@@ -316,5 +316,47 @@ describe("PersonaColaboradora", () => {
     })
   })
 
-  
+  describe("poseeTodasLasHabilidades", () => {
+    it("devuelve true si no se requiere ninguna", () => {
+      const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev" })
+      expect(persona.poseeTodasLasHabilidades([])).toBe(true)
+      expect(persona.poseeTodasLasHabilidades(undefined)).toBe(true)
+    })
+
+    it("devuelve true si posee todas las requeridas", () => {
+      const persona = new PersonaColaboradora({
+        nombreFantasia: "AnaDev",
+        habilidades: [habilidadFake("h1"), habilidadFake("h2"), habilidadFake("h3")],
+      })
+      expect(persona.poseeTodasLasHabilidades([habilidadFake("h1"), habilidadFake("h2")])).toBe(true)
+    })
+
+    it("devuelve false si falta alguna", () => {
+      const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev", habilidades: [habilidadFake("h1")] })
+      expect(persona.poseeTodasLasHabilidades([habilidadFake("h1"), habilidadFake("h2")])).toBe(false)
+    })
+
+    it("devuelve false si no tiene habilidades y se requiere alguna", () => {
+      const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev" })
+      expect(persona.poseeTodasLasHabilidades([habilidadFake("h1")])).toBe(false)
+    })
+  })
+
+  describe("mensajería interna", () => {
+    it("es false por defecto", () => {
+      expect(new PersonaColaboradora({ nombreFantasia: "AnaDev" }).aceptaMensajeriaInterna).toBe(false)
+    })
+
+    it("habilitarMensajeriaInterna la activa y deshabilitar la desactiva", () => {
+      const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev" })
+      persona.habilitarMensajeriaInterna()
+      expect(persona.aceptaMensajeriaInterna).toBe(true)
+      persona.deshabilitarMensajeriaInterna()
+      expect(persona.aceptaMensajeriaInterna).toBe(false)
+    })
+
+    it("lanza DomainError si aceptaMensajeriaInterna no es boolean", () => {
+      expect(() => new PersonaColaboradora({ nombreFantasia: "AnaDev", aceptaMensajeriaInterna: "si" })).toThrow(DomainError)
+    })
+  })
 })

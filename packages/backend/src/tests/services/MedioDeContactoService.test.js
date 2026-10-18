@@ -1,18 +1,18 @@
 import { describe, test, expect } from "@jest/globals";
 import { MedioDeContactoService } from "../../services/MedioDeContactoService.js";
 import { ColaboradorService } from "../../services/ColaboradorService.js";
-import { ColaboradorRepository } from "../../repositories/ColaboradorRepository.js";
+import { crearColaboradorRepository } from "../helpers/crearColaboradorRepository.js";
 import { ConflictError } from "../../domain/errors/ConflictError.js";
 import { NotFoundError } from "../../domain/errors/NotFoundError.js";
 
 function crearServicios() {
-    const repository = new ColaboradorRepository();
+    const repository = crearColaboradorRepository();
     const colaboradores = new ColaboradorService(repository, {});
     const medios = new MedioDeContactoService(repository, colaboradores);
     return { repository, colaboradores, medios };
 }
 
-describe("MedioDeContactoService con repositorio en memoria", () => {
+describe("MedioDeContactoService con modelo de almacenamiento simulado", () => {
     test("crea, modifica y elimina un medio conservando ID, otros medios y aceptación", async () => {
         const { colaboradores, medios, repository } = crearServicios();
         const persona = await colaboradores.crearColaborador({ nombreFantasia: "Ana", aceptaMensajeriaInterna: true });
@@ -23,7 +23,7 @@ describe("MedioDeContactoService con repositorio en memoria", () => {
         expect(actualizado.id).toBe(email.id);
         expect(actualizado.tipo).toBe("EMAIL");
         expect(actualizado.valor).toBe("nueva@example.com");
-        expect(await medios.obtenerPorId(persona.id, sms.id)).toBe(sms);
+        expect(await medios.obtenerPorId(persona.id, sms.id)).toEqual(sms);
 
         await medios.actualizar(persona.id, sms.id, { tipo: "WHATSAPP" });
         expect((await medios.obtenerPorId(persona.id, sms.id)).valor).toBe("+5491123456789");

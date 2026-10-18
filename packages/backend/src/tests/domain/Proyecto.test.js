@@ -8,6 +8,10 @@ import { TipoColectivo } from "../../domain/TipoColectivo.js"
 import {PerfilNotFoundError} from "../../domain/errors/PerfilErrors.js"
 import { Perfil } from "../../domain/Perfil.js"
 import { Habilidad } from "../../domain/Habilidad.js"
+import { Colaboracion } from "../../domain/Colaboracion.js"
+import { PersonaColaboradora } from "../../domain/PersonaColaboradora.js"
+import { HabilidadNoCumpleError } from "../../domain/errors/HabilidadNoCumpleError.js"
+import { jest } from "@jest/globals"
 
 // Para el bloque anotarColaborador (comentado más abajo):
 // import { jest } from "@jest/globals"   // sumar jest al import de arriba
@@ -32,6 +36,35 @@ const datosValidos = (overrides = {}) => ({
 //   persona._agregarColaboracion = jest.fn()
 //   return persona
 // }
+
+const crearPersona = ({ id = "persona1", cumple = true } = {}) => {
+  const persona = new PersonaColaboradora({ id, nombre: "Ana", apellido: "Pérez" })
+  persona.poseeTodasLasHabilidades = jest.fn(() => cumple)
+  persona._agregarColaboracion = jest.fn()
+  return persona
+}
+
+const habilidadRequerida = new Habilidad({
+  codigo: "cypress",
+  titulo: "Cypress",
+  descripcion: "Testing E2E con Cypress",
+})
+
+const proyectoConPerfil = () => {
+  const proyecto = new Proyecto(datosValidos())
+  proyecto.agregarPerfil(new Perfil({
+    nombre: "Tester",
+    descripcion: "Testing E2E",
+    unidadCompromiso: "HORAS_MENSUALES",
+    cantidadHoras: 5,
+    modalidadesColaboracion: ["GRATUITA"],
+    habilidadesRequeridas: [habilidadRequerida],
+    proyecto,
+  }))
+  return proyecto
+}
+
+
 
 describe("Proyecto", () => {
   describe("validaciones de creación", () => {
@@ -159,73 +192,51 @@ describe("Proyecto", () => {
 
       expect(() => proyectoSinPerfiles.obtenerPerfilPorId(perfil.id)).toThrow(PerfilNotFoundError)
     })
-  })
+  })  
 
-  // Lógica a modificar con nuevo dominio (anotarColaborador está comentado en Proyecto.js)
-  // TODO: "habilidadesRequeridas" ya no existe en el constructor; reemplazar según cómo quede la nueva lógica (¿perfiles?)
-  //
-  // describe("anotarColaborador", () => {
-  //   it("lanza ProyectoCerradoError si el proyecto está cerrado", () => {
-  //     const proyecto = new Proyecto(datosValidos())
-  //     proyecto.cerrar()
-  //     const persona = crearPersona()
-  //
-  //     expect(() => proyecto.anotarColaborador(persona)).toThrow(ProyectoCerradoError)
-  //   })
-  //
-  //   it("lanza HabilidadNoCumpleError si la persona no cumple ninguna habilidad requerida", () => {
-  //     const proyecto = new Proyecto(datosValidos({ habilidadesRequeridas: [{ id: "h1" }] }))
-  //     const persona = crearPersona({ tieneHabilidad: false })
-  //
-  //     expect(() => proyecto.anotarColaborador(persona)).toThrow(HabilidadNoCumpleError)
-  //   })
-  //
-  //   it("prioriza el error de cierre por sobre el de habilidad cuando ambas condiciones fallan", () => {
-  //     const proyecto = new Proyecto(datosValidos({ habilidadesRequeridas: [{ id: "h1" }] }))
-  //     proyecto.cerrar()
-  //     const persona = crearPersona({ tieneHabilidad: false })
-  //
-  //     expect(() => proyecto.anotarColaborador(persona)).toThrow(ProyectoCerradoError)
-  //   })
-  //
-  //   it("crea la colaboración cuando el proyecto está abierto y la persona cumple los requisitos", () => {
-  //     const proyecto = new Proyecto(datosValidos())
-  //     const persona = crearPersona()
-  //
-  //     const colaboracion = proyecto.anotarColaborador(persona)
-  //
-  //     expect(colaboracion.proyecto).toBe(proyecto)
-  //     expect(colaboracion.personaColaboradora).toBe(persona)
-  //     expect(colaboracion.fechaInscripcion).toBeInstanceOf(Date)
-  //   })
-  //
-  //   it("agrega la colaboración a la lista de colaboraciones del proyecto", () => {
-  //     const proyecto = new Proyecto(datosValidos())
-  //     const persona = crearPersona()
-  //
-  //     proyecto.anotarColaborador(persona)
-  //
-  //     expect(proyecto.colaboraciones).toHaveLength(1)
-  //   })
-  //
-  //   it("sincroniza la colaboración también del lado de la persona colaboradora", () => {
-  //     const proyecto = new Proyecto(datosValidos())
-  //     const persona = crearPersona()
-  //
-  //     const colaboracion = proyecto.anotarColaborador(persona)
-  //
-  //     expect(persona._agregarColaboracion).toHaveBeenCalledWith(colaboracion)
-  //   })
-  //
-  //   it("permite anotar a varias personas colaboradoras distintas", () => {
-  //     const proyecto = new Proyecto(datosValidos())
-  //     const persona1 = crearPersona()
-  //     const persona2 = crearPersona()
-  //
-  //     proyecto.anotarColaborador(persona1)
-  //     proyecto.anotarColaborador(persona2)
-  //
-  //     expect(proyecto.colaboraciones).toHaveLength(2)
-  //   })
-  // })
+  describe("anotarColaborador", () => {
+    it("lanza ProyectoCerradoError si el proyecto está cerrado", () => {
+      const proyecto = proyectoConPerfil()
+      proyecto.cerrar()
+      expect(() => proyecto.anotarColaborador(crearPersona())).toThrow(ProyectoCerradoError)
+    })
+
+    it("lanza HabilidadNoCumpleError si la persona no cumple ningún perfil", () => {
+      const proyecto = proyectoConPerfil()
+      expect(() => proyecto.anotarColaborador(crearPersona({ cumple: false }))).toThrow(HabilidadNoCumpleError)
+    })
+
+    it("prioriza el error de cierre sobre el de habilidad", () => {
+      const proyecto = proyectoConPerfil()
+      proyecto.cerrar()
+      expect(() => proyecto.anotarColaborador(crearPersona({ cumple: false }))).toThrow(ProyectoCerradoError)
+    })
+
+    it("permite anotarse si el proyecto no tiene perfiles", () => {
+      const proyecto = new Proyecto(datosValidos())
+      expect(() => proyecto.anotarColaborador(crearPersona({ cumple: false }))).not.toThrow()
+    })
+
+    it("crea la colaboración y la sincroniza en proyecto y persona", () => {
+      const proyecto = proyectoConPerfil()
+      const persona = crearPersona()
+
+      const colaboracion = proyecto.anotarColaborador(persona)
+
+      expect(colaboracion).toBeInstanceOf(Colaboracion)
+      expect(colaboracion.proyecto).toBe(proyecto)
+      expect(colaboracion.personaColaboradora).toBe(persona)
+      expect(proyecto.colaboraciones).toContain(colaboracion)
+      expect(persona._agregarColaboracion).toHaveBeenCalledWith(colaboracion)
+    })
+
+    it("es pública por defecto y anónima si se indica", () => {
+      const proyecto = proyectoConPerfil()
+      expect(proyecto.anotarColaborador(crearPersona({ id: "p1" })).esAnonima).toBe(false)
+      expect(proyecto.anotarColaborador(crearPersona({ id: "p2" }), { esAnonima: true }).esAnonima).toBe(true)
+    })
+
+
+})
+
 })
