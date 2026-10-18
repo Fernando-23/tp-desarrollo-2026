@@ -1,8 +1,11 @@
 import { ProyectoModel } from "../models/ProyectoModel.js";
 import { Proyecto } from "../domain/Proyecto.js";
 import { Perfil } from "../domain/Perfil.js";
+import { EstadoProyecto } from "../domain/enums/EstadoProyecto.js";
 import { HabilidadNotFoundError } from "../domain/errors/HabilidadErrors.js";
 import { ColectivoNotFoundError } from "../domain/errors/ColectivoErrors.js";
+
+
 export class ProyectoRepository {
 
     constructor(colectivoRepository, habilidadRepository, model = ProyectoModel) {
@@ -102,4 +105,18 @@ export class ProyectoRepository {
             return habilidad;
         }));
     }
+
+    async findAbiertosParaHabilidades(codigos) {
+        const docs = await this.model.find({
+            estado: { $ne: EstadoProyecto.CERRADO },
+            perfiles: {
+                $elemMatch: {
+                    habilidadesRequeridas: { $not: { $elemMatch: { $nin: codigos } } },
+                },
+            },
+        }).lean();
+
+        return Promise.all(docs.map(doc => this._aDominio(doc)));
+    }
+    
 }

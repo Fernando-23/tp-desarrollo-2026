@@ -77,13 +77,9 @@ export class ProyectoService {
         const colaborador = await this.colaboradorService.obtenerColaboradorPorId(colaboradorId);
         if (!colaborador) throw new ColaboradorNotFoundError(colaboradorId);
 
-        
-        const proyectos = await this.proyectoRepository.findAll(); //este findall cuando metamos mongo vuela
+        const codigos = colaborador.habilidades.map(h => h.codigo);
 
-        return proyectos.filter((proyecto) =>
-            !proyecto.estaCerrado() &&
-            proyecto.perfiles.some((perfil) => colaborador.encajaConPerfil(perfil))
-        );
+        return await this.proyectoRepository.findAbiertosParaHabilidades(codigos);
     }
     
     async buscarPorPerfilDeProyecto(proyectoId,perfilId){
