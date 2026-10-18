@@ -7,6 +7,7 @@ import { generarSwagger } from "./config/swagger.js";
 // Importa y ejecuta el registro de cada entidad en el registry compartido
 import "./docs/ProyectoDocs.js";
 import "./docs/ColaboradorDocs.js";
+import "./docs/PerfilDocs.js";
 
 // Repositories
 import { ProyectoRepository } from "./repositories/ProyectoRepository.js";
@@ -24,6 +25,8 @@ import { ColectivoService } from "./services/ColectivoService.js";
 import { HabilidadService } from "./services/HabilidadService.js";
 import { PaisRepository } from "./repositories/PaisRepository.js";
 import { ProvinciaRepository } from "./repositories/ProvinciaRepository.js";
+import { PerfilRepository } from "./repositories/PerfilRepository.js";
+import { PerfilService } from "./services/PerfilService.js";
 
 const app = express();
 
@@ -40,6 +43,7 @@ const tipoColectivoRepository = new TipoColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
 const paisRepository = new PaisRepository()
 const provinciaRepository = new ProvinciaRepository
+const perfilRepository = new PerfilRepository();
 
 const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository,paisRepository,provinciaRepository);
 
@@ -54,9 +58,11 @@ const colaboracionService = new ColaboracionService(
                                         proyectoService
 );
 
+const perfilService = new PerfilService(perfilRepository, proyectoService, habilidadService); 
 
 
-const services = { proyectoService, colaboradorService, colaboracionService, colectivoService, habilidadService};
+
+const services = { proyectoService, colaboradorService, colaboracionService, colectivoService, habilidadService, perfilService };
 
 app.use("/api", crearRoutes(services));
 
