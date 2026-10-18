@@ -111,4 +111,17 @@ admiteA(personaColaboradora) {
     if (!perfil) throw new PerfilNotFoundError(perfilId);
     return perfil;
   }
+
+  static reconstruir({ id, titulo, descripcion, colectivo, estado, fechaAlta, fechaLimite,
+                      fechaCierre, enlaceSistemaEnFuncionamiento, enlaceCodigoFuente }) {
+    const proyecto = Object.create(Proyecto.prototype);
+    Object.assign(proyecto, {
+      id, titulo, descripcion, colectivo, estado, fechaAlta, fechaLimite, fechaCierre,
+      enlaceSistemaEnFuncionamiento, enlaceCodigoFuente,
+      perfiles: [],
+      colaboraciones: [],
+      hitos: [],
+    });
+    return proyecto;
+  }
 }

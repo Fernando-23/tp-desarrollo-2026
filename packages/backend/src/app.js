@@ -7,6 +7,7 @@ import { generarSwagger } from "./config/swagger.js";
 // Importa y ejecuta el registro de cada entidad en el registry compartido
 import "./docs/ProyectoDocs.js";
 import "./docs/ColaboradorDocs.js";
+import "./docs/ColectivoDocs.js";
 
 // Repositories
 import { ProyectoRepository } from "./repositories/ProyectoRepository.js";
@@ -34,14 +35,15 @@ app.use(cors());
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
 
-const proyectoRepository = new ProyectoRepository();
+
 const colaboradorRepository = new ColaboradorRepository(); 
-const colaboracionRepository = new ColaboracionRepository();
 const colectivoRepository = new ColectivoRepository();
-const tipoColectivoRepository = new TipoColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
-const paisRepository = new PaisRepository()
-const provinciaRepository = new ProvinciaRepository
+const proyectoRepository = new ProyectoRepository(colectivoRepository,habilidadRepository);
+const tipoColectivoRepository = new TipoColectivoRepository();
+const paisRepository = new PaisRepository();
+const provinciaRepository = new ProvinciaRepository();
+const colaboracionRepository = new ColaboracionRepository(colaboradorRepository, proyectoRepository);
 
 const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository,paisRepository,provinciaRepository);
 

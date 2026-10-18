@@ -1,15 +1,51 @@
+import { ColectivoModel } from "../models/ColectivoModel.js";
+import { Colectivo } from "../domain/Colectivo.js";
+import { TipoColectivo } from "../domain/TipoColectivo.js";
+import { Pais } from "../domain/Pais.js";
+import { Provincia } from "../domain/Provincia.js";
+
 export class ColectivoRepository {
-    constructor() {
-        this.colectivos = new Map();
+
+    constructor(model = ColectivoModel){
+        this.model = model
     }
 
     async save(colectivo) {
-        this.colectivos.set(colectivo.id, colectivo);
+        const { _id, ...campos } = this._aDocumento(colectivo);
+        await this.model.updateOne(
+            { _id },
+            { $set: campos },
+            { upsert: true }
+        );
         return colectivo;
     }
 
     async findById(id) {
-        return this.colectivos.get(id) ?? null;
+        const doc = await this.model.findById(id).lean();
+        return doc ? this._aDominio(doc) : null;
     }
 
+    _aDocumento(colectivo) {
+        return {
+            _id: colectivo.id,
+            nombre: colectivo.nombre,
+            descripcion: colectivo.descripcion,
+            tipo: colectivo.tipo.nombre,
+            pais: colectivo.pais?.nombre ?? null,
+            provincia: colectivo.provincia?.nombre ?? null,
+            ciudad: colectivo.ciudad,
+        };
+    }
+
+    _aDominio(doc) {
+        return new Colectivo({
+            id: doc._id,
+            nombre: doc.nombre,
+            descripcion: doc.descripcion,
+            tipo: new TipoColectivo({ nombre: doc.tipo }),
+            pais: doc.pais ? new Pais({ nombre: doc.pais }) : null,
+            provincia: doc.provincia ? new Provincia({ nombre: doc.provincia }) : null,
+            ciudad: doc.ciudad,
+        });
+    }
 }

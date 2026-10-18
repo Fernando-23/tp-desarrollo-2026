@@ -3,8 +3,23 @@ services:
     image: backend
     environment:
       - SERVER_PORT=${SERVER_PORT}
+      - MONGO_URI=mongodb://mongo:27017/codigo-a-voluntad
     build:
       context: .
-      dockerfile: packages/backend/Dockerfile
+      dockerfile: Dockerfile
     ports:
       - "${SERVER_PORT}:${SERVER_PORT}"
+      
+    pull_policy: build
+    depends_on:
+      - mongo
+  mongo:
+    image: mongo:9
+    container_name: codigo-a-voluntad-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db  
+
+volumes:
+  mongo-data:

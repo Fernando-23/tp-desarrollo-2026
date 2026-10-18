@@ -1,5 +1,5 @@
 import { z } from "zod";
 
-export const busquedaProyectosSchema = z.object({
+export const busquedaProyectoSchema = z.object({
     colaboradorId: z.uuid(),
 }).strict();
