@@ -37,13 +37,13 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
 
 
 const colaboradorRepository = new ColaboradorRepository(); 
-const colaboracionRepository = new ColaboracionRepository();
 const colectivoRepository = new ColectivoRepository();
 const habilidadRepository = new HabilidadRepository();
 const proyectoRepository = new ProyectoRepository(colectivoRepository,habilidadRepository);
 const tipoColectivoRepository = new TipoColectivoRepository();
 const paisRepository = new PaisRepository();
 const provinciaRepository = new ProvinciaRepository();
+const colaboracionRepository = new ColaboracionRepository(colaboradorRepository, proyectoRepository);
 
 const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository,paisRepository,provinciaRepository);
 

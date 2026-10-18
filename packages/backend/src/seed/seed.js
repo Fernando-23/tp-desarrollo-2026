@@ -2,6 +2,7 @@ import "dotenv/config";
 import mongoose from "mongoose";
 import { conectarDB } from "../config/db.js";
 
+import { ColaboracionModel } from "../models/ColaboracionModel.js";
 import { ColectivoModel } from "../models/ColectivoModel.js";
 import { HabilidadModel } from "../models/HabilidadModel.js";
 import { ProyectoModel } from "../models/ProyectoModel.js";
@@ -24,6 +25,7 @@ const diasDesdeHoy = (dias) => new Date(Date.now() + dias * 24 * 60 * 60 * 1000)
 
 async function limpiar() {
     await Promise.all([
+        ColaboracionModel.deleteMany({}),
         ProyectoModel.deleteMany({}),
         ColectivoModel.deleteMany({}),
         HabilidadModel.deleteMany({}),
@@ -66,7 +68,7 @@ async function seed() {
         await habilidadService.crearHabilidad(datos);
     }
 
-    // ---------- colectivos ----------
+
     const fundacion = await colectivoService.cargarColectivo({
         nombre: "Fundación Manos Unidas",
         descripcion: "Fundación dedicada a la inclusión digital en barrios populares",
@@ -138,7 +140,7 @@ async function seed() {
     });
     await proyectoService.cerrarProyecto(sitio.id);
 
-    console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 3 proyectos (1 cerrado).`);
+    console.log(`Seed completo: catálogos, ${habilidades.length} habilidades, 2 colectivos, 3 proyectos (1 cerrado).`);
 }
 
 seed()
