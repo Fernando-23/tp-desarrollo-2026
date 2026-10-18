@@ -1,12 +1,14 @@
 import { Notificacion } from "../domain/Notificacion.js";
+import { MedioDeContacto } from "../domain/MedioDeContacto.js";
 import { ConflictError } from "../domain/errors/ConflictError.js";
 
 export class NotificacionService {
-    constructor(notificacionRepository, colectivoService, colaboradorService, proyectoService) {
+    constructor(notificacionRepository, colectivoService, colaboradorService, proyectoService, replicacionNotificacionService) {
         this.notificacionRepository = notificacionRepository;
         this.colectivoService = colectivoService;
         this.colaboradorService = colaboradorService;
         this.proyectoService = proyectoService;
+        this.replicacionNotificacionService = replicacionNotificacionService;
     }
 
     async obtenerEnviadasPorColectivo(colectivoId) {
@@ -46,9 +48,19 @@ export class NotificacionService {
             perfil,
         });
         
+        const medios = persona.mediosDeContacto.map(({ id, tipo, valor }) => new MedioDeContacto({ id, tipo, valor }));
+        
         const guardada = await this.notificacionRepository.save(notificacion);
+
         persona.agregarNotificacionRecibida(guardada);
         colectivo.agregarNotificacion(guardada);
+
+        const utilizados = await this.replicacionNotificacionService.replicar(guardada, medios);
+        if (utilizados.length > 0) {
+            utilizados.forEach(medio => guardada.agregarMedioExternoUtilizado(medio));
+            await this.notificacionRepository.save(guardada);
+        }
+
         return guardada;
     }
 }

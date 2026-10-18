@@ -1,8 +1,8 @@
 services:
   backend:
     image: backend
-    environment:
-      - SERVER_PORT=${SERVER_PORT}
+    env_file:
+      - .env
     build:
       context: .
       dockerfile: packages/backend/Dockerfile

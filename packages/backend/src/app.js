@@ -24,6 +24,12 @@ import { ProyectoService } from "./services/ProyectoService.js";
 import { ColaboradorService } from "./services/ColaboradorService.js";
 import { MedioDeContactoService } from "./services/MedioDeContactoService.js";
 import { NotificacionService } from "./services/NotificacionService.js";
+import { ReplicacionNotificacionService } from "./services/ReplicacionNotificacionService.js";
+import { GmailEmailNotificador } from "./integrations/notificaciones/GmailEmailNotificador.js";
+import { TwilioSmsNotificador } from "./integrations/notificaciones/TwilioSmsNotificador.js";
+import { TwilioWhatsAppNotificador } from "./integrations/notificaciones/TwilioWhatsAppNotificador.js";
+import { TipoMedioContacto } from "./domain/enums/TipoMedioContacto.js";
+import { cargarNotificacionesExternas } from "./config/notificacionesExternas.js";
 import { ColaboracionService } from "./services/ColaboracionService.js";
 import { ColectivoService } from "./services/ColectivoService.js";
 import { HabilidadService } from "./services/HabilidadService.js";
@@ -57,7 +63,21 @@ const colaboradorService = new ColaboradorService(
                                         colaboradorRepository, habilidadService );
 const medioDeContactoService = new MedioDeContactoService(colaboradorRepository, colaboradorService);
 const proyectoService = new ProyectoService(proyectoRepository,colectivoService,habilidadService,colaboradorService);
-const notificacionService = new NotificacionService(notificacionRepository, colectivoService, colaboradorService, proyectoService);
+const configuracionNotificaciones = cargarNotificacionesExternas();
+const adaptadoresNotificacion = new Map();
+
+if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.email) {
+    adaptadoresNotificacion.set(TipoMedioContacto.EMAIL, new GmailEmailNotificador(configuracionNotificaciones.email));
+}
+if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.sms) {
+    adaptadoresNotificacion.set(TipoMedioContacto.SMS, new TwilioSmsNotificador(configuracionNotificaciones.sms));
+}
+if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.whatsapp) {
+    adaptadoresNotificacion.set(TipoMedioContacto.WHATSAPP, new TwilioWhatsAppNotificador(configuracionNotificaciones.whatsapp));
+}
+
+const replicacionNotificacionService = new ReplicacionNotificacionService(adaptadoresNotificacion);
+const notificacionService = new NotificacionService(notificacionRepository, colectivoService, colaboradorService, proyectoService, replicacionNotificacionService);
 const colaboracionService = new ColaboracionService(
                                         colaboracionRepository, 
                                         colaboradorService, 

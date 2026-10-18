@@ -41,7 +41,7 @@ registry.registerPath({
     method: "post",
     path: "/api/colectivos/{colectivoId}/notificaciones",
     summary: "Envía una notificación interna a una persona colaboradora",
-    description: "Requiere proyecto abierto del colectivo, perfil del proyecto, compatibilidad de habilidades y aceptación vigente de mensajería interna. Guarda en memoria; no necesita contactos externos ni realiza réplicas. ID y fecha los asigna el servidor.",
+    description: "Requiere proyecto abierto del colectivo, perfil del proyecto, compatibilidad de habilidades y aceptación vigente de mensajería interna. Guarda primero el interno en memoria y espera los envíos externos de los canales habilitados y configurados: EMAIL y SMS replican el contenido; WHATSAPP envía solamente la plantilla de prueba configurada, sin el texto libre del interno. No necesita contactos externos; los fallos externos conservan el interno y no impiden intentar otros destinos. El 201 confirma creación interna, no entrega externa. ID y fecha los asigna el servidor.",
     request: {
         params: colectivoNotificacionParamsSchema,
         body: { content: { "application/json": { schema: crearSchemaDoc } } },
