@@ -114,7 +114,20 @@ describe('ColaboradorService', () => {
             expect(mockColaboradorRepo.save).not.toHaveBeenCalled();
         });
 
+        test('elimina códigos de habilidad repetidos', async () => {
+            const habilidadReact = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'UI con React' });
+            const mockColaboradorRepo = { save: jest.fn(async (c) => c) };
+            const mockHabilidadService = { buscarPorCodigo: jest.fn().mockResolvedValue(habilidadReact) };
+            const service = new ColaboradorService(mockColaboradorRepo, mockHabilidadService);
 
+            const colaborador = await service.crearColaborador({
+                nombreFantasia: 'dds',
+                habilidades: ['react', 'react'],
+            });
+
+            expect(mockHabilidadService.buscarPorCodigo).toHaveBeenCalledTimes(1);
+            expect(colaborador.habilidades).toHaveLength(1);
+        });
 
     });
 
@@ -263,6 +276,21 @@ describe('ColaboradorService', () => {
         await expect(service.actualizarMensajeriaInterna(9, true)).rejects.toThrow(NotFoundError);
     });
 
+    });
+
+    describe('buscarConTodasLasHabilidades', () => {
+        test('delega en el repositorio con los códigos', async () => {
+            const compatibles = [{ id: 1 }];
+            const mockColaboradorRepo = {
+                findConTodasLasHabilidades: jest.fn().mockResolvedValue(compatibles),
+            };
+            const service = new ColaboradorService(mockColaboradorRepo, {});
+
+            const resultado = await service.buscarConTodasLasHabilidades(['react', 'javascript']);
+
+            expect(mockColaboradorRepo.findConTodasLasHabilidades).toHaveBeenCalledWith(['react', 'javascript']);
+            expect(resultado).toEqual(compatibles);
+        });
     });
 
 });
