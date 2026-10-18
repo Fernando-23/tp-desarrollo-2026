@@ -5,7 +5,7 @@ import { UnidadCompromiso } from "./enums/UnidadCompromiso.js";
 import { Habilidad } from "./Habilidad.js";
 import { Proyecto } from "./Proyecto.js";
 
-const validarDatos = ({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion }) => {
+const validarDatos = ({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas, habilidadesOpcionales }) => {
   if (!nombre) throw new DomainError("El perfil debe tener un nombre");
   if (!descripcion) throw new DomainError("El perfil debe tener una descripcion");
 
@@ -14,12 +14,15 @@ const validarDatos = ({ nombre, descripcion, unidadCompromiso, cantidadHoras, mo
   if (!Array.isArray(modalidadesColaboracion) || modalidadesColaboracion.length === 0 || modalidadesColaboracion.some(m => !Object.values(ModalidadColaboracion).includes(m))) throw new DomainError("Debe indicarse al menos una modalidad de colaboración válida");
 
   if (!Number.isInteger(cantidadHoras) || cantidadHoras <= 0) throw new DomainError("La cantidad de horas debe ser un entero positivo");
+
+  if (!Array.isArray(habilidadesRequeridas) || habilidadesRequeridas.length === 0) throw new DomainError("El perfil debe tener al menos una habilidad requerida");
+  if (!Array.isArray(habilidadesOpcionales)) throw new DomainError("Las habilidades opcionales deben ser una lista");
 };
 const aHabilidad = h => (h instanceof Habilidad ? h : new Habilidad(h));
 
 export class Perfil {
   constructor({ id, nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas = [], habilidadesOpcionales = [], proyecto }) {
-    validarDatos({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion });
+    validarDatos({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas, habilidadesOpcionales });
 
     if (!(proyecto instanceof Proyecto)) throw new DomainError("El proyecto debe ser una instancia de Proyecto");
 
@@ -53,8 +56,8 @@ export class Perfil {
   }
 
   cumpleRequisitos(personaColaboradora) {
-  return personaColaboradora.poseeTodasLasHabilidades(this.habilidadesRequeridas)
-}
+    return personaColaboradora.poseeTodasLasHabilidades(this.habilidadesRequeridas);
+  }
 
   actualizar(datos) {
     const nuevos = {
