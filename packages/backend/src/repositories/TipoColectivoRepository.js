@@ -1,16 +1,32 @@
-import { Dataloader } from "./Dataloader.js";
+import { TipoColectivoModel } from "../models/TipoColectivoModel.js";
+import { TipoColectivo } from "../domain/TipoColectivo.js";
 
-export class TipoColectivoRepository{
-    constructor(){
-        this.tipos = Dataloader.cargarTiposIniciales();
+export class TipoColectivoRepository {
+
+    constructor(model = TipoColectivoModel) {
+        this.model = model;
+    }
+
+    async save(tipo) {
+        await this.model.updateOne(
+            { nombre: tipo.nombre },
+            { $set: { nombre: tipo.nombre } },
+            { upsert: true }
+        );
+        return tipo;
     }
 
     async findByNombre(nombre) {
-        return this.tipos.find(t => t.nombre === nombre) ?? null;
+        const doc = await this.model.findOne({ nombre }).lean();
+        return doc ? this._aDominio(doc) : null;
     }
 
     async findAll() {
-        return [...this.tipos];
+        const docs = await this.model.find().lean();
+        return docs.map(doc => this._aDominio(doc));
     }
 
+    _aDominio(doc) {
+        return new TipoColectivo({ nombre: doc.nombre });
+    }
 }
