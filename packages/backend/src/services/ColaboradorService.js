@@ -1,4 +1,4 @@
-import { NotFoundError } from '../domain/errors/NotFoundError.js';
+import { ColaboradorNotFoundError } from '../domain/errors/ColaboradorErrors.js';
 import { PersonaColaboradora } from '../domain/PersonaColaboradora.js';
 
 
@@ -10,9 +10,11 @@ export class ColaboradorService {
 
     async crearColaborador(datos) {
         const { habilidades: codigosHabilidades = [], ...resto } = datos;
+        //evito duplicados
+        const codigosUnicos = [...new Set(codigosHabilidades)];
 
         const habilidades = await Promise.all(
-            codigosHabilidades.map((codigo) => this.habilidadService.buscarPorCodigo(codigo))
+            codigosUnicos.map((codigo) => this.habilidadService.buscarPorCodigo(codigo))
         );
 
         const nuevoColaborador = new PersonaColaboradora({ ...resto, habilidades });
@@ -22,7 +24,7 @@ export class ColaboradorService {
     async obtenerColaboradorPorId(id) {
         const colaborador = await this.colaboradorRepository.findById(id);
         if (!colaborador) {
-            throw new NotFoundError(`Persona colaboradora con id ${id} no encontrada`);
+            throw new ColaboradorNotFoundError(id);
         }
         return colaborador;
     }
@@ -47,5 +49,9 @@ export class ColaboradorService {
         const colaborador = await this.obtenerColaboradorPorId(id);
         colaborador.eliminarCuenta(nombreUsuario, tipo);
         return await this.colaboradorRepository.save(colaborador);
+    }
+
+    async buscarConTodasLasHabilidades(codigos) {
+        return await this.colaboradorRepository.findConTodasLasHabilidades(codigos);
     }
 }

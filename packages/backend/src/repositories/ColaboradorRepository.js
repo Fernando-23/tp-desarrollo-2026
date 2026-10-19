@@ -1,32 +1,72 @@
+import { ColaboradorModel } from "../models/ColaboradorModel.js";
+import { PersonaColaboradora } from "../domain/PersonaColaboradora.js";
+import { HabilidadNotFoundError } from "../domain/errors/HabilidadErrors.js";
+
 export class ColaboradorRepository {
-    constructor() {
-        this.colaboradorDb = [];
+    constructor(habilidadRepository, model = ColaboradorModel) {
+        this.habilidadRepository = habilidadRepository;
+        this.model = model;
     }
 
     async save(colaborador) {
-        const index = this.colaboradorDb.findIndex(p => p.id === colaborador.id);
-        if (index >= 0) {
-            this.colaboradorDb[index] = colaborador;
-        } else {
-            this.colaboradorDb.push(colaborador);
-        }
+        const { _id, ...campos } = this._aDocumento(colaborador);
+        await this.model.updateOne({ _id }, { $set: campos }, { upsert: true });
         return colaborador;
     }
 
     async findById(id) {
-        return this.colaboradorDb.find(p => p.id === id);
+        const doc = await this.model.findById(id).lean();
+        return doc ? this._aDominio(doc) : null;
     }
 
     async findAll() {
-        return this.colaboradorDb;
+        const docs = await this.model.find().lean();
+        return Promise.all(docs.map(doc => this._aDominio(doc)));
     }
 
     async delete(id) {
-        const index = this.colaboradorDb.findIndex(p => p.id === id);
-        if (index >= 0) {
-            const eliminado = this.colaboradorDb.splice(index, 1);
-            return eliminado[0];
-        }
-        return null;
+        const doc = await this.model.findByIdAndDelete(id).lean();
+        return doc ? this._aDominio(doc) : null;
+    }
+
+    async findConTodasLasHabilidades(codigos) {
+        const docs = await this.model.find({ habilidades: { $all: codigos } }).lean();
+        return Promise.all(docs.map(doc => this._aDominio(doc)));
+    }
+
+    _aDocumento(c) {
+        return {
+            _id: c.id,
+            nombreFantasia: c.nombreFantasia,
+            nombre: c.nombre,
+            apellido: c.apellido,
+            pronombres: c.pronombres,
+            presentacion: c.presentacion,
+            aceptaMensajeriaInterna: c.aceptaMensajeriaInterna,
+            cuentas: c.cuentas.map(x => ({ nombreUsuario: x.nombreUsuario, tipo: x.tipo })),
+            mediosDeContacto: c.mediosDeContacto.map(m => ({ _id: m.id, tipo: m.tipo, valor: m.valor })),
+            habilidades: c.habilidades.map(h => h.codigo),
+        };
+    }
+
+    async _aDominio(doc) {
+        const habilidades = await Promise.all(doc.habilidades.map(async (codigo) => {
+            const h = await this.habilidadRepository.buscarPorCodigo(codigo);
+            if (!h) throw new HabilidadNotFoundError(codigo);
+            return h;
+        }));
+
+        return new PersonaColaboradora({
+            id: doc._id,
+            nombreFantasia: doc.nombreFantasia,
+            nombre: doc.nombre,
+            apellido: doc.apellido,
+            pronombres: doc.pronombres,
+            presentacion: doc.presentacion,
+            aceptaMensajeriaInterna: doc.aceptaMensajeriaInterna,
+            cuentas: doc.cuentas,
+            mediosDeContacto: doc.mediosDeContacto.map(m => ({ id: m._id, tipo: m.tipo, valor: m.valor })),
+            habilidades,
+        });
     }
 }

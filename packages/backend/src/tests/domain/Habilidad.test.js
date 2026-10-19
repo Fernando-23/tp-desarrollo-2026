@@ -1,16 +1,17 @@
 import { Habilidad } from "../../domain/Habilidad.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
+import { HabilidadMissingFieldError } from "../../domain/errors/HabilidadErrors.js"
 import { describe, it, expect } from "@jest/globals"
 
 describe("Habilidad", () => {
   describe("validaciones de creación", () => {
     it("lanza DomainError si falta el titulo", () => {
       expect(() => new Habilidad({ titulo: undefined, codigo: "js" })).toThrow(DomainError)
-      expect(() => new Habilidad({ titulo: undefined, codigo: "js" })).toThrow("La habilidad debe tener un titulo")
+      expect(() => new Habilidad({ titulo: undefined, codigo: "js" })).toThrow(HabilidadMissingFieldError)
     })
 
     it("lanza DomainError si falta el codigo", () => {
-      expect(() => new Habilidad({ titulo: "JavaScript", codigo: undefined })).toThrow("La habilidad debe tener un codigo")
+      expect(() => new Habilidad({ titulo: "JavaScript", codigo: undefined })).toThrow(HabilidadMissingFieldError)
     })
   })
 

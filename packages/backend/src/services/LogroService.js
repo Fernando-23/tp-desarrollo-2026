@@ -5,9 +5,6 @@ import { NotFoundError } from "../domain/errors/NotFoundError.js";
 export class LogroService {
     constructor(proyectoRepository) {
         this.proyectoRepository = proyectoRepository;
-
-        // TODO: Incorporar LogroRepository cuando se defina
-        // la estrategia de persistencia de los hitos.
     }
 
     async crearLogro(proyectoId, datos) {
@@ -24,10 +21,8 @@ export class LogroService {
             proyecto
         });
 
-        proyecto.agregarLogro(hito);
+        proyecto.agregarHito(hito);
 
-        // TODO: Adaptar la persistencia cuando se defina
-        // si los hitos se guardan embebidos o independientes.
         await this.proyectoRepository.save(proyecto);
 
         return hito;
@@ -42,8 +37,7 @@ export class LogroService {
             );
         }
 
-        // TODO: Adaptar la consulta según la persistencia.
-        return proyecto.logros;
+        return proyecto.hitos;
     }
 
     async obtenerLogroPorId(proyectoId, logroId) {
@@ -55,8 +49,7 @@ export class LogroService {
             );
         }
 
-        // TODO: Adaptar la búsqueda según la persistencia.
-        const hito = proyecto.logros.find(
+        const hito = proyecto.hitos.find(
             hito => hito.id === logroId
         );
 
@@ -87,7 +80,6 @@ export class LogroService {
             hito.actualizarFecha(datos.fecha);
         }
 
-        // TODO: Adaptar la persistencia de la actualización.
         await this.proyectoRepository.save(hito.proyecto);
 
         return hito;
@@ -101,9 +93,8 @@ export class LogroService {
 
         const proyecto = hito.proyecto;
 
-        proyecto.eliminarLogro(logroId);
+        proyecto.eliminarHito(logroId);
 
-        // TODO: Adaptar la persistencia de la eliminación.
         await this.proyectoRepository.save(proyecto);
     }
 }

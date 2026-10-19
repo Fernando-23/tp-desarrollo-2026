@@ -2,6 +2,8 @@
 import { ColaboradorService } from '../../services/ColaboradorService.js';
 import { NotFoundError } from '../../domain/errors/NotFoundError.js';
 import { DatosIdentificacionRequeridosError } from '../../domain/errors/DatosIdentificacionRequeridosError.js';
+import { Habilidad } from '../../domain/Habilidad.js';
+import { crearColaboradorRepository } from '../helpers/crearColaboradorRepository.js';
 import { describe, jest, test, expect } from '@jest/globals';
 
 describe('ColaboradorService', () => {
@@ -70,7 +72,7 @@ describe('ColaboradorService', () => {
 
         test('Se crea un colaborador con habilidades, resolviendo cada codigo', async () => {
             // ------------- arrange
-            const habilidadFalsa = { codigo: 'desarrollador', titulo: 'Desarrollador' };
+            const habilidadFalsa = new Habilidad({ codigo: 'desarrollador', titulo: 'Desarrollador', descripcion: 'Desarrollo de software' });
 
             const mockColaboradorRepo = {
                 save: jest.fn(async (colaborador) => colaborador),
@@ -113,7 +115,20 @@ describe('ColaboradorService', () => {
             expect(mockColaboradorRepo.save).not.toHaveBeenCalled();
         });
 
+        test('elimina códigos de habilidad repetidos', async () => {
+            const habilidadReact = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'UI con React' });
+            const mockColaboradorRepo = { save: jest.fn(async (c) => c) };
+            const mockHabilidadService = { buscarPorCodigo: jest.fn().mockResolvedValue(habilidadReact) };
+            const service = new ColaboradorService(mockColaboradorRepo, mockHabilidadService);
 
+            const colaborador = await service.crearColaborador({
+                nombreFantasia: 'dds',
+                habilidades: ['react', 'react'],
+            });
+
+            expect(mockHabilidadService.buscarPorCodigo).toHaveBeenCalledTimes(1);
+            expect(colaborador.habilidades).toHaveLength(1);
+        });
 
     });
 
@@ -172,6 +187,46 @@ describe('ColaboradorService', () => {
         });
     });
 
+    describe('actualización de datos y aceptación con modelo de almacenamiento simulado', () => {
+        test('permite actualizar datos y aceptación juntos o por separado sin modificar medios', async () => {
+            const repository = crearColaboradorRepository();
+            const service = new ColaboradorService(repository, {});
+            const persona = await service.crearColaborador({
+                nombre: 'Ana', apellido: 'Pérez',
+                mediosDeContacto: [{ tipo: 'EMAIL', valor: 'ana@example.com' }],
+            });
+            const mediosOriginales = persona.mediosDeContacto;
+
+            await service.actualizarColaborador(persona.id, {
+                nombre: 'Anita', presentacion: 'Backend', aceptaMensajeriaInterna: true,
+            });
+            await service.actualizarColaborador(persona.id, { aceptaMensajeriaInterna: false });
+            await service.actualizarColaborador(persona.id, { apellido: 'García' });
+
+            const guardada = await repository.findById(persona.id);
+            expect(guardada.nombre).toBe('Anita');
+            expect(guardada.apellido).toBe('García');
+            expect(guardada.presentacion).toBe('Backend');
+            expect(guardada.aceptaMensajeriaInterna).toBe(false);
+            expect(guardada.mediosDeContacto).toEqual(mediosOriginales);
+        });
+
+        test('una actualización inválida no deja cambios en datos ni aceptación almacenados', async () => {
+            const repository = crearColaboradorRepository();
+            const service = new ColaboradorService(repository, {});
+            const persona = await service.crearColaborador({ nombreFantasia: 'Ana', presentacion: 'Original' });
+
+            await expect(service.actualizarColaborador(persona.id, {
+                nombreFantasia: '', presentacion: 'Nueva', aceptaMensajeriaInterna: true,
+            })).rejects.toThrow('La persona colaboradora no puede quedarse sin datos de identificación.');
+
+            const guardada = await repository.findById(persona.id);
+            expect(guardada.nombreFantasia).toBe('Ana');
+            expect(guardada.presentacion).toBe('Original');
+            expect(guardada.aceptaMensajeriaInterna).toBe(false);
+        });
+    });
+
     describe('gestión de cuentas (agregar y eliminar)', () => {
         test('agrega una cuenta correctamente a un colaborador existente', async () => {
             // ------------- arrange
@@ -227,6 +282,21 @@ describe('ColaboradorService', () => {
             expect(colaboradorFalso.eliminarCuenta).toHaveBeenCalledWith('testuser', 'GITHUB');
             expect(mockColaboradorRepo.save).toHaveBeenCalledWith(colaboradorFalso);
             expect(resultado.cuentas).toHaveLength(0);
+        });
+    });
+
+    describe('buscarConTodasLasHabilidades', () => {
+        test('delega en el repositorio con los códigos', async () => {
+            const compatibles = [{ id: 1 }];
+            const mockColaboradorRepo = {
+                findConTodasLasHabilidades: jest.fn().mockResolvedValue(compatibles),
+            };
+            const service = new ColaboradorService(mockColaboradorRepo, {});
+
+            const resultado = await service.buscarConTodasLasHabilidades(['react', 'javascript']);
+
+            expect(mockColaboradorRepo.findConTodasLasHabilidades).toHaveBeenCalledWith(['react', 'javascript']);
+            expect(resultado).toEqual(compatibles);
         });
     });
 

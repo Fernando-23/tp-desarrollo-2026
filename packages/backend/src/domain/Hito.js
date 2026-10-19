@@ -1,32 +1,35 @@
-import { randomUUID } from "node:crypto";
+
 import { DomainError } from "./errors/DomainError.js";
+import { Proyecto } from "./Proyecto.js";
+import { randomUUID } from "node:crypto";
 
 export class Hito {
     constructor({
-        id = randomUUID(),
-        descripcion,
-        porcentajeConcrecion,
+        id,
         fecha = new Date(),
+        porcentajeConcrecion = 0,
+        descripcion,
         proyecto
     }) {
-        if (!proyecto?.id) {
-            throw new DomainError("El hito debe pertenecer a un proyecto");
+        if (!descripcion) {
+            throw new DomainError("El hito debe tener una descripcion");
         }
 
-        this.id = id;
-        this.proyecto = proyecto;
+        if (!proyecto || !(proyecto instanceof Proyecto)) {
+            throw new DomainError("El proyecto debe ser una instancia de Proyecto");
+        }
 
-        this.actualizarDescripcion(descripcion);
-        this.actualizarPorcentaje(porcentajeConcrecion);
-        this.actualizarFecha(fecha);
+        this.id = id ?? randomUUID();
+        this.fecha = fecha;
+        this.porcentajeConcrecion = porcentajeConcrecion;
+        this.descripcion = descripcion;
+        this.proyecto = proyecto;
     }
 
     actualizarDescripcion(nuevaDescripcion) {
         if (typeof nuevaDescripcion !== "string" ||
             nuevaDescripcion.trim().length < 3) {
-            throw new DomainError(
-                "La descripción debe tener al menos 3 caracteres"
-            );
+            throw new DomainError("La descripción debe tener al menos 3 caracteres");
         }
 
         this.descripcion = nuevaDescripcion.trim();
@@ -36,9 +39,7 @@ export class Hito {
         if (!Number.isInteger(nuevoPorcentaje) ||
             nuevoPorcentaje < 0 ||
             nuevoPorcentaje > 100) {
-            throw new DomainError(
-                "El porcentaje debe ser un entero entre 0 y 100"
-            );
+            throw new DomainError("El porcentaje debe ser un entero entre 0 y 100");
         }
 
         this.porcentajeConcrecion = nuevoPorcentaje;
