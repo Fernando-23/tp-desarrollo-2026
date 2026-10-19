@@ -1,3 +1,4 @@
+
 import express from "express";
 import { crearProyectoRoutes } from "./ProyectoRoutes.js";
 import { crearColaboradorRoutes } from "./ColaboradorRoutes.js";
@@ -5,10 +6,11 @@ import { crearColaboracionRoutes } from "./ColaboracionRoutes.js";
 import { crearHealthRoutes } from "./HealthRoutes.js";
 import { crearColectivoRoutes } from "./ColectivoRoutes.js";
 import { crearHabilidadRoutes } from "./HabilidadRoutes.js";
+import { crearLogroRoutes } from "./LogroRoutes.js";
 import { crearNotificacionRoutes, crearNotificacionesRecibidasRoutes } from "./NotificacionRoutes.js";
 import { crearPerfilRoutes } from "./PerfilRoutes.js";
 
-// Resto de archivos Routes 
+// Resto de archivos Routes
 
 export const crearRoutes = (services) => {
     const router = express.Router({ mergeParams: true });
@@ -21,7 +23,8 @@ export const crearRoutes = (services) => {
     router.use("/colectivos", crearColectivoRoutes(services.colectivoService));
     router.use("/colectivos/:colectivoId/notificaciones", crearNotificacionRoutes(services.notificacionService));
     router.use("/habilidades", crearHabilidadRoutes(services.habilidadService));
+    router.use("/proyectos/:id/logros", crearLogroRoutes(services.logroService));
     router.use("/proyectos/:proyectoId/perfiles", crearPerfilRoutes(services.perfilService));
-    
+
     return router;
 };
