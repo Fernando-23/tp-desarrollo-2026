@@ -1,23 +1,35 @@
+const mapearHabilidad = (habilidad) => habilidad.codigo;
+
 export class ProyectoDTO {
     constructor(proyecto) {
         this.id = proyecto.id;
         this.titulo = proyecto.titulo;
         this.descripcion = proyecto.descripcion;
-        this.unidadCompromiso = proyecto.unidadCompromiso;
-        this.cantidadHoras = proyecto.cantidadHoras;
-        this.modalidadesColaboracion = proyecto.modalidadesColaboracion;
         this.estado = proyecto.estado;
         this.fechaAlta = proyecto.fechaAlta;
+        this.fechaLimite = proyecto.fechaLimite;
         this.fechaCierre = proyecto.fechaCierre;
+        this.enlaceSistemaEnFuncionamiento = proyecto.enlaceSistemaEnFuncionamiento;
+        this.enlaceCodigoFuente = proyecto.enlaceCodigoFuente;
 
         this.colectivo = proyecto.colectivo?.nombre || proyecto.colectivo?.id;
-        this.habilidadesRequeridas = proyecto.habilidadesRequeridas?.map(h => h.titulo || h) || [];
-        
-        // Mapeamos las colaboraciones a su propio DTO para evitar recursion
+
+        this.perfiles = proyecto.perfiles?.map((perfil) => ({
+            id: perfil.id,
+            nombre: perfil.nombre,
+            descripcion: perfil.descripcion,
+            unidadCompromiso: perfil.unidadCompromiso,
+            cantidadHoras: perfil.cantidadHoras,
+            modalidadesColaboracion: perfil.modalidadesColaboracion,
+            habilidadesRequeridas: perfil.habilidadesRequeridas.map(mapearHabilidad),
+            habilidadesOpcionales: perfil.habilidadesOpcionales.map(mapearHabilidad),
+        })) ?? [];
+
         this.colaboraciones = proyecto.colaboraciones?.map(c => ({
             id: c.id,
             fechaInscripcion: c.fechaInscripcion,
-            personaId: c.personaId
+            esAnonima: c.esAnonima,
+            personaId: c.esAnonima ? null : (c.personaColaboradora?.id ?? c.personaColaboradora)
         })) || [];
     }
 }

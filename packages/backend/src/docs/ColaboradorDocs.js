@@ -6,6 +6,7 @@ import { personaColaboradoraSchema, actualizarColaboradorSchema } from '../schem
 const cuentaSchemaDoc = registry.register('Cuenta', cuentaSchema);
 const personaColaboradoraSchemaDoc = registry.register('PersonaColaboradora', personaColaboradoraSchema);
 const actualizarColaboradorSchemaDoc = registry.register('ActualizarColaborador', actualizarColaboradorSchema);
+const personaPublicaSchemaDoc = registry.register('PersonaColaboradoraPublica', personaColaboradoraSchema.omit({ mediosDeContacto: true }));
 
 // Colaborador 
 registry.registerPath({
@@ -15,7 +16,8 @@ registry.registerPath({
     request: { body: { content: { 'application/json': { schema: personaColaboradoraSchemaDoc } } } },
     responses: { 
         201: { description: 'Persona colaboradora creada exitosamente' },
-        400: { description: 'Datos de identificación faltantes o inválidos' }
+        400: { description: 'Datos de identificación o contacto inválidos' },
+        409: { description: 'Medio de contacto duplicado' }
     }
 });
 
@@ -27,7 +29,7 @@ registry.registerPath({
     responses: { 
         200: { 
             description: 'Persona colaboradora encontrada',
-            content: { 'application/json': { schema: personaColaboradoraSchemaDoc } }
+            content: { 'application/json': { schema: personaPublicaSchemaDoc } }
         },
         404: { description: 'Persona colaboradora no encontrada' }
     }
@@ -40,7 +42,7 @@ registry.registerPath({
     responses: { 
         200: { 
             description: 'Lista de colaboradores devuelta con éxito',
-            content: { 'application/json': { schema: z.array(personaColaboradoraSchemaDoc) } }
+            content: { 'application/json': { schema: z.array(personaPublicaSchemaDoc) } }
         }
     }
 });
@@ -48,7 +50,8 @@ registry.registerPath({
 registry.registerPath({
     method: 'patch',
     path: '/api/colaboradores/{id}',
-    summary: 'Actualiza parcialmente los datos de una persona colaboradora',
+    summary: 'Actualiza datos personales y/o aceptación de mensajería interna',
+    description: 'Los campos omitidos se conservan. Se pueden modificar datos personales y aceptación juntos o por separado. Una solicitud inválida no deja cambios parciales. Los medios de contacto se gestionan mediante sus propias rutas.',
     request: { 
         params: z.object({ id: z.string() }),
         body: { content: { 'application/json': { schema: actualizarColaboradorSchemaDoc } } } 

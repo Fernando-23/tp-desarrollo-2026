@@ -1,6 +1,8 @@
-import { proyectoSchema } from "../schemas/proyectoSchema.js";
-import { NotFoundError } from "../domain/errors/NotFoundError.js"; // ajusta el path real
+import { proyectoSchema } from "../schemas/ProyectoSchema.js";
+import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js"
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
+import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js"
+import { ValidationError } from "../domain/errors/ValidationError.js";
 
 export class ProyectoController {
     constructor(proyectoService) {
@@ -9,44 +11,42 @@ export class ProyectoController {
 
     crear = async (req, res) => {
         const validacion = proyectoSchema.safeParse(req.body);
-        if (!validacion.success) {
-            return res.status(400).json({ errores: validacion.error.issues });
-        }
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
-        try {
-            const proyecto = await this.proyectoService.crearProyecto(validacion.data);
-            res.status(201).json(ProyectoMapper.toDto(proyecto));
-        } catch (error) {
-            res.status(400).json({ error: error.message });
-        }
+        const proyecto = await this.proyectoService.crearProyecto(validacion.data);
+        res.status(201).json(ProyectoMapper.toDto(proyecto));
     };
 
     cerrar = async (req, res) => {
-        try {
-            const proyecto = await this.proyectoService.cerrarProyecto(req.params.id);
-            res.status(200).json(ProyectoMapper.toDto(proyecto));
-        } catch (error) {
-            const status = error instanceof NotFoundError ? 404 : 400;
-            res.status(status).json({ error: error.message });
-        }
+        const proyecto = await this.proyectoService.cerrarProyecto(req.params.id);
+        res.status(200).json(ProyectoMapper.toDto(proyecto));
     };
 
     obtenerTodos = async (req, res) => {
-        try {
-            const proyectos = await this.proyectoService.obtenerTodosLosProyectos();
-            res.status(200).json(ProyectoMapper.toDtoList(proyectos));
-        } catch (error) {
-            res.status(500).json({ error: error.message });
-        }
+        const proyectos = await this.proyectoService.obtenerTodosConColaboraciones();
+        res.status(200).json(ProyectoMapper.toDtoList(proyectos));
     };
 
     obtenerPorId = async (req, res) => {
-        try {
-            const proyecto = await this.proyectoService.obtenerProyectoPorId(req.params.id);
-            res.status(200).json(ProyectoMapper.toDto(proyecto));
-        } catch (error) {
-            const status = error instanceof NotFoundError ? 404 : 400;
-            res.status(status).json({ error: error.message });
-        }
+        const proyecto = await this.proyectoService.obtenerProyectoConColaboraciones(req.params.id);
+        res.status(200).json(ProyectoMapper.toDto(proyecto));
     };
+
+    buscarPorHabilidadesDeColaborador = async (req, res) => {
+        const validacion = busquedaProyectoSchema.safeParse(req.query);
+        if (!validacion.success) 
+            throw new ValidationError(validacion.error.issues);
+
+        const proyectos = await this.proyectoService.buscarPorHabilidadesDeColaborador(validacion.data.colaboradorId);
+        res.status(200).json(ProyectoMapper.toDtoList(proyectos));
+    };
+
+    buscarPorPerfilDeProyecto = async (req,res)=>{
+        const proyectoId = req.params.id;
+        const perfilId = req.params.perfilId;
+
+        const potencialesColaboradores = await this.proyectoService.buscarPorPerfilDeProyecto(proyectoId,perfilId);
+
+        res.status(200).json(ColaboradorMapper.toDtoList(potencialesColaboradores));
+    }
 }
