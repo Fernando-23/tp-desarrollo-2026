@@ -3,12 +3,24 @@ import {DomainError} from './errors/DomainError.js';
 import {ProyectoCerradoError,ProyectoFechaLimiteInvalidaError,ProyectoMissingFieldError} from './errors/ProyectoErrors.js';
 import {EstadoProyecto} from './enums/EstadoProyecto.js';
 import { randomUUID } from "node:crypto";
+import { types } from "node:util";
 import { Colectivo } from './Colectivo.js';
 import { Perfil } from './Perfil.js';
 import { Hito } from './Hito.js';
 import { Colaboracion } from './Colaboracion.js';
 import { HabilidadNoCumpleError } from './errors/HabilidadNoCumpleError.js';
 import { PerfilNotFoundError } from '../domain/errors/PerfilErrors.js';
+
+const validarBusqueda = (busquedaAbierta, busquedaAbiertaHasta) => {
+  if (typeof busquedaAbierta !== "boolean") throw new DomainError("La búsqueda abierta debe ser un boolean");
+  if (busquedaAbiertaHasta === null) return null;
+
+  const fecha = typeof busquedaAbiertaHasta === "string" ? new Date(busquedaAbiertaHasta) : busquedaAbiertaHasta;
+  if (!types.isDate(fecha) || Number.isNaN(fecha.getTime())) {
+    throw new DomainError("La fecha de fin de búsqueda debe ser válida");
+  }
+  return fecha;
+};
 
 export class Proyecto {
   constructor({
@@ -17,6 +29,8 @@ export class Proyecto {
     descripcion,
     colectivo,
     fechaLimite,
+    busquedaAbierta = true,
+    busquedaAbiertaHasta = null,
     enlaceSistemaEnFuncionamiento,
     enlaceCodigoFuente,
     perfiles = [],
@@ -35,13 +49,23 @@ export class Proyecto {
       throw new ProyectoFechaLimiteInvalidaError();
     }
 
+    const fechaFinBusqueda = validarBusqueda(busquedaAbierta, busquedaAbiertaHasta);
+
     this.id = id ?? randomUUID();
     this.titulo = titulo;
     this.descripcion = descripcion;
     this.estado = EstadoProyecto.PUBLICADO;
     this.fechaAlta = new Date();
+
+    // FechaLimite es lo mismo que BusquedaAbiertaHasta?
+    // No tiene funcionalidad, se podria eliminar
     this.fechaLimite = fechaLimiteInstancia;
+
     this.fechaCierre = null;
+    this.busquedaAbierta = busquedaAbierta;
+
+    // Si es NULL es porque no tiene limite de fecha
+    this.busquedaAbiertaHasta = fechaFinBusqueda;
     this.enlaceSistemaEnFuncionamiento = enlaceSistemaEnFuncionamiento;
     this.enlaceCodigoFuente = enlaceCodigoFuente;
     this.colectivo = colectivo;
@@ -52,6 +76,11 @@ export class Proyecto {
 
   estaCerrado() {
     return this.estado === EstadoProyecto.CERRADO;
+  }
+
+  estaBusquedaAbierta(ahora = new Date()) {
+    return !this.estaCerrado() && this.busquedaAbierta &&
+      (this.busquedaAbiertaHasta === null || ahora < this.busquedaAbiertaHasta);
   }
   
   anotarColaborador(personaColaboradora, { esAnonima = false } = {}) {
@@ -113,11 +142,15 @@ admiteA(personaColaboradora) {
   }
 
   static reconstruir({ id, titulo, descripcion, colectivo, estado, fechaAlta, fechaLimite,
-                      fechaCierre, enlaceSistemaEnFuncionamiento, enlaceCodigoFuente }) {
+                      fechaCierre, enlaceSistemaEnFuncionamiento, enlaceCodigoFuente,
+                      busquedaAbierta, busquedaAbiertaHasta }) {
+    const fechaFinBusqueda = validarBusqueda(busquedaAbierta, busquedaAbiertaHasta);
     const proyecto = Object.create(Proyecto.prototype);
     Object.assign(proyecto, {
       id, titulo, descripcion, colectivo, estado, fechaAlta, fechaLimite, fechaCierre,
       enlaceSistemaEnFuncionamiento, enlaceCodigoFuente,
+      busquedaAbierta,
+      busquedaAbiertaHasta: fechaFinBusqueda,
       perfiles: [],
       colaboraciones: [],
       hitos: [],

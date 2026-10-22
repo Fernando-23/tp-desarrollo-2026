@@ -115,6 +115,104 @@ describe("Proyecto", () => {
     })
   })
 
+  describe("configuración de búsqueda", () => {
+    it("abre la búsqueda por defecto sin vencimiento", () => {
+      const proyecto = new Proyecto(datosValidos())
+
+      expect(proyecto.busquedaAbierta).toBe(true)
+      expect(proyecto.busquedaAbiertaHasta).toBeNull()
+      expect(proyecto.estaBusquedaAbierta()).toBe(true)
+    })
+
+    it.each([null, 1, "true"])("rechaza busquedaAbierta inválida: %p", busquedaAbierta => {
+      expect(() => new Proyecto(datosValidos({ busquedaAbierta }))).toThrow(DomainError)
+    })
+
+    it.each([new Date(NaN), "fecha-inválida", "", false, 0, {}])("rechaza un vencimiento inválido: %p", busquedaAbiertaHasta => {
+      expect(() => new Proyecto(datosValidos({ busquedaAbiertaHasta }))).toThrow(DomainError)
+    })
+
+    it("admite fechas y convierte fechas de texto", () => {
+      const fecha = new Date("2030-06-01T12:00:00.000Z")
+      const conFecha = new Proyecto(datosValidos({ busquedaAbiertaHasta: fecha }))
+      const conTexto = new Proyecto(datosValidos({ busquedaAbiertaHasta: fecha.toISOString() }))
+
+      expect(conFecha.busquedaAbiertaHasta).toEqual(fecha)
+      expect(conTexto.busquedaAbiertaHasta).toEqual(fecha)
+    })
+
+    it("mantiene cerrada una búsqueda deshabilitada aunque no haya vencido", () => {
+      const proyecto = new Proyecto(datosValidos({
+        busquedaAbierta: false, busquedaAbiertaHasta: new Date("2030-06-01"),
+      }))
+
+      expect(proyecto.estaBusquedaAbierta(new Date("2030-05-01"))).toBe(false)
+    })
+
+    it("considera vencida la búsqueda desde el instante límite sin cerrar el proyecto", () => {
+      const fecha = new Date("2030-06-01T12:00:00.000Z")
+      const proyecto = new Proyecto(datosValidos({ busquedaAbiertaHasta: fecha }))
+
+      expect(proyecto.estaBusquedaAbierta(new Date(fecha.getTime() - 1))).toBe(true)
+      expect(proyecto.estaBusquedaAbierta(fecha)).toBe(false)
+      expect(proyecto.estaBusquedaAbierta(new Date(fecha.getTime() + 1))).toBe(false)
+      expect(proyecto.estaCerrado()).toBe(false)
+    })
+
+    it("considera cerrada la búsqueda cuando se cierra el proyecto", () => {
+      const proyecto = new Proyecto(datosValidos())
+      proyecto.cerrar()
+
+      expect(proyecto.estaBusquedaAbierta()).toBe(false)
+    })
+  })
+
+  describe("reconstrucción de la búsqueda", () => {
+    it("reconstruye una búsqueda abierta sin vencimiento", () => {
+      const proyecto = Proyecto.reconstruir({
+        ...datosValidos(), estado: EstadoProyecto.PUBLICADO,
+        busquedaAbierta: true, busquedaAbiertaHasta: null,
+      })
+
+      expect(proyecto.busquedaAbierta).toBe(true)
+      expect(proyecto.busquedaAbiertaHasta).toBeNull()
+      expect(proyecto.estaBusquedaAbierta()).toBe(true)
+    })
+
+    it("conserva una búsqueda deshabilitada y su vencimiento", () => {
+      const fecha = new Date("2030-06-01")
+      const proyecto = Proyecto.reconstruir({
+        ...datosValidos(), estado: EstadoProyecto.PUBLICADO,
+        busquedaAbierta: false, busquedaAbiertaHasta: fecha,
+      })
+
+      expect(proyecto.busquedaAbierta).toBe(false)
+      expect(proyecto.busquedaAbiertaHasta).toEqual(fecha)
+      expect(proyecto.estaBusquedaAbierta(new Date("2030-05-01"))).toBe(false)
+    })
+
+    it("recupera proyectos con búsqueda y fecha límite vencidas", () => {
+      const fechaLimite = new Date("2020-01-01")
+      const proyecto = Proyecto.reconstruir({
+        ...datosValidos(), estado: EstadoProyecto.PUBLICADO, fechaLimite,
+        busquedaAbierta: true, busquedaAbiertaHasta: "2020-02-01T00:00:00.000Z",
+      })
+
+      expect(proyecto.fechaLimite).toEqual(fechaLimite)
+      expect(proyecto.busquedaAbiertaHasta).toEqual(new Date("2020-02-01T00:00:00.000Z"))
+      expect(proyecto.estaBusquedaAbierta(new Date("2020-03-01"))).toBe(false)
+    })
+
+    it("mantiene cerrada la búsqueda de un proyecto reconstruido como cerrado", () => {
+      const proyecto = Proyecto.reconstruir({
+        ...datosValidos(), estado: EstadoProyecto.CERRADO,
+        busquedaAbierta: true, busquedaAbiertaHasta: null,
+      })
+
+      expect(proyecto.estaBusquedaAbierta()).toBe(false)
+    })
+  })
+
   describe("estaCerrado", () => {
     it("devuelve false para un proyecto recién creado", () => {
       const proyecto = new Proyecto(datosValidos())

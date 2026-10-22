@@ -4,7 +4,7 @@ import { perfilSchema, actualizarPerfilSchema } from "../schemas/PerfilSchema.js
 
 const perfilCreacionDoc = registry.register("PerfilCreacion", perfilSchema);
 const perfilActualizacionDoc = registry.register("PerfilActualizacion", actualizarPerfilSchema);
-const perfilDoc = registry.register("Perfil", perfilSchema.extend({
+const perfilDoc = registry.register("Perfil", perfilSchema.required({ limiteColaboraciones: true }).extend({
   id: z.string().openapi({ example: "204835a7-d364-421f-8a65-ac2ec1ceaac9" }),
   proyectoId: z.string().openapi({ description: "ID del proyecto al que pertenece el perfil" }),
 }));

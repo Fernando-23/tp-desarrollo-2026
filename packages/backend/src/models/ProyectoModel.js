@@ -28,6 +28,14 @@ const perfilSchema = new mongoose.Schema(
     cantidadHoras: { 
         type: Number,
         required: true },
+    limiteColaboraciones: {
+        type: Number,
+        default: null,
+        min: 1,
+        validate: {
+            validator: valor => valor === null || Number.isInteger(valor),
+            message: "El límite de colaboraciones debe ser un entero positivo o null",
+        } },
     modalidadesColaboracion: [{ type: String }],
     habilidadesRequeridas: [{ type: String }],   
     habilidadesOpcionales: [{ type: String }], 
@@ -57,6 +65,12 @@ const proyectoSchema = new mongoose.Schema(
         type: Date, 
         required: true },
     fechaCierre: {
+        type: Date,
+        default: null },
+    busquedaAbierta: {
+        type: Boolean,
+        required: true },
+    busquedaAbiertaHasta: {
         type: Date,
         default: null },
     enlaceSistemaEnFuncionamiento: { 

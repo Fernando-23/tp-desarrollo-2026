@@ -5,6 +5,7 @@ export class PerfilDTO{
     this.descripcion = perfil.descripcion;
     this.unidadCompromiso = perfil.unidadCompromiso;
     this.cantidadHoras = perfil.cantidadHoras;
+    this.limiteColaboraciones = perfil.limiteColaboraciones;
     this.modalidadesColaboracion = perfil.modalidadesColaboracion;
     this.proyectoId = perfil.proyecto.id;
     this.habilidadesRequeridas = perfil.habilidadesRequeridas.map(r => r.codigo);

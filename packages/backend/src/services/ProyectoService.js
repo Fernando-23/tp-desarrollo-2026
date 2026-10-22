@@ -27,6 +27,8 @@ export class ProyectoService {
             descripcion: datos.descripcion,
             colectivo: colectivo,
             fechaLimite: datos.fechaLimite,
+            busquedaAbierta: datos.busquedaAbierta,
+            busquedaAbiertaHasta: datos.busquedaAbiertaHasta,
             enlaceSistemaEnFuncionamiento: datos.enlaceSistemaEnFuncionamiento,
             enlaceCodigoFuente: datos.enlaceCodigoFuente,
         });

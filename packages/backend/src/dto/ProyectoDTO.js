@@ -9,6 +9,8 @@ export class ProyectoDTO {
         this.fechaAlta = proyecto.fechaAlta;
         this.fechaLimite = proyecto.fechaLimite;
         this.fechaCierre = proyecto.fechaCierre;
+        this.busquedaAbierta = proyecto.busquedaAbierta;
+        this.busquedaAbiertaHasta = proyecto.busquedaAbiertaHasta;
         this.enlaceSistemaEnFuncionamiento = proyecto.enlaceSistemaEnFuncionamiento;
         this.enlaceCodigoFuente = proyecto.enlaceCodigoFuente;
 
@@ -20,6 +22,7 @@ export class ProyectoDTO {
             descripcion: perfil.descripcion,
             unidadCompromiso: perfil.unidadCompromiso,
             cantidadHoras: perfil.cantidadHoras,
+            limiteColaboraciones: perfil.limiteColaboraciones,
             modalidadesColaboracion: perfil.modalidadesColaboracion,
             habilidadesRequeridas: perfil.habilidadesRequeridas.map(mapearHabilidad),
             habilidadesOpcionales: perfil.habilidadesOpcionales.map(mapearHabilidad),

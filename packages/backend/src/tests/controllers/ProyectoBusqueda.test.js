@@ -1,0 +1,180 @@
+import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { serialize, deserialize } from 'node:v8';
+import { ProyectoController } from '../../controllers/ProyectoController.js';
+import { PerfilController } from '../../controllers/PerfilController.js';
+import { ProyectoService } from '../../services/ProyectoService.js';
+import { PerfilService } from '../../services/PerfilService.js';
+import { ProyectoRepository } from '../../repositories/ProyectoRepository.js';
+import { PerfilRepository } from '../../repositories/PerfilRepository.js';
+import { ProyectoModel } from '../../models/ProyectoModel.js';
+import { Colectivo } from '../../domain/Colectivo.js';
+import { TipoColectivo } from '../../domain/TipoColectivo.js';
+import { Habilidad } from '../../domain/Habilidad.js';
+import { generarSwagger } from '../../config/swagger.js';
+import '../../docs/ProyectoDocs.js';
+import '../../docs/PerfilDocs.js';
+
+const copiar = dato => deserialize(serialize(dato));
+const datosPerfil = {
+    nombre: 'Frontend', descripcion: 'Desarrollo de interfaces',
+    unidadCompromiso: 'HORAS_MENSUALES', cantidadHoras: 10,
+    modalidadesColaboracion: ['GRATUITA'], habilidadesRequeridas: ['react'], habilidadesOpcionales: [],
+};
+const respuesta = () => {
+    const res = { status: jest.fn().mockReturnThis(), location: jest.fn().mockReturnThis() };
+    res.json = jest.fn(datos => {
+        res.body = JSON.parse(JSON.stringify(datos));
+        return res;
+    });
+    return res;
+};
+
+describe('Configuración de búsqueda: controllers, servicios y persistencia', () => {
+    let documentos, model, proyectos, proyectoService, proyectoController, perfilController, datosProyecto;
+
+    beforeEach(() => {
+        documentos = new Map();
+        model = {
+            updateOne: jest.fn(async ({ _id }, { $set }) => {
+                const doc = new ProyectoModel({ _id, ...$set });
+                await doc.validate();
+                documentos.set(_id, copiar(doc.toObject()));
+            }),
+            findById: id => ({ lean: async () => copiar(documentos.get(id) ?? null) }),
+            find: () => ({ lean: async () => copiar([...documentos.values()]) }),
+        };
+        const colectivo = new Colectivo({ nombre: 'Colectivo', descripcion: 'Prueba', tipo: new TipoColectivo({ nombre: 'ong' }) });
+        const habilidad = new Habilidad({ titulo: 'React', codigo: 'react', descripcion: 'Interfaces' });
+        const habilidades = { buscarPorCodigo: async () => habilidad };
+        proyectos = new ProyectoRepository({ findById: async () => colectivo }, habilidades, model);
+        proyectoService = new ProyectoService(proyectos, { obtenerColectivoPorId: async () => colectivo }, habilidades, null,
+            { findResumenByProyectoIds: async () => [] });
+        proyectoController = new ProyectoController(proyectoService);
+        perfilController = new PerfilController(new PerfilService(new PerfilRepository(proyectos), proyectoService, habilidades));
+        datosProyecto = {
+            titulo: 'Proyecto', descripcion: 'Proyecto de prueba', colectivoId: colectivo.id,
+            fechaLimite: new Date(Date.now() + 86400000).toISOString(),
+            enlaceSistemaEnFuncionamiento: 'https://example.com', enlaceCodigoFuente: 'https://github.com/example/repo',
+            perfiles: [datosPerfil],
+        };
+    });
+
+    const crear = async (controller, datos) => {
+        const res = respuesta();
+        await controller.crear({ body: datos }, res);
+        return res;
+    };
+
+    test('crea, guarda y consulta búsqueda deshabilitada, vencimiento y cupos independientes por perfil', async () => {
+        const fecha = '2030-06-01T12:00:00.000Z';
+        const creado = await crear(proyectoController, {
+            ...datosProyecto, busquedaAbierta: false, busquedaAbiertaHasta: fecha,
+            perfiles: [{ ...datosPerfil, limiteColaboraciones: 2 }, { ...datosPerfil, limiteColaboraciones: 5 }],
+        });
+        expect(creado.status).toHaveBeenCalledWith(201);
+        const documento = documentos.get(creado.body.id);
+        expect(documento.busquedaAbierta).toBe(false);
+        expect(documento.busquedaAbiertaHasta).toEqual(new Date(fecha));
+        expect(documento.perfiles.map(p => p.limiteColaboraciones)).toEqual([2, 5]);
+
+        const consultado = respuesta();
+        await proyectoController.obtenerPorId({ params: { id: creado.body.id } }, consultado);
+        expect(consultado.body).toMatchObject({ busquedaAbierta: false, busquedaAbiertaHasta: fecha });
+        expect(consultado.body.perfiles.map(p => p.limiteColaboraciones)).toEqual([2, 5]);
+        expect((await proyectos.findById(creado.body.id)).estaBusquedaAbierta(new Date('2030-05-01'))).toBe(false);
+    });
+
+    test('resuelve campos omitidos en el alta y guarda explícitamente sus valores', async () => {
+        const creado = await crear(proyectoController, datosProyecto);
+        expect(creado.body).toMatchObject({ busquedaAbierta: true, busquedaAbiertaHasta: null });
+        expect(creado.body.perfiles[0].limiteColaboraciones).toBeNull();
+        expect(documentos.get(creado.body.id)).toMatchObject({ busquedaAbierta: true, busquedaAbiertaHasta: null });
+        expect(documentos.get(creado.body.id).perfiles[0].limiteColaboraciones).toBeNull();
+    });
+
+    test('admite null y una fecha ya vencida sin confundirla con fechaLimite', async () => {
+        const sinVencimiento = await crear(proyectoController, { ...datosProyecto, busquedaAbiertaHasta: null });
+        expect(sinVencimiento.body.busquedaAbiertaHasta).toBeNull();
+        const vencido = await crear(proyectoController, { ...datosProyecto, busquedaAbiertaHasta: '2020-01-01T00:00:00.000Z' });
+        const recuperado = await proyectos.findById(vencido.body.id);
+        expect(recuperado.fechaLimite).toEqual(new Date(datosProyecto.fechaLimite));
+        expect(recuperado.estaBusquedaAbierta()).toBe(false);
+    });
+
+    test.each([
+        { busquedaAbierta: 'false' }, { busquedaAbierta: null },
+        { busquedaAbiertaHasta: false }, { busquedaAbiertaHasta: 0 },
+        { busquedaAbiertaHasta: '' }, { busquedaAbiertaHasta: '2026-02-30T12:00:00.000Z' },
+    ])('rechaza configuración HTTP inválida sin guardar: %p', async campos => {
+        await expect(crear(proyectoController, { ...datosProyecto, ...campos })).rejects.toMatchObject({ statusCode: 400 });
+        expect(model.updateOne).not.toHaveBeenCalled();
+    });
+
+    test('normaliza una fecha con offset al devolver JSON', async () => {
+        const creado = await crear(proyectoController, { ...datosProyecto, busquedaAbiertaHasta: '2030-06-01T09:00:00-03:00' });
+        expect(creado.body.busquedaAbiertaHasta).toBe('2030-06-01T12:00:00.000Z');
+    });
+
+    test('crea un perfil individual y modifica, conserva y quita su límite por PATCH', async () => {
+        const creado = await crear(proyectoController, datosProyecto);
+        const params = { proyectoId: creado.body.id };
+        const res = respuesta();
+        await perfilController.crear({ params, body: { ...datosPerfil, limiteColaboraciones: 3 }, baseUrl: `/api/proyectos/${creado.body.id}/perfiles` }, res);
+        expect(res.status).toHaveBeenCalledWith(201);
+        expect(res.body.limiteColaboraciones).toBe(3);
+        params.perfilId = res.body.id;
+        for (const [body, limite] of [
+            [{ limiteColaboraciones: 4 }, 4], [{ nombre: 'Otro nombre' }, 4], [{ limiteColaboraciones: null }, null],
+        ]) {
+            const actualizado = respuesta();
+            await perfilController.actualizar({ params, body }, actualizado);
+            expect(actualizado.body.limiteColaboraciones).toBe(limite);
+            const consultado = respuesta();
+            await perfilController.obtenerPorId({ params }, consultado);
+            expect(consultado.body.limiteColaboraciones).toBe(limite);
+        }
+    });
+
+    test.each([0, -1, 1.5, '2', false])('rechaza límites inválidos en alta anidada, individual y PATCH: %p', async limiteColaboraciones => {
+        const creado = await crear(proyectoController, datosProyecto);
+        const params = { proyectoId: creado.body.id, perfilId: creado.body.perfiles[0].id };
+        const antes = copiar(documentos.get(creado.body.id));
+        await expect(crear(proyectoController, {
+            ...datosProyecto, perfiles: [{ ...datosPerfil, limiteColaboraciones }],
+        })).rejects.toMatchObject({ statusCode: 400 });
+        await expect(perfilController.crear({ params, body: { ...datosPerfil, limiteColaboraciones } }, respuesta()))
+            .rejects.toMatchObject({ statusCode: 400 });
+        await expect(perfilController.actualizar({ params, body: { limiteColaboraciones } }, respuesta()))
+            .rejects.toMatchObject({ statusCode: 400 });
+        expect(documentos.get(creado.body.id)).toEqual(antes);
+    });
+
+    test('editar perfiles y cerrar el proyecto conserva la búsqueda, los límites y los hitos', async () => {
+        const fecha = '2030-06-01T12:00:00.000Z';
+        const creado = await crear(proyectoController, {
+            ...datosProyecto, busquedaAbierta: false, busquedaAbiertaHasta: fecha,
+            perfiles: [{ ...datosPerfil, limiteColaboraciones: 2 }],
+        });
+        const documento = documentos.get(creado.body.id);
+        documento.hitos = [{ _id: 'hito-1', descripcion: 'Primera entrega', porcentajeConcrecion: 25, fecha: new Date() }];
+        const params = { proyectoId: creado.body.id, perfilId: creado.body.perfiles[0].id };
+        await perfilController.actualizar({ params, body: { nombre: 'Perfil editado' } }, respuesta());
+        const cerrado = respuesta();
+        await proyectoController.cerrar({ params: { id: creado.body.id } }, cerrado);
+        const recuperado = await proyectos.findById(creado.body.id);
+        expect(cerrado.body).toMatchObject({ estado: 'CERRADO', busquedaAbierta: false, busquedaAbiertaHasta: fecha });
+        expect(recuperado.estaBusquedaAbierta()).toBe(false);
+        expect(recuperado.perfiles[0].limiteColaboraciones).toBe(2);
+        expect(recuperado.hitos[0].porcentajeConcrecion).toBe(25);
+        expect(recuperado.fechaLimite).toEqual(new Date(datosProyecto.fechaLimite));
+    });
+
+    test('Swagger documenta campos opcionales de entrada y explícitos en las respuestas', () => {
+        const schemas = generarSwagger().components.schemas;
+        expect(schemas.Proyecto.required).not.toContain('busquedaAbierta');
+        expect(schemas.Proyecto.properties.busquedaAbiertaHasta.nullable).toBe(true);
+        expect(schemas.ProyectoRespuesta.required).toEqual(expect.arrayContaining(['busquedaAbierta', 'busquedaAbiertaHasta']));
+        expect(schemas.Perfil.required).toContain('limiteColaboraciones');
+        expect(schemas.PerfilActualizacion.required ?? []).not.toContain('limiteColaboraciones');
+    });
+});

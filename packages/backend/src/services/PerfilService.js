@@ -36,6 +36,7 @@ export class PerfilService {
       descripcion: datos.descripcion,
       unidadCompromiso: datos.unidadCompromiso,
       cantidadHoras: datos.cantidadHoras,
+      limiteColaboraciones: datos.limiteColaboraciones,
       modalidadesColaboracion: datos.modalidadesColaboracion,
       habilidadesRequeridas: habilidadesRequeridas,
       habilidadesOpcionales: habilidadesOpcionales,

@@ -5,7 +5,7 @@ import { UnidadCompromiso } from "./enums/UnidadCompromiso.js";
 import { Habilidad } from "./Habilidad.js";
 import { Proyecto } from "./Proyecto.js";
 
-const validarDatos = ({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas, habilidadesOpcionales }) => {
+const validarDatos = ({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas, habilidadesOpcionales, limiteColaboraciones }) => {
   if (!nombre) throw new DomainError("El perfil debe tener un nombre");
   if (!descripcion) throw new DomainError("El perfil debe tener una descripcion");
 
@@ -15,14 +15,18 @@ const validarDatos = ({ nombre, descripcion, unidadCompromiso, cantidadHoras, mo
 
   if (!Number.isInteger(cantidadHoras) || cantidadHoras <= 0) throw new DomainError("La cantidad de horas debe ser un entero positivo");
 
+  if (limiteColaboraciones !== null && (!Number.isInteger(limiteColaboraciones) || limiteColaboraciones <= 0)) throw new DomainError("El límite de colaboraciones debe ser un entero positivo o null");
+
   if (!Array.isArray(habilidadesRequeridas) || habilidadesRequeridas.length === 0) throw new DomainError("El perfil debe tener al menos una habilidad requerida");
   if (!Array.isArray(habilidadesOpcionales)) throw new DomainError("Las habilidades opcionales deben ser una lista");
 };
+
 const aHabilidad = h => (h instanceof Habilidad ? h : new Habilidad(h));
 
 export class Perfil {
-  constructor({ id, nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas = [], habilidadesOpcionales = [], proyecto }) {
-    validarDatos({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas, habilidadesOpcionales });
+  constructor({ id, nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas = [], habilidadesOpcionales = [], limiteColaboraciones = null, proyecto }) {
+
+    validarDatos({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas, habilidadesOpcionales, limiteColaboraciones });
 
     if (!(proyecto instanceof Proyecto)) throw new DomainError("El proyecto debe ser una instancia de Proyecto");
 
@@ -31,6 +35,9 @@ export class Perfil {
     this.descripcion = descripcion;
     this.unidadCompromiso = unidadCompromiso;
     this.cantidadHoras = cantidadHoras;
+
+    // Si es NULL es porque no tiene limite
+    this.limiteColaboraciones = limiteColaboraciones;
     this.modalidadesColaboracion = modalidadesColaboracion;
     this.habilidadesRequeridas = habilidadesRequeridas.map(aHabilidad);
     this.habilidadesOpcionales = habilidadesOpcionales.map(aHabilidad);
@@ -65,6 +72,7 @@ export class Perfil {
       descripcion: datos.descripcion ?? this.descripcion,
       unidadCompromiso: datos.unidadCompromiso ?? this.unidadCompromiso,
       cantidadHoras: datos.cantidadHoras ?? this.cantidadHoras,
+      limiteColaboraciones: datos.limiteColaboraciones === undefined ? this.limiteColaboraciones : datos.limiteColaboraciones,
       modalidadesColaboracion: datos.modalidadesColaboracion ?? this.modalidadesColaboracion,
       habilidadesRequeridas: (datos.habilidadesRequeridas ?? this.habilidadesRequeridas).map(aHabilidad),
       habilidadesOpcionales: (datos.habilidadesOpcionales ?? this.habilidadesOpcionales).map(aHabilidad),

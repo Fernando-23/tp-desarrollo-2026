@@ -1,15 +1,38 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
 import { proyectoSchema } from "../schemas/ProyectoSchema.js";
+import { perfilSchema } from "../schemas/PerfilSchema.js";
 import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js";
 const proyectoSchemaDoc = registry.register("Proyecto", proyectoSchema);
+const fechaDoc = z.iso.datetime();
+const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
+    id: z.string(),
+    titulo: z.string(),
+    descripcion: z.string(),
+    estado: z.enum(["PUBLICADO", "CERRADO"]),
+    fechaAlta: fechaDoc,
+    fechaLimite: fechaDoc,
+    fechaCierre: fechaDoc.nullable(),
+    busquedaAbierta: z.boolean().openapi({ description: "Configuración de apertura. La búsqueda efectiva requiere además proyecto no cerrado y fecha de vencimiento no alcanzada." }),
+    busquedaAbiertaHasta: fechaDoc.nullable().openapi({ description: "Vencimiento de búsqueda; null indica sin vencimiento." }),
+    enlaceSistemaEnFuncionamiento: z.url(),
+    enlaceCodigoFuente: z.url(),
+    colectivo: z.string(),
+    perfiles: z.array(perfilSchema.required({ limiteColaboraciones: true }).extend({ id: z.string() })),
+    colaboraciones: z.array(z.object({
+        id: z.string(), fechaInscripcion: fechaDoc, esAnonima: z.boolean(), personaId: z.string().nullable(),
+    })),
+}));
 
 registry.registerPath({
     method: "post",
     path: "/api/proyectos",
     summary: "Crea un nuevo proyecto",
     request: { body: { content: { "application/json": { schema: proyectoSchemaDoc } } } },
-    responses: { 201: { description: "Proyecto creado" } },
+    responses: { 201: {
+        description: "Proyecto creado. Si se omiten los campos nuevos, búsqueda abierta sin vencimiento y perfiles sin límite.",
+        content: { "application/json": { schema: proyectoRespuestaDoc } },
+    } },
 });
 
 registry.registerPath({
@@ -17,7 +40,10 @@ registry.registerPath({
     path: "/api/proyectos/{id}/cierre",
     summary: "Cierra un proyecto manualmente",
     request: { params: z.object({ id: z.string() }) },
-    responses: { 200: { description: "Proyecto cerrado" } },
+    responses: { 200: {
+        description: "Proyecto cerrado; su búsqueda efectiva queda cerrada aunque busquedaAbierta conserve su configuración.",
+        content: { "application/json": { schema: proyectoRespuestaDoc } },
+    } },
 });
 
 registry.registerPath({
@@ -27,7 +53,7 @@ registry.registerPath({
     responses: {
         200: {
             description: "Array con todos los proyectos",
-            content: { "application/json": { schema: z.array(proyectoSchemaDoc) } },
+            content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
         },
     },
 });
@@ -40,7 +66,7 @@ registry.registerPath({
     responses: {
         200: {
             description: "Proyecto encontrado",
-            content: { "application/json": { schema: proyectoSchemaDoc } },
+            content: { "application/json": { schema: proyectoRespuestaDoc } },
         },
         404: { description: "Proyecto no encontrado" },
     },
@@ -54,7 +80,7 @@ registry.registerPath({
     responses: {
         200: {
             description: "Proyectos compatibles",
-            content: { "application/json": { schema: z.array(proyectoSchemaDoc) } },
+            content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
         },
         400: { description: "Falta el colaboradorId o es inválido" },
         404: { description: "Colaborador no encontrado" },

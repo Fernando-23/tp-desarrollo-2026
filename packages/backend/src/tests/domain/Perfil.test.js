@@ -164,6 +164,47 @@ describe("Perfil", () => {
     })
   })
 
+  describe("límite de colaboraciones", () => {
+    it("no limita colaboraciones cuando se omite el límite o se indica null", () => {
+      expect(new Perfil(datosValidos()).limiteColaboraciones).toBeNull()
+      expect(new Perfil({ ...datosValidos(), limiteColaboraciones: null }).limiteColaboraciones).toBeNull()
+    })
+
+    it("permite configurar un límite positivo", () => {
+      const perfil = new Perfil({ ...datosValidos(), limiteColaboraciones: 2 })
+
+      expect(perfil.limiteColaboraciones).toBe(2)
+    })
+
+    it.each([0, -1, 1.5, "2", false, NaN, Infinity])("rechaza un límite inválido al crear: %p", limiteColaboraciones => {
+      expect(() => new Perfil({ ...datosValidos(), limiteColaboraciones })).toThrow(DomainError)
+    })
+
+    it("permite modificar el límite, conservarlo al omitirlo y quitarlo con null", () => {
+      const perfil = new Perfil(datosValidos())
+
+      perfil.actualizar({ limiteColaboraciones: 2 })
+      expect(perfil.limiteColaboraciones).toBe(2)
+      perfil.actualizar({ descripcion: "Nueva descripción del perfil" })
+      expect(perfil.limiteColaboraciones).toBe(2)
+      perfil.actualizar({ limiteColaboraciones: undefined })
+      expect(perfil.limiteColaboraciones).toBe(2)
+      perfil.actualizar({ limiteColaboraciones: 3 })
+      expect(perfil.limiteColaboraciones).toBe(3)
+      perfil.actualizar({ limiteColaboraciones: null })
+      expect(perfil.limiteColaboraciones).toBeNull()
+    })
+
+    it.each([0, -1, 1.5, "2", false, NaN, Infinity])("rechaza una actualización inválida sin cambiar otros datos: %p", limiteColaboraciones => {
+      const perfil = new Perfil({ ...datosValidos(), limiteColaboraciones: 2 })
+      const nombreOriginal = perfil.nombre
+
+      expect(() => perfil.actualizar({ nombre: "Otro nombre", limiteColaboraciones })).toThrow(DomainError)
+      expect(perfil.limiteColaboraciones).toBe(2)
+      expect(perfil.nombre).toBe(nombreOriginal)
+    })
+  })
+
   describe("agregarModalidadColaboracion", () => {
     it("agrega una modalidad válida a la lista de modalidades", () => {
       const perfil = new Perfil(datosValidos())
