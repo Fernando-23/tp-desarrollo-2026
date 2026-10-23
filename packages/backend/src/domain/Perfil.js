@@ -4,6 +4,9 @@ import { ModalidadColaboracion } from "./enums/ModalidadColaboracion.js";
 import { UnidadCompromiso } from "./enums/UnidadCompromiso.js";
 import { Habilidad } from "./Habilidad.js";
 import { Proyecto } from "./Proyecto.js";
+import { Postulacion } from "./Postulacion.js";
+import { EstadoPostulacion } from "./enums/EstadoPostulacion.js";
+import { ConflictError } from "./errors/ConflictError.js";
 
 const validarDatos = ({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas, habilidadesOpcionales, limiteColaboraciones }) => {
   if (!nombre) throw new DomainError("El perfil debe tener un nombre");
@@ -42,6 +45,25 @@ export class Perfil {
     this.habilidadesRequeridas = habilidadesRequeridas.map(aHabilidad);
     this.habilidadesOpcionales = habilidadesOpcionales.map(aHabilidad);
     this.proyecto = proyecto;
+    this.postulaciones = [];
+  }
+
+  postular(personaColaboradora, { esAnonima = false } = {}) {
+    if (!this.proyecto.estaBusquedaAbierta()) {
+      throw new ConflictError("La búsqueda de postulaciones del proyecto no está abierta");
+    }
+
+    const postulacion = new Postulacion({ personaColaboradora, perfil: this, esAnonima });
+
+    this.postulaciones.push(postulacion);
+    personaColaboradora._agregarPostulacion(postulacion);
+    return postulacion;
+  }
+
+  tieneCupoDisponible() {
+    if (this.limiteColaboraciones === null) return true;
+    const aceptadas = this.postulaciones.filter(postulacion => postulacion.estado === EstadoPostulacion.ACEPTADA).length;
+    return aceptadas < this.limiteColaboraciones;
   }
 
   agregarModalidadColaboracion(nuevaModalidad) {

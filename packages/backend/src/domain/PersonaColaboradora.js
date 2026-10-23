@@ -31,6 +31,7 @@ export class PersonaColaboradora {
     this.mediosDeContacto = PersonaColaboradora.crearMediosDeContacto(mediosDeContacto)
     this.habilidades = habilidades.map(h => (h instanceof Habilidad ? h : new Habilidad(h)))
     this.colaboraciones = []
+    this.postulaciones = []
     this.notificacionesRecibidas = []
   }
 
@@ -179,6 +180,10 @@ export class PersonaColaboradora {
   // Lo invoca el Service de Colaboracion al anotar, no se usa desde afuera del dominio.
   _agregarColaboracion(colaboracion) {
     this.colaboraciones.push(colaboracion)
+  }
+
+  _agregarPostulacion(postulacion) {
+    this.postulaciones.push(postulacion)
   }
 
   encajaConPerfil(perfil) {
