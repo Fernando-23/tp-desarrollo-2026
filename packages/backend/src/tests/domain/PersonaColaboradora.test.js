@@ -48,7 +48,7 @@ describe("PersonaColaboradora", () => {
       expect(persona.pronombres).toEqual([])
       expect(persona.cuentas).toEqual([])
       expect(persona.habilidades).toEqual([])
-      expect(persona.colaboraciones).toEqual([])
+      expect(persona.postulaciones).toEqual([])
       expect(persona.mediosDeContacto).toEqual([])
       expect(persona.notificacionesRecibidas).toEqual([])
       expect(persona.presentacion).toBeNull()
@@ -251,15 +251,15 @@ describe("PersonaColaboradora", () => {
     })
   })
 
-  describe("_agregarColaboracion", () => {
-    it("agrega la colaboración a la lista interna", () => {
+  describe("_agregarPostulacion", () => {
+    it("agrega la postulación a la lista interna", () => {
       const persona = new PersonaColaboradora({ nombreFantasia: "AnaDev" })
-      const colaboracionFake = { id: "c1" }
+      const postulacionFake = { id: "c1" }
 
-      persona._agregarColaboracion(colaboracionFake)
+      persona._agregarPostulacion(postulacionFake)
 
-      expect(persona.colaboraciones).toHaveLength(1)
-      expect(persona.colaboraciones[0]).toBe(colaboracionFake)
+      expect(persona.postulaciones).toHaveLength(1)
+      expect(persona.postulaciones[0]).toBe(postulacionFake)
     })
   })
 

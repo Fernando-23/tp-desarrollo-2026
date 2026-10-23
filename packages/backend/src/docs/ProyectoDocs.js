@@ -3,6 +3,7 @@ import { registry } from "../config/swagger.js";
 import { proyectoSchema } from "../schemas/ProyectoSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
 import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js";
+import { postulacionAceptadaResponseSchema } from "../schemas/PostulacionSchema.js";
 const proyectoSchemaDoc = registry.register("Proyecto", proyectoSchema);
 const fechaDoc = z.iso.datetime();
 const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
@@ -18,9 +19,9 @@ const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
     enlaceSistemaEnFuncionamiento: z.url(),
     enlaceCodigoFuente: z.url(),
     colectivo: z.string(),
-    perfiles: z.array(perfilSchema.required({ limiteColaboraciones: true }).extend({ id: z.string() })),
-    colaboraciones: z.array(z.object({
-        id: z.string(), fechaInscripcion: fechaDoc, esAnonima: z.boolean(), personaId: z.string().nullable(),
+    perfiles: z.array(perfilSchema.required({ limiteColaboraciones: true }).extend({
+        id: z.string(),
+        postulacionesAceptadas: z.array(postulacionAceptadaResponseSchema).openapi({ description: "Participaciones del perfil; las anónimas ocultan personaId. No incluye pendientes ni rechazadas." }),
     })),
 }));
 

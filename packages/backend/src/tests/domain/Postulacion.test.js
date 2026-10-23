@@ -90,8 +90,8 @@ describe('Postulación a un perfil', () => {
     expect(perfil.postulaciones).toEqual([postulacion]);
     expect(perfil.postulaciones[0]).toBe(personaColaboradora.postulaciones[0]);
     expect(personaColaboradora.postulaciones).toHaveLength(1);
-    expect(personaColaboradora.colaboraciones).toHaveLength(0);
-    expect(perfil.proyecto.colaboraciones).toHaveLength(0);
+    expect(personaColaboradora).not.toHaveProperty("colaboraciones");
+    expect(perfil.proyecto).not.toHaveProperty("colaboraciones");
     expect(otros.perfil.postulaciones).toHaveLength(0);
     expect(otros.personaColaboradora.postulaciones).toHaveLength(0);
   });
@@ -152,7 +152,7 @@ describe('Revisión de postulaciones', () => {
     expect(postulacion.fechaRevision.getTime()).toBeLessThanOrEqual(Date.now());
     expect(personaColaboradora.postulaciones[0].estado).toBe(EstadoPostulacion.ACEPTADA);
     expect(perfil.postulaciones[0].estado).toBe(EstadoPostulacion.ACEPTADA);
-    expect(personaColaboradora.colaboraciones).toHaveLength(0);
+    expect(personaColaboradora).not.toHaveProperty("colaboraciones");
   });
 
   test('acepta hasta el límite exacto y rechaza la siguiente aceptación sin modificarla', () => {

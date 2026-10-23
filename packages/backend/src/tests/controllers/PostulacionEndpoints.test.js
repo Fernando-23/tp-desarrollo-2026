@@ -1,0 +1,364 @@
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { createServer, request } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import express from 'express';
+import { crearRoutes } from '../../routes/index.js';
+import { errorHandler } from '../../middlewares/ErrorHandler.js';
+import { PostulacionService } from '../../services/PostulacionService.js';
+import { ColaboradorService } from '../../services/ColaboradorService.js';
+import { ProyectoService } from '../../services/ProyectoService.js';
+import { PerfilService } from '../../services/PerfilService.js';
+import { PerfilRepository } from '../../repositories/PerfilRepository.js';
+import { Colectivo } from '../../domain/Colectivo.js';
+import { TipoColectivo } from '../../domain/TipoColectivo.js';
+import { Proyecto } from '../../domain/Proyecto.js';
+import { Perfil } from '../../domain/Perfil.js';
+import { PersonaColaboradora } from '../../domain/PersonaColaboradora.js';
+import { ColectivoNotFoundError } from '../../domain/errors/ColectivoErrors.js';
+import { postulacionResponseSchema } from '../../schemas/PostulacionSchema.js';
+
+describe('Endpoints de postulaciones', () => {
+    let server, colectivo, otroColectivo, perfil, primera, segunda, ajena, repository;
+    let colectivoService;
+    let personaNueva, colaboradorService;
+
+    const consultar = (method, path, body) => new Promise((resolve, reject) => {
+        const req = request({
+            hostname: '127.0.0.1', port: server.address().port, method, path,
+            headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+        }, res => {
+            let contenido = '';
+            res.setEncoding('utf8');
+            res.on('data', parte => { contenido += parte; });
+            res.on('error', reject);
+            res.on('end', () => {
+                try { resolve({ status: res.statusCode, body: res.headers['content-type']?.includes('application/json') ? JSON.parse(contenido) : contenido }); }
+                catch (error) { reject(error); }
+            });
+        });
+        req.on('error', reject);
+        req.end(body === undefined ? undefined : JSON.stringify(body));
+    });
+    const ruta = (colectivoId = colectivo.id) => `/api/colectivos/${colectivoId}/postulaciones`;
+    const rutaPersona = (personaId = personaNueva.id) => `/api/colaboradores/${personaId}/postulaciones`;
+    const datosPostulacion = () => ({ proyectoId: perfil.proyecto.id, perfilId: perfil.id });
+
+    beforeEach(async () => {
+        colectivo = new Colectivo({ nombre: 'Colectivo', descripcion: 'Prueba', tipo: new TipoColectivo({ nombre: 'ong' }) });
+        otroColectivo = new Colectivo({ nombre: 'Otro colectivo', descripcion: 'Prueba', tipo: new TipoColectivo({ nombre: 'ong' }) });
+        const colectivos = new Map([[colectivo.id, colectivo], [otroColectivo.id, otroColectivo]]);
+        colectivoService = { obtenerColectivoPorId: jest.fn(async id => {
+            if (!colectivos.has(id)) throw new ColectivoNotFoundError(id);
+            return colectivos.get(id);
+        }) };
+        const crearProyecto = propietario => {
+            const proyecto = new Proyecto({
+                titulo: 'Proyecto', descripcion: 'Proyecto de prueba', colectivo: propietario,
+                fechaLimite: new Date(Date.now() + 86400000),
+                enlaceSistemaEnFuncionamiento: 'https://example.com', enlaceCodigoFuente: 'https://github.com/example/repo',
+            });
+            proyecto.agregarPerfil(new Perfil({
+                nombre: 'Frontend', descripcion: 'Desarrollo de interfaces', proyecto, limiteColaboraciones: 1,
+                unidadCompromiso: 'HORAS_MENSUALES', cantidadHoras: 10, modalidadesColaboracion: ['GRATUITA'],
+                habilidadesRequeridas: [{ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' }],
+            }));
+            return proyecto;
+        };
+        const proyecto = crearProyecto(colectivo);
+        const otroProyecto = crearProyecto(otroColectivo);
+        perfil = proyecto.perfiles[0];
+        const crearPersona = nombre => new PersonaColaboradora({
+            nombreFantasia: nombre, nombre: 'Nombre privado', apellido: 'Apellido privado',
+            mediosDeContacto: [{ tipo: 'EMAIL', valor: 'privado@example.com' }],
+        });
+        primera = perfil.postular(crearPersona('Ana'));
+        segunda = perfil.postular(crearPersona('Beto'), { esAnonima: true });
+        ajena = otroProyecto.perfiles[0].postular(crearPersona('Carla'));
+        personaNueva = crearPersona('Dani');
+        const personas = new Map([primera.personaColaboradora, segunda.personaColaboradora, ajena.personaColaboradora, personaNueva].map(p => [p.id, p]));
+        colaboradorService = new ColaboradorService({ findById: async id => personas.get(id) ?? null });
+        jest.spyOn(colaboradorService, 'obtenerColaboradorPorId');
+        const postulaciones = new Map([primera, segunda, ajena].map(p => [p.id, p]));
+        // Los repositorios se simulan; las reglas de dominio y el servicio son reales.
+        repository = {
+            findById: jest.fn(async id => postulaciones.get(id) ?? null),
+            findByProyectoIds: jest.fn(async ids => [...postulaciones.values()].filter(p => ids.includes(p.perfil.proyecto.id))),
+            findByPersonaId: jest.fn(async id => [...postulaciones.values()].filter(p => p.personaColaboradora.id === id)),
+            cargarEnProyectos: jest.fn(async proyectos => {
+                for (const proyecto of proyectos) {
+                    for (const perfil of proyecto.perfiles) {
+                        perfil.postulaciones = [...postulaciones.values()].filter(p => p.perfil.id === perfil.id && p.perfil.proyecto.id === proyecto.id);
+                    }
+                }
+            }),
+            save: jest.fn(async p => {
+                postulaciones.set(p.id, p);
+                return p;
+            }),
+        };
+        const proyectoRepository = {
+            findAll: async () => [proyecto, otroProyecto],
+            findByColectivoId: async id => [proyecto, otroProyecto].filter(p => p.colectivo.id === id),
+            findById: async id => [proyecto, otroProyecto].find(p => p.id === id) ?? null,
+            findAbiertosParaHabilidades: async codigos => [proyecto, otroProyecto].filter(p => !p.estaCerrado() && p.perfiles.some(perfil => perfil.habilidadesRequeridas.every(h => codigos.includes(h.codigo)))),
+            save: async p => p,
+        };
+        const postulacionService = new PostulacionService(repository, proyectoRepository, colectivoService, colaboradorService);
+        const proyectoService = new ProyectoService(proyectoRepository, colectivoService, null, colaboradorService, repository);
+        const perfilService = new PerfilService(new PerfilRepository(proyectoRepository), proyectoService);
+        const app = express();
+        app.use(express.json());
+        app.use('/api', crearRoutes({ postulacionService, proyectoService, perfilService }));
+        app.use(errorHandler);
+        server = createServer(app);
+        await new Promise((resolve, reject) => {
+            server.once('error', reject);
+            server.listen(0, '127.0.0.1', resolve);
+        });
+    });
+
+    afterEach(async () => {
+        if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    });
+
+    test.each([
+        ['GET', '/api/colaboraciones'], ['GET', '/api/colaboraciones/inexistente'],
+        ['POST', '/api/colaboradores/persona/colaboraciones'], ['GET', '/api/colaboradores/persona/colaboraciones'],
+    ])('la ruta anterior %s %s ya no existe', async (method, path) => {
+        expect((await consultar(method, path)).status).toBe(404);
+    });
+
+    test('el GET de la persona lista solo participaciones aceptadas públicas', async () => {
+        const creada = await consultar('POST', rutaPersona(), datosPostulacion());
+        expect((await consultar('GET', rutaPersona())).body).toEqual([]);
+        await consultar('PATCH', `${ruta()}/${creada.body.id}/aceptacion`);
+
+        const resultado = await consultar('GET', rutaPersona());
+        expect(resultado.status).toBe(200);
+        expect(resultado.body.map(p => p.id)).toEqual([creada.body.id]);
+        expect(resultado.body[0].estado).toBe('ACEPTADA');
+    });
+
+    test('el GET de la persona excluye aceptadas anónimas, rechazadas y pendientes', async () => {
+        const anonima = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima: true });
+        await consultar('PATCH', `${ruta()}/${anonima.body.id}/aceptacion`);
+        const rechazada = await consultar('POST', rutaPersona(), datosPostulacion());
+        await consultar('PATCH', `${ruta()}/${rechazada.body.id}/rechazo`);
+        await consultar('POST', rutaPersona(), datosPostulacion());
+
+        expect(await consultar('GET', rutaPersona())).toEqual({ status: 200, body: [] });
+    });
+
+    test.each([['invalido', 400], ['ausente', 404]])('el GET de la persona informa identificador %s', async (caso, status) => {
+        expect((await consultar('GET', rutaPersona(caso === 'ausente' ? randomUUID() : caso))).status).toBe(status);
+    });
+
+    test('los GET públicos de proyecto y perfil muestran solo aceptadas desde postulaciones', async () => {
+        await consultar('PATCH', `${ruta()}/${segunda.id}/rechazo`);
+        const nueva = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima: true });
+        await consultar('PATCH', `${ruta()}/${nueva.body.id}/aceptacion`);
+        perfil.postulaciones = []; // La siguiente lectura debe reconstruir desde el repositorio.
+
+        const proyecto = await consultar('GET', `/api/proyectos/${perfil.proyecto.id}`);
+        expect(proyecto.status).toBe(200);
+        expect(proyecto.body).not.toHaveProperty('colaboraciones');
+        expect(proyecto.body.perfiles[0].postulacionesAceptadas).toEqual([
+            expect.objectContaining({ id: nueva.body.id, personaId: null, estado: 'ACEPTADA' }),
+        ]);
+        const listado = await consultar('GET', '/api/proyectos');
+        expect(listado.body.find(p => p.id === perfil.proyecto.id).perfiles[0].postulacionesAceptadas).toEqual(proyecto.body.perfiles[0].postulacionesAceptadas);
+        const individual = await consultar('GET', `/api/proyectos/${perfil.proyecto.id}/perfiles/${perfil.id}`);
+        expect(individual.body.postulacionesAceptadas).toEqual(proyecto.body.perfiles[0].postulacionesAceptadas);
+        const perfiles = await consultar('GET', `/api/proyectos/${perfil.proyecto.id}/perfiles`);
+        expect(perfiles.body[0].postulacionesAceptadas).toEqual(individual.body.postulacionesAceptadas);
+        expect(JSON.stringify(proyecto.body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+    });
+
+    test('una búsqueda compatible y el cierre del proyecto conservan sus participaciones aceptadas', async () => {
+        personaNueva.agregarHabilidad(perfil.habilidadesRequeridas[0]);
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+        const buscados = await consultar('GET', `/api/proyectos/compatibles?colaboradorId=${personaNueva.id}`);
+        expect(buscados.body.find(p => p.id === perfil.proyecto.id).perfiles[0].postulacionesAceptadas[0].id).toBe(primera.id);
+
+        const cerrado = await consultar('PATCH', `/api/proyectos/${perfil.proyecto.id}/cierre`);
+        expect(cerrado.status).toBe(200);
+        expect(cerrado.body.estado).toBe('CERRADO');
+        expect(cerrado.body.perfiles[0].postulacionesAceptadas[0].id).toBe(primera.id);
+    });
+
+    test.each([['aceptacion', 'ACEPTADA'], ['rechazo', 'RECHAZADA']])('crea una pendiente sin habilidades y permite su posterior %s por el colectivo', async (accion, estado) => {
+        expect(personaNueva.habilidades).toHaveLength(0);
+        const { status, body } = await consultar('POST', rutaPersona(), datosPostulacion());
+
+        expect(status).toBe(201);
+        expect(body).toMatchObject({
+            personaId: personaNueva.id, ...datosPostulacion(), estado: 'PENDIENTE', fechaRevision: null, esAnonima: false,
+        });
+        expect(postulacionResponseSchema.safeParse(body).success).toBe(true);
+        expect(JSON.stringify(body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+        expect(repository.save).toHaveBeenCalledTimes(1);
+        const listado = await consultar('GET', ruta());
+        expect(listado.body.find(p => p.id === body.id)).toMatchObject({ estado: 'PENDIENTE' });
+
+        const revisada = await consultar('PATCH', `${ruta()}/${body.id}/${accion}`);
+        expect(revisada.status).toBe(200);
+        expect(revisada.body).toMatchObject({ id: body.id, estado, fechaRevision: expect.any(String) });
+    });
+
+    test('permite crear una postulación anónima y oculta personaId en la respuesta', async () => {
+        const { status, body } = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima: true });
+
+        expect(status).toBe(201);
+        expect(body).toMatchObject({ esAnonima: true, personaId: null, estado: 'PENDIENTE' });
+        expect(repository.save.mock.calls[0][0].personaColaboradora.id).toBe(personaNueva.id);
+    });
+
+    test('permite postularse con el cupo completo si la búsqueda sigue abierta', async () => {
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+
+        const resultado = await consultar('POST', rutaPersona(), datosPostulacion());
+        expect(resultado.status).toBe(201);
+        expect(resultado.body.estado).toBe('PENDIENTE');
+    });
+
+    test.each([
+        ['deshabilitada', p => { p.busquedaAbierta = false; }],
+        ['vencida', p => { p.busquedaAbiertaHasta = new Date('2020-01-01'); }],
+        ['proyecto cerrado', p => { p.cerrar(); }],
+    ])('responde 409 y no guarda si la búsqueda está %s', async (_caso, configurar) => {
+        configurar(perfil.proyecto);
+
+        expect((await consultar('POST', rutaPersona(), datosPostulacion())).status).toBe(409);
+        expect(repository.save).not.toHaveBeenCalled();
+        expect(personaNueva.postulaciones).toHaveLength(0);
+    });
+
+    test.each(['persona', 'proyecto', 'perfil'])('responde 404 si no existe %s al postularse', async recurso => {
+        const body = datosPostulacion();
+        if (recurso === 'proyecto') body.proyectoId = randomUUID();
+        if (recurso === 'perfil') body.perfilId = randomUUID();
+        const path = recurso === 'persona' ? rutaPersona(randomUUID()) : rutaPersona();
+
+        expect((await consultar('POST', path, body)).status).toBe(404);
+        expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    test('responde 404 si el perfil indicado pertenece a otro proyecto', async () => {
+        const resultado = await consultar('POST', rutaPersona(), { ...datosPostulacion(), perfilId: ajena.perfil.id });
+
+        expect(resultado.status).toBe(404);
+        expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    test('valida el UUID de la persona antes de llamar al servicio', async () => {
+        expect((await consultar('POST', rutaPersona('invalido'), datosPostulacion())).status).toBe(400);
+        expect(colaboradorService.obtenerColaboradorPorId).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['proyectoId', 'invalido'], ['perfilId', 'invalido'], ['esAnonima', 'true'], ['esAnonima', null],
+        ['estado', 'ACEPTADA'], ['personaId', 'otra-persona'], ['fechaPostulacion', '2026-01-01'],
+    ])('rechaza el campo inválido o no admitido %s: %p', async (campo, valor) => {
+        const resultado = await consultar('POST', rutaPersona(), { ...datosPostulacion(), [campo]: valor });
+
+        expect(resultado.status).toBe(400);
+        expect(resultado.body).toMatchObject({ error: 'ValidationError', errores: expect.any(Array) });
+        expect(colaboradorService.obtenerColaboradorPorId).not.toHaveBeenCalled();
+        expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    test.each([undefined, {}])('rechaza un body ausente o incompleto: %p', async body => {
+        expect((await consultar('POST', rutaPersona(), body)).status).toBe(400);
+        expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    test('lista solo las postulaciones del colectivo y serializa un resumen sin datos personales ni ciclos', async () => {
+        const { status, body } = await consultar('GET', ruta());
+
+        expect(status).toBe(200);
+        expect(body.map(p => p.id)).toEqual([primera.id, segunda.id]);
+        expect(body[0]).toEqual({
+            id: primera.id, personaId: primera.personaColaboradora.id, proyectoId: perfil.proyecto.id, perfilId: perfil.id,
+            fechaPostulacion: primera.fechaPostulacion.toISOString(), fechaRevision: null, estado: 'PENDIENTE', esAnonima: false,
+        });
+        expect(body[1].personaId).toBeNull();
+        for (const dto of body) expect(postulacionResponseSchema.safeParse(dto).success).toBe(true);
+        expect(JSON.stringify(body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+    });
+
+    test('devuelve lista vacía si el colectivo no tiene postulaciones', async () => {
+        repository.findByProyectoIds.mockResolvedValueOnce([]);
+        expect(await consultar('GET', ruta())).toEqual({ status: 200, body: [] });
+    });
+
+    test.each([['aceptacion', 'ACEPTADA'], ['rechazo', 'RECHAZADA']])('%s sin body guarda la decisión y devuelve fecha de revisión', async (accion, estado) => {
+        const { status, body } = await consultar('PATCH', `${ruta()}/${primera.id}/${accion}`);
+
+        expect(status).toBe(200);
+        expect(body).toMatchObject({ id: primera.id, estado, fechaRevision: primera.fechaRevision.toISOString() });
+        expect(postulacionResponseSchema.safeParse(body).success).toBe(true);
+        expect(repository.save).toHaveBeenCalledWith(primera);
+        const listado = await consultar('GET', ruta());
+        expect(listado.body.find(p => p.id === primera.id).estado).toBe(estado);
+        expect(JSON.stringify(body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+    });
+
+    test.each(['aceptacion', 'rechazo'])('mantiene el anonimato al responder una %s', async accion => {
+        const { status, body } = await consultar('PATCH', `${ruta()}/${segunda.id}/${accion}`);
+
+        expect(status).toBe(200);
+        expect(body).toMatchObject({ personaId: null, esAnonima: true });
+    });
+
+    test('responde 409 si no queda cupo, conserva la pendiente y permite rechazarla', async () => {
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+        repository.save.mockClear();
+
+        const resultado = await consultar('PATCH', `${ruta()}/${segunda.id}/aceptacion`);
+
+        expect(resultado.status).toBe(409);
+        expect(resultado.body.message).toMatch(/límite/);
+        expect(segunda.estado).toBe('PENDIENTE');
+        expect(repository.save).not.toHaveBeenCalled();
+        expect((await consultar('PATCH', `${ruta()}/${segunda.id}/rechazo`)).status).toBe(200);
+    });
+
+    test.each(['aceptacion', 'rechazo'])('responde 409 al intentar una %s sobre una postulación revisada', async accion => {
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+        repository.save.mockClear();
+
+        expect((await consultar('PATCH', `${ruta()}/${primera.id}/${accion}`)).status).toBe(409);
+        expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    test.each(['aceptacion', 'rechazo'])('responde 409 para una %s sobre una postulación de otro colectivo', async accion => {
+        expect((await consultar('PATCH', `${ruta()}/${ajena.id}/${accion}`)).status).toBe(409);
+        expect(ajena.estado).toBe('PENDIENTE');
+        expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    test.each(['aceptacion', 'rechazo'])('responde 404 si la postulación a revisar mediante %s no existe', async accion => {
+        expect((await consultar('PATCH', `${ruta()}/${randomUUID()}/${accion}`)).status).toBe(404);
+        expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    test.each([['GET', ''], ['PATCH', '/aceptacion'], ['PATCH', '/rechazo']])('responde 404 para colectivo inexistente en %s %s', async (method, accion) => {
+        const path = accion ? `${ruta(randomUUID())}/${primera.id}${accion}` : ruta(randomUUID());
+        expect((await consultar(method, path)).status).toBe(404);
+        expect(repository.findById).not.toHaveBeenCalled();
+    });
+
+    test.each([['GET', ''], ['PATCH', '/aceptacion'], ['PATCH', '/rechazo']])('valida el UUID del colectivo en %s %s antes de llamar al servicio', async (method, accion) => {
+        const path = accion ? `${ruta('invalido')}/${primera.id}${accion}` : ruta('invalido');
+        const { status, body } = await consultar(method, path);
+
+        expect(status).toBe(400);
+        expect(body).toMatchObject({ error: 'ValidationError', errores: expect.any(Array), timestamp: expect.any(String) });
+        expect(colectivoService.obtenerColectivoPorId).not.toHaveBeenCalled();
+    });
+
+    test.each(['aceptacion', 'rechazo'])('valida el UUID de la postulación para %s', async accion => {
+        expect((await consultar('PATCH', `${ruta()}/invalido/${accion}`)).status).toBe(400);
+        expect(repository.findById).not.toHaveBeenCalled();
+    });
+});

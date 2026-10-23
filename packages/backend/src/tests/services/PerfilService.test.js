@@ -35,7 +35,8 @@ describe('PerfilService con perfiles embebidos en proyectos', () => {
         const habilidad = new Habilidad({ titulo: 'React', codigo: 'react', descripcion: 'Interfaces' });
         const habilidades = { buscarPorCodigo: async codigo => codigo === 'react' ? habilidad : null };
         proyectos = new ProyectoRepository({ findById: async () => colectivo }, habilidades, model);
-        proyectoService = new ProyectoService(proyectos, { obtenerColectivoPorId: async () => colectivo }, habilidades);
+        proyectoService = new ProyectoService(proyectos, { obtenerColectivoPorId: async () => colectivo }, habilidades, null,
+            { cargarEnProyectos: async () => {} });
         const datosProyecto = {
             titulo: 'Proyecto', descripcion: 'Proyecto de prueba', colectivoId: colectivo.id,
             fechaLimite: new Date(Date.now() + 86400000),

@@ -1,3 +1,5 @@
+import { PostulacionMapper } from "../mappers/PostulacionMapper.js";
+
 export class PerfilDTO{
   constructor(perfil) {
     this.id = perfil.id;
@@ -10,5 +12,6 @@ export class PerfilDTO{
     this.proyectoId = perfil.proyecto.id;
     this.habilidadesRequeridas = perfil.habilidadesRequeridas.map(r => r.codigo);
     this.habilidadesOpcionales = perfil.habilidadesOpcionales.map(o => o.codigo);
+    this.postulacionesAceptadas = PostulacionMapper.toDtoListAceptadas(perfil.postulaciones);
   }
 }

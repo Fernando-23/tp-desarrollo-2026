@@ -55,10 +55,13 @@ export class PostulacionRepository {
     async cargarEnProyectos(proyectos) {
         if (proyectos.length === 0) return;
         const docs = await this.model.find({ proyectoId: { $in: proyectos.map(proyecto => proyecto.id) } }).lean();
+        const proyectosPorId = new Map(proyectos.map(proyecto => [proyecto.id, proyecto]));
         for (const proyecto of proyectos) {
             for (const perfil of proyecto.perfiles) perfil.postulaciones = [];
         }
-        await this._aDominio(docs, { proyectos: new Map(proyectos.map(proyecto => [proyecto.id, proyecto])) });
+        // La proyección del proyecto incluye únicamente sus perfiles vigentes.
+        const vigentes = docs.filter(doc => proyectosPorId.get(doc.proyectoId).perfiles.some(perfil => perfil.id === doc.perfilId));
+        await this._aDominio(vigentes, { proyectos: proyectosPorId });
     }
 
     async cargarEnPersonas(personas) {

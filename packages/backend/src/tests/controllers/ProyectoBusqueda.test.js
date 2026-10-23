@@ -48,7 +48,7 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         const habilidades = { buscarPorCodigo: async () => habilidad };
         proyectos = new ProyectoRepository({ findById: async () => colectivo }, habilidades, model);
         proyectoService = new ProyectoService(proyectos, { obtenerColectivoPorId: async () => colectivo }, habilidades, null,
-            { findResumenByProyectoIds: async () => [] });
+            { cargarEnProyectos: async () => {} });
         proyectoController = new ProyectoController(proyectoService);
         perfilController = new PerfilController(new PerfilService(new PerfilRepository(proyectos), proyectoService, habilidades));
         datosProyecto = {

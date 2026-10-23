@@ -7,8 +7,6 @@ import { types } from "node:util";
 import { Colectivo } from './Colectivo.js';
 import { Perfil } from './Perfil.js';
 import { Hito } from './Hito.js';
-import { Colaboracion } from './Colaboracion.js';
-import { HabilidadNoCumpleError } from './errors/HabilidadNoCumpleError.js';
 import { PerfilNotFoundError } from '../domain/errors/PerfilErrors.js';
 
 const validarBusqueda = (busquedaAbierta, busquedaAbiertaHasta) => {
@@ -70,7 +68,6 @@ export class Proyecto {
     this.enlaceCodigoFuente = enlaceCodigoFuente;
     this.colectivo = colectivo;
     this.perfiles = perfiles.map(p => (p instanceof Perfil ? p : new Perfil(p)));
-    this.colaboraciones = [];
     this.hitos = [];
   }
 
@@ -81,37 +78,6 @@ export class Proyecto {
   estaBusquedaAbierta(ahora = new Date()) {
     return !this.estaCerrado() && this.busquedaAbierta &&
       (this.busquedaAbiertaHasta === null || ahora < this.busquedaAbiertaHasta);
-  }
-  
-  anotarColaborador(personaColaboradora, { esAnonima = false } = {}) {
-  if (this.estaCerrado()) {
-    throw new ProyectoCerradoError(this.id);
-  }
-
-  if (!this.admiteA(personaColaboradora)) {
-    throw new HabilidadNoCumpleError();
-  }
-
-  const colaboracion = new Colaboracion({
-    personaColaboradora,
-    proyecto: this,
-    esAnonima,
-  });
-
-  this._agregarColaboracion(colaboracion);
-  personaColaboradora._agregarColaboracion(colaboracion);
-
-  return colaboracion;
-}
-
-// Cumple al menos un perfil. Si el proyecto no definió perfiles, no hay requisitos.
-admiteA(personaColaboradora) {
-  if (this.perfiles.length === 0) return true;
-  return this.perfiles.some(perfil => perfil.cumpleRequisitos(personaColaboradora));
-}
-
-   _agregarColaboracion(colaboracion) {
-        this.colaboraciones.push(colaboracion);
   }
   
   agregarPerfil(nuevoPerfil) {
@@ -152,7 +118,6 @@ admiteA(personaColaboradora) {
       busquedaAbierta,
       busquedaAbiertaHasta: fechaFinBusqueda,
       perfiles: [],
-      colaboraciones: [],
       hitos: [],
     });
     return proyecto;

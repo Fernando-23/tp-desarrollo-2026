@@ -12,13 +12,13 @@ export class PerfilService {
   }
 
   async obtenerPerfilPorId({ proyectoId, id }) {
-    const perfil = await this.perfilRepository.findById(proyectoId, id);
-    if (!perfil) throw new PerfilNotFoundError(id);
-    return perfil;
+    const proyecto = await this.proyectoService.obtenerProyectoConPostulaciones(proyectoId);
+    return proyecto.obtenerPerfilPorId(id);
   }
 
   async obtenerTodosPorProyecto({ proyectoId }) {
-    return await this.perfilRepository.findAllByProyectoId(proyectoId);
+    const proyecto = await this.proyectoService.obtenerProyectoConPostulaciones(proyectoId);
+    return proyecto.perfiles;
   }
 
   async crearPerfil(datos) {

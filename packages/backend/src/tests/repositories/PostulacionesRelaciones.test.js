@@ -15,6 +15,10 @@ import { TipoColectivo } from '../../domain/TipoColectivo.js';
 import { Habilidad } from '../../domain/Habilidad.js';
 import { Hito } from '../../domain/Hito.js';
 import { EstadoPostulacion } from '../../domain/enums/EstadoPostulacion.js';
+import { ProyectoService } from '../../services/ProyectoService.js';
+import { PerfilService } from '../../services/PerfilService.js';
+import { ProyectoDTO } from '../../dto/ProyectoDTO.js';
+import { PerfilDTO } from '../../dto/PerfilDTO.js';
 import { ConflictError } from '../../domain/errors/ConflictError.js';
 
 const copiar = valor => deserialize(serialize(valor));
@@ -100,6 +104,34 @@ describe('Carga explícita de postulaciones con repositorios independientes', ()
         expect(perfilRecuperado.postulaciones[0].perfil.proyecto).toBe(recuperado);
         expect(perfilRecuperado.tieneCupoDisponible()).toBe(false);
         expect(() => perfilRecuperado.postulaciones.find(p => p.id === pendiente.id).aceptar()).toThrow(ConflictError);
+    });
+
+    test('consultas nuevas de proyecto y perfil derivan las participaciones de la colección de postulaciones', async () => {
+        const repos = crearRepositorios();
+        const service = new ProyectoService(repos.proyectos, null, null, null, repos.postulaciones);
+        const perfiles = new PerfilService(repos.perfiles, service);
+        const recuperado = await service.obtenerProyectoConPostulaciones(proyecto.id);
+        const dto = new ProyectoDTO(recuperado);
+
+        expect(recuperado.perfiles[0].postulaciones).toHaveLength(2);
+        expect(dto).not.toHaveProperty('colaboraciones');
+        expect(dto.perfiles[0].postulacionesAceptadas.map(p => p.id)).toEqual([aceptada.id]);
+        expect(new ProyectoDTO((await service.obtenerTodosConPostulaciones())[0]).perfiles[0].postulacionesAceptadas).toEqual(dto.perfiles[0].postulacionesAceptadas);
+        const perfilDto = new PerfilDTO(await perfiles.obtenerPerfilPorId({ proyectoId: proyecto.id, id: perfil.id }));
+        expect(perfilDto.postulacionesAceptadas).toEqual(dto.perfiles[0].postulacionesAceptadas);
+        expect((await perfiles.obtenerTodosPorProyecto({ proyectoId: proyecto.id }))[0].postulaciones).toHaveLength(2);
+        expect(modeloProyectos.documentos.get(proyecto.id).perfiles[0]).not.toHaveProperty('postulaciones');
+    });
+
+    test('consultar un proyecto tras eliminar un perfil omite sus participaciones sin borrar el historial', async () => {
+        const repos = crearRepositorios();
+        const service = new ProyectoService(repos.proyectos, null, null, null, repos.postulaciones);
+        await repos.perfiles.delete(proyecto.id, perfil.id);
+
+        const recuperado = await service.obtenerProyectoConPostulaciones(proyecto.id);
+
+        expect(new ProyectoDTO(recuperado).perfiles).toEqual([]);
+        expect(modeloPostulaciones.documentos.size).toBe(2);
     });
 
     test('editar un perfil conserva sus postulaciones para la siguiente carga explícita', async () => {

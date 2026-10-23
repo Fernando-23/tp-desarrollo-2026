@@ -1,3 +1,5 @@
+import { PostulacionMapper } from "../mappers/PostulacionMapper.js";
+
 const mapearHabilidad = (habilidad) => habilidad.codigo;
 
 export class ProyectoDTO {
@@ -26,13 +28,7 @@ export class ProyectoDTO {
             modalidadesColaboracion: perfil.modalidadesColaboracion,
             habilidadesRequeridas: perfil.habilidadesRequeridas.map(mapearHabilidad),
             habilidadesOpcionales: perfil.habilidadesOpcionales.map(mapearHabilidad),
+            postulacionesAceptadas: PostulacionMapper.toDtoListAceptadas(perfil.postulaciones),
         })) ?? [];
-
-        this.colaboraciones = proyecto.colaboraciones?.map(c => ({
-            id: c.id,
-            fechaInscripcion: c.fechaInscripcion,
-            esAnonima: c.esAnonima,
-            personaId: c.esAnonima ? null : (c.personaColaboradora?.id ?? c.personaColaboradora)
-        })) || [];
     }
 }

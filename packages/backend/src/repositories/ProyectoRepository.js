@@ -35,6 +35,11 @@ export class ProyectoRepository {
         return Promise.all(docs.map(doc => this._aDominio(doc)));
     }
 
+    async findByColectivoId(colectivoId) {
+        const docs = await this.model.find({ colectivoId }).lean();
+        return Promise.all(docs.map(doc => this._aDominio(doc)));
+    }
+
 
     _aDocumento(proyecto) {
         return {
