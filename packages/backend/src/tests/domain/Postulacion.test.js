@@ -89,6 +89,12 @@ describe('Baja permanente de una participación', () => {
 });
 
 describe('Postulacion', () => {
+  test.each(Object.values(EstadoPostulacion).flatMap(estado => [false, true].map(esAnonima => [estado, esAnonima])))('solo ACEPTADA habilita compartir datos: %s, anónima %s', (estado, esAnonima) => {
+    const postulacion = new Postulacion({ ...crearDatos(), estado, esAnonima });
+
+    expect(postulacion.habilitaCompartirDatos()).toBe(estado === EstadoPostulacion.ACEPTADA);
+  });
+
   test('crea pendiente con fecha actual y sin revisión ni baja', () => {
     const antes = Date.now();
     const postulacion = new Postulacion(crearDatos());

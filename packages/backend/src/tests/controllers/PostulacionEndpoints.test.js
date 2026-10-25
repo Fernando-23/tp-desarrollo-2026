@@ -15,7 +15,7 @@ import { Proyecto } from '../../domain/Proyecto.js';
 import { Perfil } from '../../domain/Perfil.js';
 import { PersonaColaboradora } from '../../domain/PersonaColaboradora.js';
 import { ColectivoNotFoundError } from '../../domain/errors/ColectivoErrors.js';
-import { postulacionResponseSchema } from '../../schemas/PostulacionSchema.js';
+import { postulacionResponseSchema, postulacionColectivoResponseSchema } from '../../schemas/PostulacionSchema.js';
 
 describe('Endpoints de postulaciones', () => {
     let server, colectivo, otroColectivo, perfil, primera, segunda, ajena, repository;
@@ -142,8 +142,10 @@ describe('Endpoints de postulaciones', () => {
         expect(baja.status).toBe(200);
         expect(baja.body.map(p => p.id)).toEqual([primera.id, segundaParticipacion.body.id]);
         for (const dto of baja.body) {
-            expect(postulacionResponseSchema.safeParse(dto).success).toBe(true);
+            const schema = actor === 'colectivo' ? postulacionColectivoResponseSchema : postulacionResponseSchema;
+            expect(schema.safeParse(dto).success).toBe(true);
             expect(dto).toMatchObject({ estado: 'BAJA', origenBaja: origen, fechaBaja: expect.any(String) });
+            if (actor === 'colectivo') expect(dto).toMatchObject({ personaId: null, personaColaboradora: null });
         }
         expect(baja.body[0].fechaRevision).toBe(fechas);
         expect(baja.body[0].fechaBaja).toBe(baja.body[1].fechaBaja);
@@ -153,6 +155,9 @@ describe('Endpoints de postulaciones', () => {
         expect((await consultar('GET', rutaPersona(primera.personaColaboradora.id))).body).toEqual([]);
         const historial = await consultar('GET', ruta());
         expect(historial.body.filter(p => p.estado === 'BAJA')).toHaveLength(2);
+        for (const dto of historial.body.filter(p => p.estado === 'BAJA')) {
+            expect(dto).toMatchObject({ personaId: null, personaColaboradora: null });
+        }
         expect(historial.body.find(p => p.id === segunda.id).estado).toBe('PENDIENTE');
         expect((await consultar('PATCH', `${ruta()}/${segunda.id}/aceptacion`)).status).toBe(200);
         const repetida = await consultar('DELETE', path);
@@ -160,7 +165,7 @@ describe('Endpoints de postulaciones', () => {
         expect(primera.fechaBaja.toISOString()).toBe(baja.body[0].fechaBaja);
         expect(repository.guardarBajas).toHaveBeenCalledTimes(1);
         expect((await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`)).status).toBe(409);
-        expect(JSON.stringify(baja.body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+        expect(JSON.stringify(baja.body)).not.toMatch(/privado|mediosDeContacto/);
     });
 
     test.each([['colectivo', 'COLECTIVO', 'PERSONA_COLABORADORA'], ['persona', 'PERSONA_COLABORADORA', 'COLECTIVO']])('%s asigna el origen del servidor y admite baja con proyecto cerrado', async (actor, origen, origenDelBody) => {
@@ -394,13 +399,13 @@ describe('Endpoints de postulaciones', () => {
         expect(status).toBe(200);
         expect(body.map(p => p.id)).toEqual([primera.id, segunda.id]);
         expect(body[0]).toEqual({
-            id: primera.id, personaId: primera.personaColaboradora.id, proyectoId: perfil.proyecto.id, perfilId: perfil.id,
+            id: primera.id, personaId: null, proyectoId: perfil.proyecto.id, perfilId: perfil.id,
             fechaPostulacion: primera.fechaPostulacion.toISOString(), fechaRevision: null, estado: 'PENDIENTE', esAnonima: false,
-            fechaBaja: null, origenBaja: null,
+            fechaBaja: null, origenBaja: null, personaColaboradora: null,
         });
         expect(body[1].personaId).toBeNull();
-        for (const dto of body) expect(postulacionResponseSchema.safeParse(dto).success).toBe(true);
-        expect(JSON.stringify(body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+        for (const dto of body) expect(postulacionColectivoResponseSchema.safeParse(dto).success).toBe(true);
+        expect(JSON.stringify(body)).not.toMatch(/privado|mediosDeContacto/);
     });
 
     test('devuelve lista vacía si el colectivo no tiene postulaciones', async () => {
@@ -413,18 +418,107 @@ describe('Endpoints de postulaciones', () => {
 
         expect(status).toBe(200);
         expect(body).toMatchObject({ id: primera.id, estado, fechaRevision: primera.fechaRevision.toISOString() });
-        expect(postulacionResponseSchema.safeParse(body).success).toBe(true);
+        expect(postulacionColectivoResponseSchema.safeParse(body).success).toBe(true);
         expect(repository.save).toHaveBeenCalledWith(primera);
         const listado = await consultar('GET', ruta());
         expect(listado.body.find(p => p.id === primera.id).estado).toBe(estado);
-        expect(JSON.stringify(body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+        if (estado === 'ACEPTADA') {
+            expect(body.personaColaboradora.nombre).toBe('Nombre privado');
+        } else {
+            expect(body).toMatchObject({ personaId: null, personaColaboradora: null });
+            expect(JSON.stringify(body)).not.toMatch(/privado|mediosDeContacto/);
+        }
     });
 
-    test.each(['aceptacion', 'rechazo'])('mantiene el anonimato al responder una %s', async accion => {
+    test.each(['aceptacion', 'rechazo'])('solo una %s aceptada revela la persona anónima al colectivo', async accion => {
         const { status, body } = await consultar('PATCH', `${ruta()}/${segunda.id}/${accion}`);
 
         expect(status).toBe(200);
-        expect(body).toMatchObject({ personaId: null, esAnonima: true });
+        expect(body.esAnonima).toBe(true);
+        if (accion === 'aceptacion') {
+            expect(body.personaId).toBe(segunda.personaColaboradora.id);
+            expect(body.personaColaboradora.mediosDeContacto[0].valor).toBe('privado@example.com');
+        } else {
+            expect(body).toMatchObject({ personaId: null, personaColaboradora: null });
+        }
+    });
+
+    test.each([false, true])('el colectivo recibe datos y contactos solo tras aceptar, con anonimato %s', async esAnonima => {
+        personaNueva.agregarCuenta({ nombreUsuario: 'dani', tipo: 'GITHUB' });
+        personaNueva.agregarHabilidad(perfil.habilidadesRequeridas[0]);
+        personaNueva.actualizarDatos({ pronombres: ['ella'], presentacion: 'Desarrollo web' });
+        const creada = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima });
+        expect(creada.status).toBe(201);
+        expect(creada.body).not.toHaveProperty('personaColaboradora');
+        const pendiente = (await consultar('GET', ruta())).body.find(p => p.id === creada.body.id);
+        expect(pendiente).toMatchObject({ personaId: null, personaColaboradora: null });
+        expect(postulacionColectivoResponseSchema.safeParse({ ...pendiente, personaId: personaNueva.id }).success).toBe(false);
+
+        const aceptacion = await consultar('PATCH', `${ruta()}/${creada.body.id}/aceptacion`);
+
+        expect(aceptacion.status).toBe(200);
+        expect(aceptacion.body).toMatchObject({ personaId: personaNueva.id, esAnonima, estado: 'ACEPTADA' });
+        expect(aceptacion.body.personaColaboradora).toEqual({
+            id: personaNueva.id, nombreFantasia: 'Dani', nombre: 'Nombre privado', apellido: 'Apellido privado',
+            pronombres: ['ella'], presentacion: 'Desarrollo web', aceptaMensajeriaInterna: false,
+            cuentas: [{ nombreUsuario: 'dani', tipo: 'GITHUB' }],
+            habilidades: [{ titulo: 'React', codigo: 'react', descripcion: 'Interfaces' }],
+            mediosDeContacto: [{ id: personaNueva.mediosDeContacto[0].id, tipo: 'EMAIL', valor: 'privado@example.com' }],
+        });
+        expect(postulacionColectivoResponseSchema.safeParse(aceptacion.body).success).toBe(true);
+        expect(postulacionColectivoResponseSchema.safeParse({ ...aceptacion.body, personaColaboradora: null }).success).toBe(false);
+        const aceptada = (await consultar('GET', ruta())).body.find(p => p.id === creada.body.id);
+        expect(aceptada).toEqual(aceptacion.body);
+        const otro = await consultar('GET', ruta(otroColectivo.id));
+        expect(otro.body.some(p => p.id === creada.body.id)).toBe(false);
+        expect(JSON.stringify(otro.body)).not.toContain(personaNueva.id);
+        const proyecto = await consultar('GET', `/api/proyectos/${perfil.proyecto.id}`);
+        const publica = proyecto.body.perfiles[0].postulacionesAceptadas[0];
+        expect(postulacionResponseSchema.safeParse(publica).success).toBe(true);
+        expect(publica.personaId).toBe(esAnonima ? null : personaNueva.id);
+        expect(publica).not.toHaveProperty('personaColaboradora');
+        expect(JSON.stringify(proyecto.body)).not.toMatch(/privado|mediosDeContacto/);
+    });
+
+    test('las consultas del colectivo muestran datos actuales y permiten contactos vacíos', async () => {
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+        const persona = primera.personaColaboradora;
+        persona.actualizarDatos({ nombre: 'Nombre actualizado' });
+        persona.mediosDeContacto = [];
+
+        const actual = (await consultar('GET', ruta())).body.find(p => p.id === primera.id);
+
+        expect(actual.personaColaboradora.nombre).toBe('Nombre actualizado');
+        expect(actual.personaColaboradora.mediosDeContacto).toEqual([]);
+        expect(postulacionColectivoResponseSchema.safeParse(actual).success).toBe(true);
+        expect(JSON.stringify(actual)).not.toContain('privado@example.com');
+    });
+
+    test.each(['colectivo', 'persona'])('la baja iniciada por %s conserva la información habilitada por otra aceptación del colectivo', async actor => {
+        // Dos proyectos del mismo colectivo, con la misma persona aceptada en ambos.
+        const otroProyecto = ajena.perfil.proyecto;
+        otroProyecto.colectivo = colectivo;
+        const otra = await consultar('POST', rutaPersona(primera.personaColaboradora.id), {
+            proyectoId: otroProyecto.id, perfilId: ajena.perfil.id, esAnonima: true,
+        });
+        expect(otra.status).toBe(201);
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+        await consultar('PATCH', `${ruta()}/${otra.body.id}/aceptacion`);
+
+        const baja = await consultar('DELETE', actor === 'colectivo' ? rutaParticipante() : rutaParticipacionPropia());
+
+        expect(baja.status).toBe(200);
+        const listado = (await consultar('GET', ruta())).body;
+        expect(listado.find(p => p.id === primera.id)).toMatchObject({ estado: 'BAJA', personaId: null, personaColaboradora: null });
+        const vigente = listado.find(p => p.id === otra.body.id);
+        expect(vigente).toMatchObject({ estado: 'ACEPTADA', personaId: primera.personaColaboradora.id });
+        expect(vigente.personaColaboradora.mediosDeContacto[0].valor).toBe('privado@example.com');
+        const ultimaBaja = await consultar('DELETE', actor === 'colectivo'
+            ? rutaParticipante(colectivo.id, otroProyecto.id)
+            : rutaParticipacionPropia(primera.personaColaboradora.id, otroProyecto.id));
+        expect(ultimaBaja.status).toBe(200);
+        const final = (await consultar('GET', ruta())).body;
+        for (const dto of final) expect(dto).toMatchObject({ personaId: null, personaColaboradora: null });
     });
 
     test('responde 409 si no queda cupo, conserva la pendiente y permite rechazarla', async () => {

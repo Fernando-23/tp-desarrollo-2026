@@ -15,6 +15,7 @@ import { ConflictError } from '../../domain/errors/ConflictError.js';
 import { ColaboradorNotFoundError } from '../../domain/errors/ColaboradorErrors.js';
 import { ProyectoNotFoundError } from '../../domain/errors/ProyectoErrors.js';
 import { PerfilNotFoundError } from '../../domain/errors/PerfilErrors.js';
+import { PostulacionMapper } from '../../mappers/PostulacionMapper.js';
 
 const copiar = valor => deserialize(serialize(valor));
 const coincide = (doc, filtro) => Object.entries(filtro).every(([campo, valor]) => {
@@ -89,6 +90,25 @@ describe('PostulacionRepository', () => {
             estado: EstadoPostulacion.PENDIENTE, esAnonima: true, fechaBaja: null, origenBaja: null,
         });
         expect(model.updateOne).toHaveBeenCalledWith(expect.anything(), expect.anything(), { upsert: true, runValidators: true });
+    });
+
+    test('reconstruye datos y contactos vigentes sin guardar una copia en la postulación aceptada', async () => {
+        persona.mediosDeContacto = PersonaColaboradora.crearMediosDeContacto([{ tipo: 'EMAIL', valor: 'anterior@example.com' }]);
+        const postulacion = perfil.postular(persona, { esAnonima: true }).aceptar();
+        await crearRepositorio().save(postulacion);
+        const documentoAnterior = copiar(documentos.get(postulacion.id));
+        persona.actualizarDatos({ nombreFantasia: 'Nombre actualizado' });
+        persona.mediosDeContacto = PersonaColaboradora.crearMediosDeContacto([{ tipo: 'EMAIL', valor: 'actual@example.com' }]);
+
+        const recuperada = await crearRepositorio().findById(postulacion.id);
+        const dto = PostulacionMapper.toColectivoDto(recuperada);
+
+        expect(dto.personaId).toBe(persona.id);
+        expect(dto.personaColaboradora.nombreFantasia).toBe('Nombre actualizado');
+        expect(dto.personaColaboradora.mediosDeContacto.map(m => m.valor)).toEqual(['actual@example.com']);
+        expect(documentos.get(postulacion.id)).toEqual(documentoAnterior);
+        expect(documentoAnterior).not.toHaveProperty('personaColaboradora');
+        expect(JSON.stringify(dto)).not.toContain('anterior@example.com');
     });
 
     test('recupera identidad, fechas y anonimato aunque la búsqueda y el proyecto estén cerrados', async () => {

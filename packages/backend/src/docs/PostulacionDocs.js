@@ -1,8 +1,12 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
-import { colectivoPostulacionParamsSchema, revisionPostulacionParamsSchema, personaPostulacionParamsSchema, crearPostulacionSchema, postulacionResponseSchema, postulacionAceptadaResponseSchema, participanteProyectoParamsSchema, participacionPersonaParamsSchema } from "../schemas/PostulacionSchema.js";
+import { colectivoPostulacionParamsSchema, revisionPostulacionParamsSchema, personaPostulacionParamsSchema, crearPostulacionSchema, postulacionResponseSchema, postulacionAceptadaResponseSchema, participanteProyectoParamsSchema, participacionPersonaParamsSchema, postulacionColectivoResponseSchema, postulacionAceptadaColectivoResponseSchema, postulacionSinDatosColectivoResponseSchema } from "../schemas/PostulacionSchema.js";
 
 const respuestaSchemaDoc = registry.register("Postulacion", postulacionResponseSchema);
+const colectivoRespuestaSchemaDoc = registry.register("PostulacionColectivo", postulacionColectivoResponseSchema);
+const aceptadaColectivoSchemaDoc = registry.register("PostulacionAceptadaColectivo", postulacionAceptadaColectivoResponseSchema);
+const bajaColectivoSchemaDoc = postulacionSinDatosColectivoResponseSchema.extend({ estado: z.literal("BAJA") });
+const rechazoColectivoSchemaDoc = postulacionSinDatosColectivoResponseSchema.extend({ estado: z.literal("RECHAZADA") });
 const crearSchemaDoc = registry.register("CrearPostulacion", crearPostulacionSchema);
 
 registry.registerPath({
@@ -30,8 +34,8 @@ registry.registerPath({
     request: { params: participanteProyectoParamsSchema },
     responses: {
         200: {
-            description: "Postulaciones dadas de baja; historial conservado, sin datos personales ni contactos",
-            content: { "application/json": { schema: z.array(respuestaSchemaDoc) } },
+            description: "Postulaciones dadas de baja; historial conservado, personaId y personaColaboradora null",
+            content: { "application/json": { schema: z.array(bajaColectivoSchemaDoc) } },
         },
         400: { description: "Identificadores inválidos" },
         404: { description: "Colectivo, proyecto o persona colaboradora no encontrado" },
@@ -79,12 +83,12 @@ registry.registerPath({
     method: "get",
     path: "/api/colectivos/{colectivoId}/postulaciones",
     summary: "Lista las postulaciones recibidas por un colectivo",
-    description: "Incluye las postulaciones de todos los perfiles de sus proyectos, con sus estados actuales. Devuelve una lista vacía si no hay postulaciones. Las respuestas contienen IDs, estado y fechas; omiten datos personales y contactos. En postulaciones anónimas personaId es null.",
+    description: "Incluye las postulaciones de todos los perfiles de sus proyectos, con sus estados actuales. Devuelve una lista vacía si no hay postulaciones. Solo las ACEPTADAS incluyen personaId y personaColaboradora con datos personales, cuentas, habilidades y contactos vigentes, incluso si esAnonima es true. PENDIENTES, RECHAZADAS y BAJA devuelven ambos campos null. Cada postulación se evalúa por separado: una baja no oculta los datos de otra aceptada vigente. Las vistas públicas conservan su anonimato. La identidad del colectivo todavía se toma de la URL, sin autenticación de sesión.",
     request: { params: colectivoPostulacionParamsSchema },
     responses: {
         200: {
             description: "Listado de postulaciones, posiblemente vacío",
-            content: { "application/json": { schema: z.array(respuestaSchemaDoc) } },
+            content: { "application/json": { schema: z.array(colectivoRespuestaSchemaDoc) } },
         },
         400: { description: "Identificador de colectivo inválido" },
         404: { description: "Colectivo no encontrado" },
@@ -95,12 +99,12 @@ registry.registerPath({
     method: "patch",
     path: "/api/colectivos/{colectivoId}/postulaciones/{id}/aceptacion",
     summary: "Acepta manualmente una postulación pendiente",
-    description: "No requiere body. La postulación debe pertenecer a un proyecto del colectivo y su perfil debe tener cupo disponible. Guarda el estado ACEPTADA y la fecha de revisión. Devuelve el resumen de la postulación sin datos personales ni contactos; personaId es null si es anónima.",
+    description: "No requiere body. La postulación debe pertenecer a un proyecto del colectivo y su perfil debe tener cupo disponible. Guarda el estado ACEPTADA y la fecha de revisión. Devuelve personaId y personaColaboradora con los datos y contactos vigentes, también si esAnonima es true. El anonimato se mantiene en vistas públicas. No duplica esos datos en la postulación.",
     request: { params: revisionPostulacionParamsSchema },
     responses: {
         200: {
             description: "Postulación aceptada",
-            content: { "application/json": { schema: respuestaSchemaDoc } },
+            content: { "application/json": { schema: aceptadaColectivoSchemaDoc } },
         },
         400: { description: "Identificadores inválidos" },
         404: { description: "Colectivo o postulación no encontrado" },
@@ -112,12 +116,12 @@ registry.registerPath({
     method: "patch",
     path: "/api/colectivos/{colectivoId}/postulaciones/{id}/rechazo",
     summary: "Rechaza manualmente una postulación pendiente",
-    description: "No requiere body. La postulación debe pertenecer a un proyecto del colectivo. Guarda el estado RECHAZADA y la fecha de revisión. Puede rechazarse aunque el cupo esté completo. Devuelve el resumen de la postulación sin datos personales ni contactos; personaId es null si es anónima.",
+    description: "No requiere body. La postulación debe pertenecer a un proyecto del colectivo. Guarda el estado RECHAZADA y la fecha de revisión. Puede rechazarse aunque el cupo esté completo. Devuelve personaId y personaColaboradora null, sin datos personales ni contactos, sea anónima o no.",
     request: { params: revisionPostulacionParamsSchema },
     responses: {
         200: {
             description: "Postulación rechazada",
-            content: { "application/json": { schema: respuestaSchemaDoc } },
+            content: { "application/json": { schema: rechazoColectivoSchemaDoc } },
         },
         400: { description: "Identificadores inválidos" },
         404: { description: "Colectivo o postulación no encontrado" },

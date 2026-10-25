@@ -2,6 +2,8 @@ import { z } from "zod";
 import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import { EstadoPostulacion } from "../domain/enums/EstadoPostulacion.js";
 import { OrigenBaja } from "../domain/enums/OrigenBaja.js";
+import { cuentaSchema } from "./CuentaSchema.js";
+import { medioDeContactoResponseSchema } from "./MedioDeContactoSchema.js";
 
 extendZodWithOpenApi(z);
 
@@ -48,3 +50,36 @@ export const postulacionResponseSchema = z.object({
 export const postulacionAceptadaResponseSchema = postulacionResponseSchema.extend({
     estado: z.literal(EstadoPostulacion.ACEPTADA),
 });
+
+const personaAceptadaResponseSchema = z.object({
+    id: z.uuid(),
+    nombreFantasia: z.string().nullable(),
+    nombre: z.string().nullable(),
+    apellido: z.string().nullable(),
+    pronombres: z.array(z.string()),
+    presentacion: z.string().nullable(),
+    aceptaMensajeriaInterna: z.boolean(),
+    cuentas: z.array(cuentaSchema),
+    habilidades: z.array(z.object({
+        titulo: z.string(),
+        codigo: z.string(),
+        descripcion: z.string(),
+    }).strict()),
+    mediosDeContacto: z.array(medioDeContactoResponseSchema),
+}).strict();
+
+export const postulacionAceptadaColectivoResponseSchema = postulacionAceptadaResponseSchema.extend({
+    personaId: z.uuid(),
+    personaColaboradora: personaAceptadaResponseSchema,
+});
+
+export const postulacionSinDatosColectivoResponseSchema = postulacionResponseSchema.extend({
+    estado: z.enum([EstadoPostulacion.PENDIENTE, EstadoPostulacion.RECHAZADA, EstadoPostulacion.BAJA]),
+    personaId: z.null(),
+    personaColaboradora: z.null(),
+});
+
+export const postulacionColectivoResponseSchema = z.discriminatedUnion("estado", [
+    postulacionAceptadaColectivoResponseSchema,
+    postulacionSinDatosColectivoResponseSchema,
+]);

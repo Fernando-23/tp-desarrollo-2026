@@ -41,6 +41,10 @@ export class Postulacion {
     this.perfil = perfil;
   }
 
+  habilitaCompartirDatos() {
+    return this.estado === EstadoPostulacion.ACEPTADA;
+  }
+
   aceptar() {
     if (this.estado !== EstadoPostulacion.PENDIENTE) throw new ConflictError("Solo se puede aceptar una postulación pendiente");
     if (!this.perfil.tieneCupoDisponible()) throw new ConflictError("Se alcanzó el límite de colaboraciones del perfil");

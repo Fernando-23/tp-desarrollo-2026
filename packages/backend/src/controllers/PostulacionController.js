@@ -24,7 +24,7 @@ export class PostulacionController {
         if (!parametros.success) throw new ValidationError(parametros.error.issues);
 
         const postulaciones = await this.postulacionService.listarPorColectivo(parametros.data.colectivoId);
-        res.status(200).json(PostulacionMapper.toDtoList(postulaciones));
+        res.status(200).json(PostulacionMapper.toColectivoDtoList(postulaciones));
     };
 
     listarAceptadasPorPersona = async (req, res) => {
@@ -40,7 +40,7 @@ export class PostulacionController {
         if (!parametros.success) throw new ValidationError(parametros.error.issues);
 
         const postulacion = await this.postulacionService.aceptar(parametros.data.colectivoId, parametros.data.id);
-        res.status(200).json(PostulacionMapper.toDto(postulacion));
+        res.status(200).json(PostulacionMapper.toColectivoDto(postulacion));
     };
 
     rechazar = async (req, res) => {
@@ -48,7 +48,7 @@ export class PostulacionController {
         if (!parametros.success) throw new ValidationError(parametros.error.issues);
 
         const postulacion = await this.postulacionService.rechazar(parametros.data.colectivoId, parametros.data.id);
-        res.status(200).json(PostulacionMapper.toDto(postulacion));
+        res.status(200).json(PostulacionMapper.toColectivoDto(postulacion));
     };
 
     desanotarDelProyecto = async (req, res) => {
@@ -57,7 +57,7 @@ export class PostulacionController {
 
         const { colectivoId, proyectoId, personaId } = parametros.data;
         const postulaciones = await this.postulacionService.desanotarDelProyecto(colectivoId, proyectoId, personaId);
-        res.status(200).json(PostulacionMapper.toDtoList(postulaciones));
+        res.status(200).json(PostulacionMapper.toColectivoDtoList(postulaciones));
     };
 
     darseDeBajaDelProyecto = async (req, res) => {
