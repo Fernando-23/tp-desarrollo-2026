@@ -2,6 +2,8 @@ import { PostulacionModel } from "../models/PostulacionModel.js";
 import { Postulacion } from "../domain/Postulacion.js";
 import { ColaboradorNotFoundError } from "../domain/errors/ColaboradorErrors.js";
 import { ProyectoNotFoundError } from "../domain/errors/ProyectoErrors.js";
+import { EstadoPostulacion } from "../domain/enums/EstadoPostulacion.js";
+import { ConflictError } from "../domain/errors/ConflictError.js";
 
 export class PostulacionRepository {
     constructor(colaboradorRepository, proyectoRepository, model = PostulacionModel) {
@@ -28,6 +30,31 @@ export class PostulacionRepository {
         const contexto = await this._documentosConContexto(docs);
         const postulaciones = await this._aDominio(contexto);
         return postulaciones.filter(postulacion => postulacion.personaColaboradora.id === personaId);
+    }
+
+    async findAceptadasPorPersonaYProyecto(personaId, proyectoId) {
+        const docs = await this.model.find({ personaColaboradoraId: personaId, proyectoId, estado: EstadoPostulacion.ACEPTADA }).lean();
+        return this._aDominio(docs);
+    }
+
+    async guardarBajas(postulaciones) {
+        if (postulaciones.length === 0) return [];
+        const primera = postulaciones[0];
+        const resultado = await this.model.updateMany({
+            _id: { $in: postulaciones.map(postulacion => postulacion.id) },
+            personaColaboradoraId: primera.personaColaboradora.id,
+            proyectoId: primera.perfil.proyecto.id,
+            estado: EstadoPostulacion.ACEPTADA,
+        }, { $set: {
+            estado: EstadoPostulacion.BAJA,
+            fechaBaja: primera.fechaBaja,
+            origenBaja: primera.origenBaja,
+        } }, { runValidators: true });
+
+        if (resultado.matchedCount !== postulaciones.length) {
+            throw new ConflictError("Las participaciones cambiaron durante la baja; volvé a consultar el proyecto");
+        }
+        return postulaciones;
     }
 
     async _documentosConContexto(docs) {

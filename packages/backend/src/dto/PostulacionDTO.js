@@ -8,5 +8,7 @@ export class PostulacionDTO {
         this.fechaRevision = postulacion.fechaRevision;
         this.estado = postulacion.estado;
         this.esAnonima = postulacion.esAnonima;
+        this.fechaBaja = postulacion.fechaBaja;
+        this.origenBaja = postulacion.origenBaja;
     }
 }

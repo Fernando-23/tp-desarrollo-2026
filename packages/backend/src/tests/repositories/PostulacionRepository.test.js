@@ -36,6 +36,16 @@ describe('PostulacionRepository', () => {
                 await doc.validate();
                 documentos.set(_id, copiar(doc.toObject()));
             }),
+            updateMany: jest.fn(async (filtro, { $set }) => {
+                const coincidentes = [...documentos.values()].filter(doc => coincide(doc, filtro));
+                const cambios = await Promise.all(coincidentes.map(async anterior => {
+                    const doc = new PostulacionModel({ ...anterior, ...$set });
+                    await doc.validate();
+                    return copiar(doc.toObject());
+                }));
+                for (const doc of cambios) documentos.set(doc._id, doc);
+                return { matchedCount: cambios.length, modifiedCount: cambios.length };
+            }),
             findById: jest.fn(id => ({ lean: async () => copiar(documentos.get(id) ?? null) })),
             find: jest.fn(filtro => ({ lean: async () => copiar([...documentos.values()].filter(doc => coincide(doc, filtro))) })),
         };
@@ -206,7 +216,7 @@ describe('PostulacionRepository', () => {
         expect(documentos.size).toBe(0);
     });
 
-    test('conserva los campos de baja sin implementar su operación', async () => {
+    test('conserva los campos de baja al reconstruir el historial', async () => {
         const postulacion = new Postulacion({
             personaColaboradora: persona, perfil, estado: EstadoPostulacion.BAJA,
             fechaPostulacion: new Date('2026-01-01'), fechaRevision: new Date('2026-01-02'),
@@ -218,6 +228,57 @@ describe('PostulacionRepository', () => {
         expect(recuperada.estado).toBe(EstadoPostulacion.BAJA);
         expect(recuperada.fechaBaja).toEqual(postulacion.fechaBaja);
         expect(recuperada.origenBaja).toBe(OrigenBaja.COLECTIVO);
+    });
+
+    test('consulta aceptadas por persona/proyecto y actualiza todos sus perfiles sin reescribir fechas previas', async () => {
+        const otroPerfil = new Perfil({ ...perfil, id: 'perfil-2', limiteColaboraciones: null });
+        proyecto.agregarPerfil(otroPerfil);
+        const primera = perfil.postular(persona).aceptar();
+        const segunda = otroPerfil.postular(persona, { esAnonima: true }).aceptar();
+        const pendiente = otroPerfil.postular(persona);
+        const ajena = otroPerfil.postular(otraPersona).aceptar();
+        const repo = crearRepositorio();
+        for (const p of [primera, segunda, pendiente, ajena]) await repo.save(p);
+        const fecha = new Date();
+        const aceptadas = await repo.findAceptadasPorPersonaYProyecto(persona.id, proyecto.id);
+        for (const p of aceptadas) p.darDeBaja(OrigenBaja.COLECTIVO, fecha);
+
+        await repo.guardarBajas(aceptadas);
+
+        expect(model.find).toHaveBeenCalledWith({ personaColaboradoraId: persona.id, proyectoId: proyecto.id, estado: 'ACEPTADA' });
+        expect(model.updateMany).toHaveBeenCalledWith({
+            _id: { $in: [primera.id, segunda.id] }, personaColaboradoraId: persona.id, proyectoId: proyecto.id, estado: 'ACEPTADA',
+        }, { $set: { estado: 'BAJA', fechaBaja: fecha, origenBaja: 'COLECTIVO' } }, { runValidators: true });
+        expect(documentos.size).toBe(4);
+        for (const p of [primera, segunda]) {
+            const nuevaLectura = await crearRepositorio().findById(p.id);
+            expect(nuevaLectura).toMatchObject({ estado: 'BAJA', fechaBaja: fecha, origenBaja: 'COLECTIVO' });
+            expect(nuevaLectura.fechaRevision).toEqual(p.fechaRevision);
+        }
+        expect(documentos.get(pendiente.id).estado).toBe('PENDIENTE');
+        expect(documentos.get(ajena.id).estado).toBe('ACEPTADA');
+        expect(await repo.findAceptadasPorPersonaYProyecto(persona.id, proyecto.id)).toEqual([]);
+    });
+
+    test('no sobrescribe una decisión modificada después de la lectura y responde conflicto', async () => {
+        const p = perfil.postular(persona).aceptar();
+        const repo = crearRepositorio();
+        await repo.save(p);
+        const [recuperada] = await repo.findAceptadasPorPersonaYProyecto(persona.id, proyecto.id);
+        recuperada.darDeBaja(OrigenBaja.COLECTIVO);
+        documentos.get(p.id).estado = EstadoPostulacion.BAJA;
+        documentos.get(p.id).origenBaja = OrigenBaja.PERSONA_COLABORADORA;
+        const fechaAnterior = documentos.get(p.id).fechaBaja = new Date('2026-01-01');
+
+        await expect(repo.guardarBajas([recuperada])).rejects.toThrow(ConflictError);
+
+        expect(documentos.get(p.id)).toMatchObject({ estado: 'BAJA', origenBaja: 'PERSONA_COLABORADORA', fechaBaja: fechaAnterior });
+        expect(documentos.size).toBe(1);
+    });
+
+    test('no ejecuta escritura para un conjunto de bajas vacío', async () => {
+        expect(await crearRepositorio().guardarBajas([])).toEqual([]);
+        expect(model.updateMany).not.toHaveBeenCalled();
     });
 
     test('propaga un fallo de guardado sin confirmar ni crear documentos', async () => {

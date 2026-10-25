@@ -57,4 +57,15 @@ export class Postulacion {
     this.fechaRevision = new Date();
     return this;
   }
+
+  darDeBaja(origen, fecha = new Date()) {
+    if (this.estado !== EstadoPostulacion.ACEPTADA) throw new ConflictError("Solo se puede dar de baja una postulación aceptada");
+    if (!Object.values(OrigenBaja).includes(origen)) throw new DomainError("El origen de baja debe ser válido");
+    if (!esFechaValida(fecha)) throw new DomainError("La fecha de baja debe ser válida");
+
+    this.estado = EstadoPostulacion.BAJA;
+    this.fechaBaja = fecha;
+    this.origenBaja = origen;
+    return this;
+  }
 }

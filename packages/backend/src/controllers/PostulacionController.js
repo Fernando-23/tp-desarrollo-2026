@@ -1,4 +1,4 @@
-import { colectivoPostulacionParamsSchema, revisionPostulacionParamsSchema, personaPostulacionParamsSchema, crearPostulacionSchema } from "../schemas/PostulacionSchema.js";
+import { colectivoPostulacionParamsSchema, revisionPostulacionParamsSchema, personaPostulacionParamsSchema, crearPostulacionSchema, participanteProyectoParamsSchema, participacionPersonaParamsSchema } from "../schemas/PostulacionSchema.js";
 import { PostulacionMapper } from "../mappers/PostulacionMapper.js";
 import { ValidationError } from "../domain/errors/ValidationError.js";
 
@@ -49,5 +49,23 @@ export class PostulacionController {
 
         const postulacion = await this.postulacionService.rechazar(parametros.data.colectivoId, parametros.data.id);
         res.status(200).json(PostulacionMapper.toDto(postulacion));
+    };
+
+    desanotarDelProyecto = async (req, res) => {
+        const parametros = participanteProyectoParamsSchema.safeParse(req.params);
+        if (!parametros.success) throw new ValidationError(parametros.error.issues);
+
+        const { colectivoId, proyectoId, personaId } = parametros.data;
+        const postulaciones = await this.postulacionService.desanotarDelProyecto(colectivoId, proyectoId, personaId);
+        res.status(200).json(PostulacionMapper.toDtoList(postulaciones));
+    };
+
+    darseDeBajaDelProyecto = async (req, res) => {
+        const parametros = participacionPersonaParamsSchema.safeParse(req.params);
+        if (!parametros.success) throw new ValidationError(parametros.error.issues);
+
+        const { personaId, proyectoId } = parametros.data;
+        const postulaciones = await this.postulacionService.darseDeBajaDelProyecto(personaId, proyectoId);
+        res.status(200).json(PostulacionMapper.toDtoList(postulaciones));
     };
 }

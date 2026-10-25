@@ -35,6 +35,16 @@ const modeloAislado = Modelo => {
             await doc.validate();
             documentos.set(_id, copiar(doc.toObject()));
         }),
+        updateMany: jest.fn(async (filtro, { $set }) => {
+            const coincidentes = [...documentos.values()].filter(doc => coincide(doc, filtro));
+            const cambios = await Promise.all(coincidentes.map(async anterior => {
+                const doc = new Modelo({ ...anterior, ...$set });
+                await doc.validate();
+                return copiar(doc.toObject());
+            }));
+            for (const doc of cambios) documentos.set(doc._id, doc);
+            return { matchedCount: cambios.length, modifiedCount: cambios.length };
+        }),
         findById: jest.fn(id => ({ lean: async () => copiar(documentos.get(id) ?? null) })),
         find: jest.fn(filtro => ({ lean: async () => copiar([...documentos.values()].filter(doc => coincide(doc, filtro ?? {}))) })),
     };
@@ -177,6 +187,117 @@ describe('PostulacionService', () => {
         expect(recibidas.map(p => p.id)).toEqual([primera.id, segunda.id]);
         expect(modeloProyectos.find).toHaveBeenCalledWith({ colectivoId: colectivo.id });
         expect((await service.listarPorColectivo(otroColectivo.id)).map(p => p.id)).toEqual([ajena.id]);
+    });
+
+    test.each([['colectivo', 'COLECTIVO'], ['persona', 'PERSONA_COLABORADORA']])('%s desanota de todos los perfiles y conserva otros estados, personas y proyectos', async (actor, origen) => {
+        const otroPerfil = new Perfil({ ...perfil, id: undefined, limiteColaboraciones: 2 });
+        proyecto.agregarPerfil(otroPerfil);
+        await proyectos.save(proyecto);
+        const personaId = primera.personaColaboradora.id;
+        const anonima = await service.postular(personaId, proyecto.id, otroPerfil.id, { esAnonima: true });
+        const otraPersona = await service.postular(segunda.personaColaboradora.id, proyecto.id, otroPerfil.id);
+        const pendiente = await service.postular(personaId, proyecto.id, otroPerfil.id);
+        const rechazada = await service.postular(personaId, proyecto.id, otroPerfil.id);
+        await service.rechazar(colectivo.id, rechazada.id);
+        await service.aceptar(colectivo.id, primera.id);
+        await service.aceptar(colectivo.id, anonima.id);
+        await service.aceptar(colectivo.id, otraPersona.id);
+        const otroProyecto = new Proyecto({ ...proyecto, id: undefined, perfiles: [] });
+        otroProyecto.agregarPerfil(new Perfil({ ...perfil, id: undefined, proyecto: otroProyecto }));
+        await proyectos.save(otroProyecto);
+        const enOtro = await service.postular(personaId, otroProyecto.id, otroProyecto.perfiles[0].id);
+        await service.aceptar(colectivo.id, enOtro.id);
+        const fechas = new Map([primera.id, anonima.id].map(id => [id, copiar(modeloPostulaciones.documentos.get(id))]));
+        modeloProyectos.updateOne.mockClear();
+        postulaciones.save.mockClear();
+
+        const bajas = actor === 'colectivo'
+            ? await service.desanotarDelProyecto(colectivo.id, proyecto.id, personaId)
+            : await service.darseDeBajaDelProyecto(personaId, proyecto.id);
+
+        expect(bajas.map(p => p.id)).toEqual([primera.id, anonima.id]);
+        expect(bajas[0].fechaBaja).toEqual(bajas[1].fechaBaja);
+        for (const baja of bajas) {
+            const recuperada = await postulaciones.findById(baja.id);
+            expect(recuperada).toMatchObject({ estado: 'BAJA', origenBaja: origen, fechaBaja: baja.fechaBaja });
+            expect(recuperada.fechaRevision).toEqual(fechas.get(baja.id).fechaRevision);
+            expect(recuperada.fechaPostulacion).toEqual(fechas.get(baja.id).fechaPostulacion);
+        }
+        expect(modeloPostulaciones.documentos.get(otraPersona.id).estado).toBe('ACEPTADA');
+        expect(modeloPostulaciones.documentos.get(enOtro.id).estado).toBe('ACEPTADA');
+        expect(modeloPostulaciones.documentos.get(pendiente.id).estado).toBe('PENDIENTE');
+        expect(modeloPostulaciones.documentos.get(rechazada.id).estado).toBe('RECHAZADA');
+        expect(await service.listarAceptadasPorPersona(personaId)).toHaveLength(1);
+        expect((await postulaciones.findById(segunda.id)).perfil.tieneCupoDisponible()).toBe(true);
+        await service.aceptar(colectivo.id, segunda.id);
+        expect(modeloPostulaciones.updateMany).toHaveBeenCalledTimes(1);
+        expect(modeloProyectos.updateOne).not.toHaveBeenCalled();
+    });
+
+    test.each(['colectivo', 'persona'])('%s permite baja con proyecto cerrado y no modifica el historial al repetir', async actor => {
+        await service.aceptar(colectivo.id, primera.id);
+        proyecto.cerrar();
+        await proyectos.save(proyecto);
+        const darDeBaja = () => actor === 'colectivo'
+            ? service.desanotarDelProyecto(colectivo.id, proyecto.id, primera.personaColaboradora.id)
+            : service.darseDeBajaDelProyecto(primera.personaColaboradora.id, proyecto.id);
+        await darDeBaja();
+        const anterior = copiar(modeloPostulaciones.documentos.get(primera.id));
+
+        await expect(darDeBaja()).rejects.toThrow(ConflictError);
+        expect(modeloPostulaciones.documentos.get(primera.id)).toEqual(anterior);
+        expect(modeloPostulaciones.updateMany).toHaveBeenCalledTimes(1);
+        await expect(service.aceptar(colectivo.id, primera.id)).rejects.toThrow(ConflictError);
+    });
+
+    test.each([
+        ['colectivo', ColectivoNotFoundError], ['proyecto', ProyectoNotFoundError], ['persona', ColaboradorNotFoundError],
+    ])('la desanotación informa %s inexistente sin guardar', async (recurso, ErrorEsperado) => {
+        await expect(service.desanotarDelProyecto(
+            recurso === 'colectivo' ? 'inexistente' : colectivo.id,
+            recurso === 'proyecto' ? 'inexistente' : proyecto.id,
+            recurso === 'persona' ? 'inexistente' : primera.personaColaboradora.id,
+        )).rejects.toThrow(ErrorEsperado);
+        expect(modeloPostulaciones.updateMany).not.toHaveBeenCalled();
+    });
+
+    test('impide desanotar de un proyecto de otro colectivo', async () => {
+        await service.aceptar(colectivo.id, primera.id);
+
+        await expect(service.desanotarDelProyecto(otroColectivo.id, proyecto.id, primera.personaColaboradora.id)).rejects.toThrow(ConflictError);
+        expect(modeloPostulaciones.updateMany).not.toHaveBeenCalled();
+        expect(modeloPostulaciones.documentos.get(primera.id).estado).toBe('ACEPTADA');
+    });
+
+    test.each(['colectivo', 'persona'])('%s sin aceptadas informa conflicto y propaga un fallo de escritura', async actor => {
+        const darDeBaja = personaId => actor === 'colectivo'
+            ? service.desanotarDelProyecto(colectivo.id, proyecto.id, personaId)
+            : service.darseDeBajaDelProyecto(personaId, proyecto.id);
+        await expect(darDeBaja(personaNueva.id)).rejects.toThrow(ConflictError);
+        await service.aceptar(colectivo.id, primera.id);
+        modeloPostulaciones.updateMany.mockRejectedValueOnce(new Error('Mongo no disponible'));
+
+        await expect(darDeBaja(primera.personaColaboradora.id)).rejects.toThrow('Mongo no disponible');
+        expect(modeloPostulaciones.documentos.get(primera.id)).toMatchObject({ estado: 'ACEPTADA', fechaBaja: null });
+    });
+
+    test.each([['persona', ColaboradorNotFoundError], ['proyecto', ProyectoNotFoundError]])('la baja propia informa %s inexistente sin consultar al colectivo ni guardar', async (recurso, ErrorEsperado) => {
+        await expect(service.darseDeBajaDelProyecto(
+            recurso === 'persona' ? 'inexistente' : primera.personaColaboradora.id,
+            recurso === 'proyecto' ? 'inexistente' : proyecto.id,
+        )).rejects.toThrow(ErrorEsperado);
+        expect(colectivoService.obtenerColectivoPorId).not.toHaveBeenCalled();
+        expect(modeloPostulaciones.updateMany).not.toHaveBeenCalled();
+    });
+
+    test('la baja propia conserva fecha y origen de una baja previa del colectivo', async () => {
+        await service.aceptar(colectivo.id, primera.id);
+        await service.desanotarDelProyecto(colectivo.id, proyecto.id, primera.personaColaboradora.id);
+        const anterior = copiar(modeloPostulaciones.documentos.get(primera.id));
+
+        await expect(service.darseDeBajaDelProyecto(primera.personaColaboradora.id, proyecto.id)).rejects.toThrow(ConflictError);
+        expect(modeloPostulaciones.documentos.get(primera.id)).toEqual(anterior);
+        expect(modeloPostulaciones.updateMany).toHaveBeenCalledTimes(1);
     });
 
     test('lista por persona solo aceptadas públicas, excluyendo otros estados y el vínculo anónimo', async () => {

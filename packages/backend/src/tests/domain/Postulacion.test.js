@@ -27,6 +27,67 @@ const crearDatos = () => {
   return { personaColaboradora, perfil };
 };
 
+describe('Baja permanente de una participación', () => {
+  test.each(Object.values(OrigenBaja))('registra origen %s y libera cupo conservando fechas anteriores', origen => {
+    const { personaColaboradora, perfil } = crearDatos();
+    perfil.actualizar({ limiteColaboraciones: 1 });
+    const postulacion = perfil.postular(personaColaboradora, { esAnonima: true });
+    postulacion.aceptar();
+    const fechaPostulacion = postulacion.fechaPostulacion;
+    const fechaRevision = postulacion.fechaRevision;
+    expect(perfil.tieneCupoDisponible()).toBe(false);
+
+    expect(postulacion.darDeBaja(origen)).toBe(postulacion);
+
+    expect(postulacion.estado).toBe(EstadoPostulacion.BAJA);
+    expect(postulacion.origenBaja).toBe(origen);
+    expect(postulacion.fechaBaja).toBeInstanceOf(Date);
+    expect(postulacion.fechaPostulacion).toBe(fechaPostulacion);
+    expect(postulacion.fechaRevision).toBe(fechaRevision);
+    expect(postulacion.esAnonima).toBe(true);
+    expect(perfil.tieneCupoDisponible()).toBe(true);
+    expect(perfil.postulaciones).toEqual([postulacion]);
+    expect(personaColaboradora.postulaciones[0]).toBe(postulacion);
+    expect(() => postulacion.aceptar()).toThrow(ConflictError);
+    expect(() => postulacion.rechazar()).toThrow(ConflictError);
+  });
+
+  test.each([EstadoPostulacion.PENDIENTE, EstadoPostulacion.RECHAZADA, EstadoPostulacion.BAJA])('impide dar de baja una %s sin modificar fechas/origen', estado => {
+    const postulacion = new Postulacion({ ...crearDatos(), estado });
+    const anterior = { ...postulacion };
+
+    expect(() => postulacion.darDeBaja(OrigenBaja.COLECTIVO)).toThrow(ConflictError);
+    expect({ ...postulacion }).toEqual(anterior);
+  });
+
+  test.each([undefined, null, 'OTRO'])('rechaza origen inválido %p antes de mutar la aceptada', origen => {
+    const postulacion = new Postulacion({ ...crearDatos(), estado: EstadoPostulacion.ACEPTADA });
+
+    expect(() => postulacion.darDeBaja(origen)).toThrow(DomainError);
+    expect(postulacion.estado).toBe(EstadoPostulacion.ACEPTADA);
+    expect(postulacion.fechaBaja).toBeNull();
+  });
+
+  test.each([null, '2026-01-01', new Date(NaN)])('rechaza fecha de baja inválida %p', fecha => {
+    const postulacion = new Postulacion({ ...crearDatos(), estado: EstadoPostulacion.ACEPTADA });
+
+    expect(() => postulacion.darDeBaja(OrigenBaja.COLECTIVO, fecha)).toThrow(DomainError);
+    expect(postulacion.estado).toBe(EstadoPostulacion.ACEPTADA);
+  });
+
+  test('permite baja con proyecto cerrado y no reescribe una baja anterior', () => {
+    const { personaColaboradora, perfil } = crearDatos();
+    const postulacion = perfil.postular(personaColaboradora).aceptar();
+    perfil.proyecto.cerrar();
+    const fecha = new Date();
+    postulacion.darDeBaja(OrigenBaja.COLECTIVO, fecha);
+
+    expect(() => postulacion.darDeBaja(OrigenBaja.PERSONA_COLABORADORA)).toThrow(ConflictError);
+    expect(postulacion.fechaBaja).toBe(fecha);
+    expect(postulacion.origenBaja).toBe(OrigenBaja.COLECTIVO);
+  });
+});
+
 describe('Postulacion', () => {
   test('crea pendiente con fecha actual y sin revisión ni baja', () => {
     const antes = Date.now();

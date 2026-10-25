@@ -21,3 +21,21 @@ export const crearPostulacionesColaboradorRoutes = (postulacionService) => {
 
     return router;
 };
+
+export const crearParticipantesProyectoRoutes = (postulacionService) => {
+    const router = express.Router({ mergeParams: true });
+    const controller = new PostulacionController(postulacionService);
+
+    router.delete("/:personaId", controller.desanotarDelProyecto);
+
+    return router;
+};
+
+export const crearParticipacionPersonaRoutes = (postulacionService) => {
+    const router = express.Router({ mergeParams: true });
+    const controller = new PostulacionController(postulacionService);
+
+    router.delete("/", controller.darseDeBajaDelProyecto);
+
+    return router;
+};

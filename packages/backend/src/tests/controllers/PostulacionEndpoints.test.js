@@ -23,9 +23,10 @@ describe('Endpoints de postulaciones', () => {
     let personaNueva, colaboradorService;
 
     const consultar = (method, path, body) => new Promise((resolve, reject) => {
+        const contenidoBody = body === undefined ? undefined : JSON.stringify(body);
         const req = request({
             hostname: '127.0.0.1', port: server.address().port, method, path,
-            headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+            headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(contenidoBody) },
         }, res => {
             let contenido = '';
             res.setEncoding('utf8');
@@ -37,11 +38,15 @@ describe('Endpoints de postulaciones', () => {
             });
         });
         req.on('error', reject);
-        req.end(body === undefined ? undefined : JSON.stringify(body));
+        req.end(contenidoBody);
     });
     const ruta = (colectivoId = colectivo.id) => `/api/colectivos/${colectivoId}/postulaciones`;
     const rutaPersona = (personaId = personaNueva.id) => `/api/colaboradores/${personaId}/postulaciones`;
     const datosPostulacion = () => ({ proyectoId: perfil.proyecto.id, perfilId: perfil.id });
+    const rutaParticipante = (colectivoId = colectivo.id, proyectoId = perfil.proyecto.id, personaId = primera.personaColaboradora.id) =>
+        `/api/colectivos/${colectivoId}/proyectos/${proyectoId}/participantes/${personaId}`;
+    const rutaParticipacionPropia = (personaId = primera.personaColaboradora.id, proyectoId = perfil.proyecto.id) =>
+        `/api/colaboradores/${personaId}/proyectos/${proyectoId}/participacion`;
 
     beforeEach(async () => {
         colectivo = new Colectivo({ nombre: 'Colectivo', descripcion: 'Prueba', tipo: new TipoColectivo({ nombre: 'ong' }) });
@@ -84,6 +89,8 @@ describe('Endpoints de postulaciones', () => {
             findById: jest.fn(async id => postulaciones.get(id) ?? null),
             findByProyectoIds: jest.fn(async ids => [...postulaciones.values()].filter(p => ids.includes(p.perfil.proyecto.id))),
             findByPersonaId: jest.fn(async id => [...postulaciones.values()].filter(p => p.personaColaboradora.id === id)),
+            findAceptadasPorPersonaYProyecto: jest.fn(async (personaId, proyectoId) => [...postulaciones.values()].filter(p => p.personaColaboradora.id === personaId && p.perfil.proyecto.id === proyectoId && p.estado === 'ACEPTADA')),
+            guardarBajas: jest.fn(async bajas => bajas),
             cargarEnProyectos: jest.fn(async proyectos => {
                 for (const proyecto of proyectos) {
                     for (const perfil of proyecto.perfiles) {
@@ -119,6 +126,115 @@ describe('Endpoints de postulaciones', () => {
 
     afterEach(async () => {
         if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    });
+
+    test.each([['colectivo', 'COLECTIVO'], ['persona', 'PERSONA_COLABORADORA']])('DELETE de %s desasocia todos los perfiles, conserva historial y libera cupos', async (actor, origen) => {
+        const otroPerfil = new Perfil({ ...perfil, id: undefined });
+        perfil.proyecto.agregarPerfil(otroPerfil);
+        const segundaParticipacion = await consultar('POST', rutaPersona(primera.personaColaboradora.id), { ...datosPostulacion(), perfilId: otroPerfil.id, esAnonima: true });
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+        await consultar('PATCH', `${ruta()}/${segundaParticipacion.body.id}/aceptacion`);
+        const fechas = primera.fechaRevision.toISOString();
+
+        const path = actor === 'colectivo' ? rutaParticipante() : rutaParticipacionPropia();
+        const baja = await consultar('DELETE', path);
+
+        expect(baja.status).toBe(200);
+        expect(baja.body.map(p => p.id)).toEqual([primera.id, segundaParticipacion.body.id]);
+        for (const dto of baja.body) {
+            expect(postulacionResponseSchema.safeParse(dto).success).toBe(true);
+            expect(dto).toMatchObject({ estado: 'BAJA', origenBaja: origen, fechaBaja: expect.any(String) });
+        }
+        expect(baja.body[0].fechaRevision).toBe(fechas);
+        expect(baja.body[0].fechaBaja).toBe(baja.body[1].fechaBaja);
+        expect(baja.body[1].personaId).toBeNull();
+        const lectura = await consultar('GET', `/api/proyectos/${perfil.proyecto.id}`);
+        expect(lectura.body.perfiles.every(p => p.postulacionesAceptadas.length === 0)).toBe(true);
+        expect((await consultar('GET', rutaPersona(primera.personaColaboradora.id))).body).toEqual([]);
+        const historial = await consultar('GET', ruta());
+        expect(historial.body.filter(p => p.estado === 'BAJA')).toHaveLength(2);
+        expect(historial.body.find(p => p.id === segunda.id).estado).toBe('PENDIENTE');
+        expect((await consultar('PATCH', `${ruta()}/${segunda.id}/aceptacion`)).status).toBe(200);
+        const repetida = await consultar('DELETE', path);
+        expect(repetida.status).toBe(409);
+        expect(primera.fechaBaja.toISOString()).toBe(baja.body[0].fechaBaja);
+        expect(repository.guardarBajas).toHaveBeenCalledTimes(1);
+        expect((await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`)).status).toBe(409);
+        expect(JSON.stringify(baja.body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+    });
+
+    test.each([['colectivo', 'COLECTIVO', 'PERSONA_COLABORADORA'], ['persona', 'PERSONA_COLABORADORA', 'COLECTIVO']])('%s asigna el origen del servidor y admite baja con proyecto cerrado', async (actor, origen, origenDelBody) => {
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+        perfil.proyecto.cerrar();
+
+        const baja = await consultar('DELETE', actor === 'colectivo' ? rutaParticipante() : rutaParticipacionPropia(), { origenBaja: origenDelBody });
+
+        expect(baja.status).toBe(200);
+        expect(baja.body[0].origenBaja).toBe(origen);
+        expect(ajena.estado).toBe('PENDIENTE');
+    });
+
+    test.each(['colectivo', 'proyecto', 'persona'])('la baja responde 404 si no existe %s', async recurso => {
+        const path = rutaParticipante(
+            recurso === 'colectivo' ? randomUUID() : colectivo.id,
+            recurso === 'proyecto' ? randomUUID() : perfil.proyecto.id,
+            recurso === 'persona' ? randomUUID() : primera.personaColaboradora.id,
+        );
+
+        expect((await consultar('DELETE', path)).status).toBe(404);
+        expect(repository.guardarBajas).not.toHaveBeenCalled();
+    });
+
+    test.each(['colectivo', 'proyecto', 'persona'])('la baja valida UUID de %s sin llamar al servicio', async recurso => {
+        const path = rutaParticipante(
+            recurso === 'colectivo' ? 'invalido' : colectivo.id,
+            recurso === 'proyecto' ? 'invalido' : perfil.proyecto.id,
+            recurso === 'persona' ? 'invalido' : primera.personaColaboradora.id,
+        );
+
+        expect((await consultar('DELETE', path)).status).toBe(400);
+        expect(colectivoService.obtenerColectivoPorId).not.toHaveBeenCalled();
+        expect(repository.guardarBajas).not.toHaveBeenCalled();
+    });
+
+    test('la baja rechaza otro colectivo y personas sin participaciones aceptadas', async () => {
+        expect((await consultar('DELETE', rutaParticipante(otroColectivo.id))).status).toBe(409);
+        expect((await consultar('DELETE', rutaParticipante())).status).toBe(409);
+        expect(primera.estado).toBe('PENDIENTE');
+        expect(repository.guardarBajas).not.toHaveBeenCalled();
+    });
+
+    test.each(['persona', 'proyecto'])('la baja propia responde 404 si no existe %s', async recurso => {
+        const path = rutaParticipacionPropia(
+            recurso === 'persona' ? randomUUID() : primera.personaColaboradora.id,
+            recurso === 'proyecto' ? randomUUID() : perfil.proyecto.id,
+        );
+
+        expect((await consultar('DELETE', path)).status).toBe(404);
+        expect(repository.guardarBajas).not.toHaveBeenCalled();
+    });
+
+    test.each(['persona', 'proyecto'])('la baja propia valida UUID de %s antes de llamar al servicio', async recurso => {
+        const path = rutaParticipacionPropia(
+            recurso === 'persona' ? 'invalido' : primera.personaColaboradora.id,
+            recurso === 'proyecto' ? 'invalido' : perfil.proyecto.id,
+        );
+
+        expect((await consultar('DELETE', path)).status).toBe(400);
+        expect(colaboradorService.obtenerColaboradorPorId).not.toHaveBeenCalled();
+        expect(repository.guardarBajas).not.toHaveBeenCalled();
+    });
+
+    test('la baja propia sin aceptadas no retira solicitudes pendientes ni participaciones de otra persona', async () => {
+        expect((await consultar('DELETE', rutaParticipacionPropia())).status).toBe(409);
+        expect(primera.estado).toBe('PENDIENTE');
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+
+        const resultado = await consultar('DELETE', rutaParticipacionPropia(personaNueva.id));
+
+        expect(resultado.status).toBe(409);
+        expect(primera.estado).toBe('ACEPTADA');
+        expect(repository.guardarBajas).not.toHaveBeenCalled();
     });
 
     test.each([
@@ -280,6 +396,7 @@ describe('Endpoints de postulaciones', () => {
         expect(body[0]).toEqual({
             id: primera.id, personaId: primera.personaColaboradora.id, proyectoId: perfil.proyecto.id, perfilId: perfil.id,
             fechaPostulacion: primera.fechaPostulacion.toISOString(), fechaRevision: null, estado: 'PENDIENTE', esAnonima: false,
+            fechaBaja: null, origenBaja: null,
         });
         expect(body[1].personaId).toBeNull();
         for (const dto of body) expect(postulacionResponseSchema.safeParse(dto).success).toBe(true);

@@ -2,6 +2,7 @@ import { PostulacionNotFoundError } from "../domain/errors/PostulacionErrors.js"
 import { ConflictError } from "../domain/errors/ConflictError.js";
 import { ProyectoNotFoundError } from "../domain/errors/ProyectoErrors.js";
 import { EstadoPostulacion } from "../domain/enums/EstadoPostulacion.js";
+import { OrigenBaja } from "../domain/enums/OrigenBaja.js";
 
 export class PostulacionService {
     constructor(postulacionRepository, proyectoRepository, colectivoService, colaboradorService) {
@@ -41,6 +42,38 @@ export class PostulacionService {
         const postulacion = await this._obtenerParaRevision(colectivoId, postulacionId);
         postulacion.aceptar();
         return await this.postulacionRepository.save(postulacion);
+    }
+
+    async desanotarDelProyecto(colectivoId, proyectoId, personaId) {
+        await this.colectivoService.obtenerColectivoPorId(colectivoId);
+        const proyecto = await this.proyectoRepository.findById(proyectoId);
+
+        if (!proyecto) throw new ProyectoNotFoundError(proyectoId);
+        if (proyecto.colectivo.id !== colectivoId) {
+            throw new ConflictError("El proyecto no pertenece al colectivo indicado");
+        }
+
+        await this.colaboradorService.obtenerColaboradorPorId(personaId);
+        return await this._darDeBajaParticipaciones(personaId, proyectoId, OrigenBaja.COLECTIVO);
+    }
+
+    async darseDeBajaDelProyecto(personaId, proyectoId) {
+        await this.colaboradorService.obtenerColaboradorPorId(personaId);
+        const proyecto = await this.proyectoRepository.findById(proyectoId);
+        if (!proyecto) throw new ProyectoNotFoundError(proyectoId);
+
+        return await this._darDeBajaParticipaciones(personaId, proyectoId, OrigenBaja.PERSONA_COLABORADORA);
+    }
+
+    async _darDeBajaParticipaciones(personaId, proyectoId, origen) {
+        const postulaciones = await this.postulacionRepository.findAceptadasPorPersonaYProyecto(personaId, proyectoId);
+        if (postulaciones.length === 0) {
+            throw new ConflictError("La persona no tiene participaciones aceptadas en este proyecto");
+        }
+
+        const fechaBaja = new Date();
+        for (const postulacion of postulaciones) postulacion.darDeBaja(origen, fechaBaja);
+        return await this.postulacionRepository.guardarBajas(postulaciones);
     }
 
     async rechazar(colectivoId, postulacionId) {

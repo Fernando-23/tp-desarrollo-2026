@@ -1,9 +1,43 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
-import { colectivoPostulacionParamsSchema, revisionPostulacionParamsSchema, personaPostulacionParamsSchema, crearPostulacionSchema, postulacionResponseSchema, postulacionAceptadaResponseSchema } from "../schemas/PostulacionSchema.js";
+import { colectivoPostulacionParamsSchema, revisionPostulacionParamsSchema, personaPostulacionParamsSchema, crearPostulacionSchema, postulacionResponseSchema, postulacionAceptadaResponseSchema, participanteProyectoParamsSchema, participacionPersonaParamsSchema } from "../schemas/PostulacionSchema.js";
 
 const respuestaSchemaDoc = registry.register("Postulacion", postulacionResponseSchema);
 const crearSchemaDoc = registry.register("CrearPostulacion", crearPostulacionSchema);
+
+registry.registerPath({
+    method: "delete",
+    path: "/api/colaboradores/{personaId}/proyectos/{proyectoId}/participacion",
+    summary: "Da de baja la participación de una persona en todos los perfiles de un proyecto",
+    description: "No requiere body. Verifica persona y proyecto y da de baja todas las postulaciones ACEPTADAS de esa persona en ese proyecto, incluidas anónimas, con fecha común y origenBaja PERSONA_COLABORADORA fijado por el servidor. Conserva historial y fechas de postulación/revisión, libera cupos y excluye esas participaciones de los listados vigentes. Pendientes, rechazadas, bajas anteriores y otros proyectos/personas no cambian. Puede ejecutarse con proyecto o búsqueda cerrados. Sin aceptadas, incluida una repetición, devuelve 409 sin modificar bajas anteriores. Reutiliza el guardado en lote del colectivo, sin garantía transaccional entre documentos ante fallos/concurrencia. La identidad se toma actualmente de la URL; la autenticación de sesión sigue pendiente.",
+    request: { params: participacionPersonaParamsSchema },
+    responses: {
+        200: {
+            description: "Postulaciones dadas de baja con origen PERSONA_COLABORADORA, sin datos personales ni contactos",
+            content: { "application/json": { schema: z.array(respuestaSchemaDoc) } },
+        },
+        400: { description: "Identificadores inválidos" },
+        404: { description: "Persona colaboradora o proyecto no encontrado" },
+        409: { description: "Sin participaciones aceptadas o estados modificados durante la baja" },
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/api/colectivos/{colectivoId}/proyectos/{proyectoId}/participantes/{personaId}",
+    summary: "Desasocia una persona de todos los perfiles en los que participa en un proyecto",
+    description: "No requiere body. El proyecto debe pertenecer al colectivo indicado. Da de baja todas las postulaciones ACEPTADAS de esa persona en ese proyecto, incluidas anónimas, con fechaBaja común y origenBaja COLECTIVO asignados por el servidor. Conserva registros y fechas de postulación/revisión. Pendientes, rechazadas, bajas anteriores, otras personas y otros proyectos no cambian. Puede ejecutarse con búsqueda o proyecto cerrados. La baja de cada postulación es permanente; las participaciones dejan de mostrarse y liberan cupo. Una repetición sin aceptadas devuelve 409 sin modificar fechas. La actualización usa un único updateMany condicionado al estado, sin transacción entre documentos; no garantiza atomicidad del conjunto ante fallos/concurrencia.",
+    request: { params: participanteProyectoParamsSchema },
+    responses: {
+        200: {
+            description: "Postulaciones dadas de baja; historial conservado, sin datos personales ni contactos",
+            content: { "application/json": { schema: z.array(respuestaSchemaDoc) } },
+        },
+        400: { description: "Identificadores inválidos" },
+        404: { description: "Colectivo, proyecto o persona colaboradora no encontrado" },
+        409: { description: "Proyecto de otro colectivo, sin participaciones aceptadas o estados modificados durante la baja" },
+    },
+});
 
 registry.registerPath({
     method: "get",
