@@ -1,24 +1,136 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
+import PropTypes from "prop-types";
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
+import { ActorProvider, useActor } from "./hooks/useActor";
+import Layout from "./components/Layout";
+import { Empty } from "./components/UI";
+import ProjectsPage from "./pages/ProjectsPage";
+import ProjectCreatePage from "./pages/ProjectCreatePage";
+import ProjectDetailPage from "./pages/ProjectDetailPage";
+import CommunityPage, { PersonDetailPage } from "./pages/CommunityPage";
+import ProfilePage, { RegistrationPage } from "./pages/ProfilePage";
+import WorkspacePage from "./pages/WorkspacePage";
+import ApplicationsPage from "./pages/ApplicationsPage";
+import MessagesPage from "./pages/MessagesPage";
 import "./App.css";
 
-function App() {
-  const [message, setMessage] = useState("");
+function ProfileRoute({
+  organizationOnly = false,
+  guestOnly = false,
+  children,
+}) {
+  const { actor, isOrganization } = useActor();
+  const location = useLocation();
+  if (guestOnly) return actor ? <Navigate to="/mi-perfil" replace /> : children;
+  if (!actor)
+    return (
+      <Navigate
+        to="/espacio"
+        replace
+        state={{ returnTo: location.pathname + location.search }}
+      />
+    );
+  if (organizationOnly && !isOrganization)
+    return <Navigate to="/proyectos" replace />;
+  return children;
+}
+ProfileRoute.propTypes = {
+  organizationOnly: PropTypes.bool,
+  guestOnly: PropTypes.bool,
+  children: PropTypes.node.isRequired,
+};
 
-  useEffect(() => {
-    fetch("http://localhost:8000/hello")
-      .then((response) => response.json())
-      .then((data) => setMessage(data.message))
-      .catch((error) => console.error("Error cargando mensaje.", error));
-  }, []);
-
+export default function App() {
   return (
-    <div className="App">
-      <header className="App-header">
-        <h1>Monorepo Demo</h1>
-        <p>{message ? message : "Cargando mensaje del backend..."}</p>
-      </header>
-    </div>
+    <BrowserRouter
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
+      <ActorProvider>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Navigate to="/proyectos" replace />} />
+            <Route path="proyectos" element={<ProjectsPage />} />
+            <Route
+              path="mis-proyectos"
+              element={
+                <ProfileRoute organizationOnly>
+                  <ProjectsPage ownOnly />
+                </ProfileRoute>
+              }
+            />
+            <Route
+              path="proyectos/nuevo"
+              element={
+                <ProfileRoute organizationOnly>
+                  <ProjectCreatePage />
+                </ProfileRoute>
+              }
+            />
+            <Route path="proyectos/:id" element={<ProjectDetailPage />} />
+            <Route
+              path="proyectos/:id/avance"
+              element={<ProjectDetailPage />}
+            />
+            <Route path="comunidad" element={<CommunityPage />} />
+            <Route path="comunidad/:id" element={<PersonDetailPage />} />
+            <Route
+              path="registro"
+              element={
+                <ProfileRoute guestOnly>
+                  <RegistrationPage />
+                </ProfileRoute>
+              }
+            />
+            <Route path="espacio" element={<WorkspacePage />} />
+            <Route
+              path="mi-perfil"
+              element={
+                <ProfileRoute>
+                  <ProfilePage />
+                </ProfileRoute>
+              }
+            />
+            <Route
+              path="postulaciones"
+              element={
+                <ProfileRoute>
+                  <ApplicationsPage />
+                </ProfileRoute>
+              }
+            />
+            <Route
+              path="mensajes"
+              element={
+                <ProfileRoute>
+                  <MessagesPage />
+                </ProfileRoute>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <Empty
+                  title="Esta página no está disponible"
+                  action={
+                    <Link className="button" to="/proyectos">
+                      Volver a proyectos
+                    </Link>
+                  }
+                >
+                  Revisá la dirección o seguí explorando la comunidad.
+                </Empty>
+              }
+            />
+          </Route>
+        </Routes>
+      </ActorProvider>
+    </BrowserRouter>
   );
 }
-
-export default App;
