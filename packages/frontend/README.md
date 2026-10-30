@@ -13,11 +13,11 @@ npm run start:frontend
 Abrir http://localhost:3000. Si faltan dependencias:
 
 ```bash
-npm install --workspace=frontend --package-lock=false
+npm ci
 npm run start:frontend
 ```
 
-Se conserva el lockfile raíz para limitar los cambios a `packages/frontend`; el comando de instalación anterior instala las dependencias declaradas por esta demo sin actualizarlo.
+El `package-lock.json` de la raíz incluye las dependencias del frontend. `npm ci` instala las versiones registradas y es el mismo paso de instalación que ejecuta GitHub Actions.
 
 ## Recorrido para presentar
 
