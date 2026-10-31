@@ -35,12 +35,14 @@ describe('PerfilService con perfiles embebidos en proyectos', () => {
         const habilidad = new Habilidad({ titulo: 'React', codigo: 'react', descripcion: 'Interfaces' });
         const habilidades = { buscarPorCodigo: async codigo => codigo === 'react' ? habilidad : null };
         proyectos = new ProyectoRepository({ findById: async () => colectivo }, habilidades, model);
-        proyectoService = new ProyectoService(proyectos, { obtenerColectivoPorId: async () => colectivo }, habilidades);
+        proyectoService = new ProyectoService(proyectos, { obtenerColectivoPorId: async () => colectivo }, habilidades, null,
+            { cargarEnProyectos: async () => {} });
         const datosProyecto = {
             titulo: 'Proyecto', descripcion: 'Proyecto de prueba', colectivoId: colectivo.id,
             fechaLimite: new Date(Date.now() + 86400000),
             enlaceSistemaEnFuncionamiento: 'https://example.com', enlaceCodigoFuente: 'https://github.com/example/repo',
-            perfiles: [datosPerfil],
+            busquedaAbierta: false, busquedaAbiertaHasta: new Date('2030-06-01T12:00:00.000Z'),
+            perfiles: [{ ...datosPerfil, limiteColaboraciones: 2 }],
         };
         proyecto = await proyectoService.crearProyecto(datosProyecto);
         otroProyecto = await proyectoService.crearProyecto(datosProyecto);
@@ -53,14 +55,16 @@ describe('PerfilService con perfiles embebidos en proyectos', () => {
         expect(perfil.id).toBe(proyecto.perfiles[0].id);
         expect(perfil.proyecto.id).toBe(proyecto.id);
         expect((await service.obtenerTodosPorProyecto({ proyectoId: proyecto.id }))).toHaveLength(1);
+        expect(perfil.limiteColaboraciones).toBe(2);
     });
 
     test('crea dentro del proyecto y recupera el perfil al reconstruir el repositorio', async () => {
-        const perfil = await service.crearPerfil({ ...datosPerfil, proyectoId: proyecto.id });
+        const perfil = await service.crearPerfil({ ...datosPerfil, proyectoId: proyecto.id, limiteColaboraciones: 3 });
         expect(documentos.get(proyecto.id).perfiles).toHaveLength(2);
         expect(model.updateOne).toHaveBeenCalledTimes(1);
         const repositorioNuevo = new PerfilRepository(proyectos);
         expect((await repositorioNuevo.findById(proyecto.id, perfil.id)).nombre).toBe(datosPerfil.nombre);
+        expect((await repositorioNuevo.findById(proyecto.id, perfil.id)).limiteColaboraciones).toBe(3);
         expect((await proyectos.findById(proyecto.id)).perfiles[1].id).toBe(perfil.id);
     });
 
@@ -131,5 +135,29 @@ describe('PerfilService con perfiles embebidos en proyectos', () => {
         const recuperado = await proyectos.findById(proyecto.id);
         expect(recuperado.fechaLimite).toEqual(new Date('2020-01-01'));
         expect(recuperado.perfiles[0].cantidadHoras).toBe(20);
+    });
+
+    test('modifica, conserva y quita el límite sin perder la configuración de búsqueda', async () => {
+        const referencia = { proyectoId: proyecto.id, id: proyecto.perfiles[0].id };
+        await service.actualizarPerfil({ ...referencia, datos: { limiteColaboraciones: 4 } });
+        expect((await proyectos.findById(proyecto.id)).perfiles[0].limiteColaboraciones).toBe(4);
+        await service.actualizarPerfil({ ...referencia, datos: { nombre: 'Perfil modificado' } });
+        expect((await proyectos.findById(proyecto.id)).perfiles[0].limiteColaboraciones).toBe(4);
+        await service.actualizarPerfil({ ...referencia, datos: { limiteColaboraciones: null } });
+
+        const recuperado = await proyectos.findById(proyecto.id);
+        expect(recuperado.perfiles[0].limiteColaboraciones).toBeNull();
+        expect(recuperado.busquedaAbierta).toBe(false);
+        expect(recuperado.busquedaAbiertaHasta).toEqual(proyecto.busquedaAbiertaHasta);
+    });
+
+    test('rechaza límites inválidos sin guardar otros cambios', async () => {
+        const antes = copiar(documentos.get(proyecto.id));
+        await expect(service.actualizarPerfil({
+            proyectoId: proyecto.id, id: proyecto.perfiles[0].id,
+            datos: { nombre: 'Otro nombre', limiteColaboraciones: 0 },
+        })).rejects.toThrow(DomainError);
+        expect(documentos.get(proyecto.id)).toEqual(antes);
+        expect(model.updateOne).not.toHaveBeenCalled();
     });
 });

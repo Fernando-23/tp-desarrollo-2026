@@ -35,6 +35,11 @@ export class ProyectoRepository {
         return Promise.all(docs.map(doc => this._aDominio(doc)));
     }
 
+    async findByColectivoId(colectivoId) {
+        const docs = await this.model.find({ colectivoId }).lean();
+        return Promise.all(docs.map(doc => this._aDominio(doc)));
+    }
+
 
     _aDocumento(proyecto) {
         return {
@@ -45,6 +50,8 @@ export class ProyectoRepository {
             fechaAlta: proyecto.fechaAlta,
             fechaLimite: proyecto.fechaLimite,
             fechaCierre: proyecto.fechaCierre,
+            busquedaAbierta: proyecto.busquedaAbierta,
+            busquedaAbiertaHasta: proyecto.busquedaAbiertaHasta,
             enlaceSistemaEnFuncionamiento: proyecto.enlaceSistemaEnFuncionamiento,
             enlaceCodigoFuente: proyecto.enlaceCodigoFuente,
             colectivoId: proyecto.colectivo.id,
@@ -60,6 +67,7 @@ export class ProyectoRepository {
             descripcion: perfil.descripcion,
             unidadCompromiso: perfil.unidadCompromiso,
             cantidadHoras: perfil.cantidadHoras,
+            limiteColaboraciones: perfil.limiteColaboraciones,
             modalidadesColaboracion: perfil.modalidadesColaboracion,
             habilidadesRequeridas: perfil.habilidadesRequeridas.map(h => h.codigo),
             habilidadesOpcionales: perfil.habilidadesOpcionales.map(h => h.codigo),
@@ -88,6 +96,8 @@ export class ProyectoRepository {
             fechaAlta: doc.fechaAlta,
             fechaLimite: doc.fechaLimite,
             fechaCierre: doc.fechaCierre,
+            busquedaAbierta: doc.busquedaAbierta,
+            busquedaAbiertaHasta: doc.busquedaAbiertaHasta,
             enlaceSistemaEnFuncionamiento: doc.enlaceSistemaEnFuncionamiento,
             enlaceCodigoFuente: doc.enlaceCodigoFuente,
         });
@@ -99,6 +109,7 @@ export class ProyectoRepository {
                 descripcion: perfil.descripcion,
                 unidadCompromiso: perfil.unidadCompromiso,
                 cantidadHoras: perfil.cantidadHoras,
+                limiteColaboraciones: perfil.limiteColaboraciones,
                 modalidadesColaboracion: perfil.modalidadesColaboracion,
                 habilidadesRequeridas: await this._resolverHabilidades(perfil.habilidadesRequeridas),
                 habilidadesOpcionales: await this._resolverHabilidades(perfil.habilidadesOpcionales),

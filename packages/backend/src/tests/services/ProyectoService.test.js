@@ -155,7 +155,7 @@ describe('ProyectoService', () => {
                 save: jest.fn(async (proyecto) => proyecto),
             };
 
-            const proyectoService = new ProyectoService(mockProyectoRepo);
+            const proyectoService = new ProyectoService(mockProyectoRepo, null, null, null, { cargarEnProyectos: jest.fn() });
 
             // ------------- act
             const resultado = await proyectoService.cerrarProyecto('1');
@@ -250,7 +250,8 @@ describe('ProyectoService', () => {
                 obtenerTodosLosColaboradores: jest.fn(),
                 buscarConTodasLasHabilidades: jest.fn(),
             };
-            proyectoService = new ProyectoService(mockProyectoRepo, null, null, mockColaboradorService);
+            proyectoService = new ProyectoService(mockProyectoRepo, null, null, mockColaboradorService,
+                { cargarEnProyectos: jest.fn() });
         });
 
         describe('buscarPorHabilidadesDeColaborador', () => {

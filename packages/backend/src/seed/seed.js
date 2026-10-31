@@ -21,13 +21,13 @@ import { HabilidadService } from "../services/HabilidadService.js";
 import { ProyectoService } from "../services/ProyectoService.js";
 
 import { ColaboradorModel } from "../models/ColaboradorModel.js";
-import { ColaboracionModel } from "../models/ColaboracionModel.js";
+import { PostulacionModel } from "../models/PostulacionModel.js";
 
 import { ColaboradorRepository } from "../repositories/ColaboradorRepository.js";
-import { ColaboracionRepository } from "../repositories/ColaboracionRepository.js";
+import { PostulacionRepository } from "../repositories/PostulacionRepository.js";
 
 import { ColaboradorService } from "../services/ColaboradorService.js";
-import { ColaboracionService } from "../services/ColaboracionService.js";
+import { PostulacionService } from "../services/PostulacionService.js";
 
 const diasDesdeHoy = (dias) => new Date(Date.now() + dias * 24 * 60 * 60 * 1000);
 
@@ -37,7 +37,7 @@ async function limpiar() {
         ColectivoModel.deleteMany({}),
         HabilidadModel.deleteMany({}),
         ColaboradorModel.deleteMany({}),
-        ColaboracionModel.deleteMany({}),
+        PostulacionModel.deleteMany({}),
         TipoColectivoModel.deleteMany({}),
         PaisModel.deleteMany({}),
         ProvinciaModel.deleteMany({}),
@@ -52,7 +52,7 @@ async function seed() {
     const habilidadRepository = new HabilidadRepository();
     const colaboradorRepository = new ColaboradorRepository(habilidadRepository);
     const proyectoRepository = new ProyectoRepository(colectivoRepository, habilidadRepository);
-    const colaboracionRepository = new ColaboracionRepository(colaboradorRepository, proyectoRepository);
+    const postulacionRepository = new PostulacionRepository(colaboradorRepository, proyectoRepository);
     const tipoColectivoRepository = new TipoColectivoRepository();
     const paisRepository = new PaisRepository();
     const provinciaRepository = new ProvinciaRepository();
@@ -68,8 +68,8 @@ async function seed() {
     );
     const habilidadService = new HabilidadService(habilidadRepository);
     const colaboradorService = new ColaboradorService(colaboradorRepository, habilidadService);
-    const proyectoService = new ProyectoService(proyectoRepository, colectivoService, habilidadService, colaboradorService, colaboracionRepository);
-    const colaboracionService = new ColaboracionService(colaboracionRepository, colaboradorService, proyectoService);
+    const proyectoService = new ProyectoService(proyectoRepository, colectivoService, habilidadService, colaboradorService, postulacionRepository);
+    const postulacionService = new PostulacionService(postulacionRepository, proyectoRepository, colectivoService, colaboradorService);
 
     const habilidades = [
         { titulo: "JavaScript", descripcion: "Desarrollo con JavaScript moderno" },
@@ -154,7 +154,7 @@ async function seed() {
     });
     
 
-    // Dos perfiles: alcanza con cumplir uno completo
+    // Dos perfiles para elegir a cuál postularse.
     const integral = await proyectoService.crearProyecto({
         titulo: "Plataforma integral",
         descripcion: "Aplicación completa con frontend y backend para gestionar voluntarios",
@@ -170,7 +170,7 @@ async function seed() {
         ],
     });
 
-    // Sin perfiles todavía: está abierto a cualquiera
+    // Sin perfiles todavía: aún no hay un perfil al que postularse.
     const sinPerfiles = await proyectoService.crearProyecto({
         titulo: "Relevamiento inicial",
         descripcion: "Proyecto abierto a cualquier persona, todavía sin perfiles definidos",
@@ -245,36 +245,42 @@ async function seed() {
         habilidades: ["javascript"],
     });
 
-    // ---------- colaboraciones ----------
+    // ---------- postulaciones aceptadas ----------
+    const postularYAceptar = async (persona, proyecto, perfilIndex = 0, opciones = {}) => {
+        const postulacion = await postulacionService.postular(persona.id, proyecto.id, proyecto.perfiles[perfilIndex].id, opciones);
+        await postulacionService.aceptar(proyecto.colectivo.id, postulacion.id);
+    };
+
     // Ana: anónima
-    await colaboracionService.anotarAProyecto(ana.id, turnos.id, { esAnonima: true });
+    await postularYAceptar(ana, turnos, 0, { esAnonima: true });
 
     // LuFull: dos públicas y una anónima
-    await colaboracionService.anotarAProyecto(fullstack.id, turnos.id, { esAnonima: false });
-    await colaboracionService.anotarAProyecto(fullstack.id, inventario.id, { esAnonima: true });
-    await colaboracionService.anotarAProyecto(fullstack.id, integral.id, { esAnonima: false });
+    await postularYAceptar(fullstack, turnos);
+    await postularYAceptar(fullstack, inventario, 0, { esAnonima: true });
+    await postularYAceptar(fullstack, integral);
 
-    // Pythonista: pública en inventario, anónima en integral (cumple el perfil Backend)
-    await colaboracionService.anotarAProyecto(pythonista.id, inventario.id, { esAnonima: false });
-    await colaboracionService.anotarAProyecto(pythonista.id, integral.id, { esAnonima: true });
+    // Pythonista: pública en inventario, anónima en el perfil Backend de integral.
+    await postularYAceptar(pythonista, inventario);
+    await postularYAceptar(pythonista, integral, 1, { esAnonima: true });
 
-    // Proyecto sin perfiles
-    await colaboracionService.anotarAProyecto(sinHabilidades.id, sinPerfiles.id, { esAnonima: false });
-    await colaboracionService.anotarAProyecto(soloCuenta.id, sinPerfiles.id, { esAnonima: true });
+    // Postularse no exige coincidencia de habilidades; sí un perfil existente.
+    await postularYAceptar(sinHabilidades, integral, 1);
+    await postularYAceptar(soloCuenta, turnos, 0, { esAnonima: true });
 
-    // Colaboración en un proyecto que después se cierra
-    await colaboracionService.anotarAProyecto(disenadora.id, sitio.id, { esAnonima: false });
+    // Participación aceptada en un proyecto que después se cierra.
+    await postularYAceptar(disenadora, sitio);
     
     await proyectoService.cerrarProyecto(sitio.id);
 
-    console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 5 proyectos (1 cerrado), 7 colaboradores, 9 colaboraciones (4 anónimas).`);
+    console.log(`Seed completo: ${habilidades.length} habilidades, 2 colectivos, 5 proyectos (1 cerrado), 7 colaboradores, 9 postulaciones aceptadas (4 anónimas).`);
     console.log(`Colaboradores -> Ana: ${ana.id} | Pythonista: ${pythonista.id} | LuFull: ${fullstack.id} | Pixel: ${disenadora.id} | Solo cuenta: ${soloCuenta.id}`);
     console.log(`Proyectos -> turnos: ${turnos.id} | inventario: ${inventario.id} | integral: ${integral.id} | sin perfiles: ${sinPerfiles.id} | sitio (cerrado): ${sitio.id}`);
 }
 
-// seed()
+export const ejecutarSeed = () => seed().finally(() => mongoose.disconnect());
+
+// ejecutarSeed()
 //     .catch((error) => {
 //         console.error("Error en el seed:", error);
 //         process.exitCode = 1;
-//     })
-//     .finally(() => mongoose.disconnect());
+//     });

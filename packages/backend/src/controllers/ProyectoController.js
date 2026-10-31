@@ -23,12 +23,12 @@ export class ProyectoController {
     };
 
     obtenerTodos = async (req, res) => {
-        const proyectos = await this.proyectoService.obtenerTodosConColaboraciones();
+        const proyectos = await this.proyectoService.obtenerTodosConPostulaciones();
         res.status(200).json(ProyectoMapper.toDtoList(proyectos));
     };
 
     obtenerPorId = async (req, res) => {
-        const proyecto = await this.proyectoService.obtenerProyectoConColaboraciones(req.params.id);
+        const proyecto = await this.proyectoService.obtenerProyectoConPostulaciones(req.params.id);
         res.status(200).json(ProyectoMapper.toDto(proyecto));
     };
 
