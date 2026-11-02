@@ -1,0 +1,588 @@
+import React, { useCallback, useState } from "react";
+import PropTypes from "prop-types";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  colaboradoresService,
+  colectivosService,
+  contactosService,
+  habilidadesService,
+} from "../services/api";
+import { useActor } from "../hooks/useActor";
+import { useAction, useResource } from "../hooks/useResource";
+import {
+  ActorRequired,
+  Check,
+  Feedback,
+  Field,
+  Notice,
+  PageHeader,
+  Resource,
+  SkillPicker,
+  Skills,
+  humanize,
+  personName,
+} from "../components/UI";
+
+function PersonForm({ person, onSaved }) {
+  const [form, setForm] = useState({
+    nombreFantasia: person?.nombreFantasia || "",
+    nombre: person?.nombre || "",
+    apellido: person?.apellido || "",
+    presentacion: person?.presentacion || "",
+    pronombres: person?.pronombres?.join(", ") || "",
+    aceptaMensajeriaInterna: person?.aceptaMensajeriaInterna || false,
+    habilidades: [],
+    email: "",
+  });
+  const catalog = useResource(
+    useCallback((signal) => habilidadesService.listar(signal), []),
+  );
+  const action = useAction();
+  const update = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  async function submit(e) {
+    e.preventDefault();
+    const { habilidades, email, pronombres, ...data } = form;
+    const body = {
+      ...data,
+      pronombres: pronombres
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean),
+    };
+    if (!person) {
+      body.habilidades = habilidades;
+      body.mediosDeContacto = email
+        ? [{ tipo: "EMAIL", valor: email.trim() }]
+        : [];
+    }
+    const result = await action.run(
+      () =>
+        person
+          ? colaboradoresService.actualizar(person.id, body)
+          : colaboradoresService.crear(body),
+      person ? "Tu perfil se actualizó." : "Tu perfil está listo.",
+    );
+    if (result?.ok) onSaved(result.data);
+  }
+  return (
+    <form className="form-stack" onSubmit={submit}>
+      <div className="form-grid">
+        <Field
+          label="Nombre de perfil"
+          hint="Podés usar un nombre de fantasía o tu nombre y apellido."
+          value={form.nombreFantasia}
+          onChange={update("nombreFantasia")}
+          required={!form.nombre || !form.apellido}
+        />
+        <Field
+          label="Pronombres"
+          hint="Separalos con comas. Opcional."
+          value={form.pronombres}
+          onChange={update("pronombres")}
+        />
+        <Field
+          label="Nombre"
+          value={form.nombre}
+          onChange={update("nombre")}
+          required={!form.nombreFantasia}
+          autoComplete="given-name"
+        />
+        <Field
+          label="Apellido"
+          value={form.apellido}
+          onChange={update("apellido")}
+          required={!form.nombreFantasia}
+          autoComplete="family-name"
+        />
+      </div>
+      <Field
+        label="Presentación"
+        value={form.presentacion}
+        onChange={update("presentacion")}
+      >
+        <textarea
+          rows={4}
+          placeholder="Contanos qué te entusiasma crear y cómo te gustaría colaborar."
+        />
+      </Field>
+      {person ? (
+        <>
+          <h3>Tus habilidades</h3>
+          <Skills skills={person.habilidades} />
+          <Notice>
+            Las habilidades se eligen al registrarte. Su edición todavía no está
+            disponible.
+          </Notice>
+        </>
+      ) : (
+        <Resource resource={catalog}>
+          <SkillPicker
+            label="¿Qué habilidades querés aportar?"
+            skills={catalog.data || []}
+            value={form.habilidades}
+            onChange={(habilidades) => setForm({ ...form, habilidades })}
+          />
+          <Field
+            label="Email de contacto (opcional)"
+            type="email"
+            value={form.email}
+            onChange={update("email")}
+            hint="Podrás agregar otros medios de contacto desde tu perfil."
+          />
+        </Resource>
+      )}
+      <Check
+        label="Acepto recibir mensajes internos de organizaciones con perfiles compatibles."
+        checked={form.aceptaMensajeriaInterna}
+        onChange={(e) =>
+          setForm({ ...form, aceptaMensajeriaInterna: e.target.checked })
+        }
+      />
+      <Feedback action={action} />
+      <div>
+        <button
+          className="button"
+          disabled={
+            action.pending || (!person && (catalog.loading || !!catalog.error))
+          }
+        >
+          {action.pending
+            ? "Guardando…"
+            : person
+              ? "Guardar mi perfil"
+              : "Crear perfil de colaboradora"}{" "}
+          <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+    </form>
+  );
+}
+PersonForm.propTypes = {
+  person: PropTypes.object,
+  onSaved: PropTypes.func.isRequired,
+};
+
+function OrganizationForm({ onSaved }) {
+  const [form, setForm] = useState({
+    nombre: "",
+    descripcion: "",
+    tipo: "ong",
+    pais: "",
+    provincia: "",
+    ciudad: "",
+  });
+  const action = useAction();
+  const update = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  async function submit(e) {
+    e.preventDefault();
+    const body = Object.fromEntries(
+      Object.entries(form).filter(([, value]) => value.trim()),
+    );
+    const result = await action.run(() => colectivosService.crear(body));
+    if (result?.ok) onSaved(result.data);
+  }
+  return (
+    <form className="form-stack" onSubmit={submit}>
+      <Field
+        label="Nombre de la organización"
+        required
+        minLength={3}
+        value={form.nombre}
+        onChange={update("nombre")}
+      />
+      <Field
+        label="¿Qué causa los mueve?"
+        required
+        minLength={10}
+        value={form.descripcion}
+        onChange={update("descripcion")}
+      >
+        <textarea rows={4} />
+      </Field>
+      <Field
+        label="Tipo de organización"
+        required
+        value={form.tipo}
+        onChange={update("tipo")}
+        hint="Tipos del catálogo inicial del proyecto."
+      >
+        <select>
+          <option value="ong">ONG</option>
+          <option value="fundacion">Fundación</option>
+          <option value="asociacion_barrial">Asociación barrial</option>
+          <option value="asamblea">Asamblea</option>
+        </select>
+      </Field>
+      <div className="form-grid">
+        <Field
+          label="País (opcional)"
+          value={form.pais}
+          onChange={update("pais")}
+          minLength={3}
+          placeholder="Argentina"
+        />
+        <Field
+          label="Provincia (opcional)"
+          value={form.provincia}
+          onChange={update("provincia")}
+          minLength={3}
+          placeholder="Buenos Aires"
+        />
+        <Field
+          label="Ciudad (opcional)"
+          value={form.ciudad}
+          onChange={update("ciudad")}
+          minLength={3}
+        />
+      </div>
+      <p className="muted">
+        País y provincia deben existir en el catálogo de ubicaciones.
+      </p>
+      <Feedback action={action} />
+      <div>
+        <button className="button" disabled={action.pending}>
+          {action.pending ? "Creando…" : "Registrar organización"} ↗
+        </button>
+      </div>
+    </form>
+  );
+}
+OrganizationForm.propTypes = { onSaved: PropTypes.func.isRequired };
+
+export function RegistrationPage() {
+  const [tipo, setTipo] = useState("colaboradora");
+  const { selectActor } = useActor();
+  const navigate = useNavigate();
+  const saved = (data) => {
+    selectActor({
+      id: data.id,
+      tipo,
+      nombre: tipo === "colectivo" ? data.nombre : personName(data),
+    });
+    navigate("/mi-perfil", { state: { created: true } });
+  };
+  return (
+    <>
+      <PageHeader title="Las buenas ideas crecen en comunidad.">
+        Elegí cómo querés ser parte.
+      </PageHeader>
+      <div className="choice-row">
+        <button
+          className={`choice ${tipo === "colaboradora" ? "selected" : ""}`}
+          aria-pressed={tipo === "colaboradora"}
+          onClick={() => setTipo("colaboradora")}
+        >
+          <span aria-hidden="true">⌘</span>
+          <strong>Quiero colaborar</strong>
+          <small>Aportá tu tiempo y tus habilidades.</small>
+        </button>
+        <button
+          className={`choice ${tipo === "colectivo" ? "selected" : ""}`}
+          aria-pressed={tipo === "colectivo"}
+          onClick={() => setTipo("colectivo")}
+        >
+          <span aria-hidden="true">✳</span>
+          <strong>Somos una organización</strong>
+          <small>Conectá tu causa con una comunidad.</small>
+        </button>
+      </div>
+      <section className="panel">
+        <h2>
+          {tipo === "colectivo" ? "Presentá tu organización" : "Creá tu perfil"}
+        </h2>
+        {tipo === "colectivo" ? (
+          <OrganizationForm onSaved={saved} />
+        ) : (
+          <PersonForm onSaved={saved} />
+        )}
+      </section>
+    </>
+  );
+}
+
+function ContactsEditor({ actor }) {
+  const contacts = useResource(
+    useCallback(
+      (signal) => contactosService.listar(actor.id, signal),
+      [actor.id],
+    ),
+  );
+  const [form, setForm] = useState({ tipo: "EMAIL", valor: "" });
+  const [editing, setEditing] = useState(null);
+  const action = useAction();
+  async function save(e) {
+    e.preventDefault();
+    const result = await action.run(() =>
+      contactosService.guardar(actor.id, form, editing),
+    );
+    if (result?.ok) {
+      setForm({ tipo: "EMAIL", valor: "" });
+      setEditing(null);
+      contacts.reload();
+    }
+  }
+  async function remove(contact) {
+    if (
+      !window.confirm(
+        "¿Eliminar este medio de contacto? Dejará de estar disponible para futuras comunicaciones.",
+      )
+    )
+      return;
+    const result = await action.run(
+      () => contactosService.eliminar(actor.id, contact.id),
+      "Medio de contacto eliminado.",
+    );
+    if (result?.ok) {
+      if (editing === contact.id) {
+        setEditing(null);
+        setForm({ tipo: "EMAIL", valor: "" });
+      }
+      contacts.reload();
+    }
+  }
+  return (
+    <section className="panel">
+      <h2>Datos de contacto</h2>
+      <p>
+        Administrá cómo pueden contactarte las organizaciones con una
+        postulación aceptada.
+      </p>
+      <Resource resource={contacts}>
+        <ul className="record-list">
+          {contacts.data?.map((contact) => (
+            <li key={contact.id}>
+              <div>
+                <strong>{contact.tipo}</strong>
+                <p>{contact.valor}</p>
+              </div>
+              <div className="actions">
+                <button
+                  className="text-button"
+                  disabled={action.pending}
+                  onClick={() => {
+                    setEditing(contact.id);
+                    setForm({ tipo: contact.tipo, valor: contact.valor });
+                  }}
+                >
+                  Editar
+                </button>
+                <button
+                  className="text-button danger"
+                  disabled={action.pending}
+                  onClick={() => remove(contact)}
+                >
+                  Eliminar
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {contacts.data?.length === 0 && (
+          <p className="muted">Todavía no agregaste medios de contacto.</p>
+        )}
+      </Resource>
+      <form onSubmit={save} className="form-stack">
+        <h3>{editing ? "Editar contacto" : "Agregar contacto"}</h3>
+        <div className="form-grid">
+          <Field
+            label="Medio"
+            value={form.tipo}
+            onChange={(e) => setForm({ ...form, tipo: e.target.value })}
+          >
+            <select>
+              <option>EMAIL</option>
+              <option>SMS</option>
+              <option>WHATSAPP</option>
+            </select>
+          </Field>
+          <Field
+            label={
+              form.tipo === "EMAIL"
+                ? "Dirección de email"
+                : "Teléfono internacional"
+            }
+            required
+            type={form.tipo === "EMAIL" ? "email" : "tel"}
+            placeholder={
+              form.tipo === "EMAIL" ? "nombre@ejemplo.org" : "+5491112345678"
+            }
+            pattern={form.tipo === "EMAIL" ? undefined : "\\+[1-9][0-9]{7,14}"}
+            value={form.valor}
+            onChange={(e) => setForm({ ...form, valor: e.target.value })}
+          />
+        </div>
+        <Feedback action={action} />
+        <div className="actions">
+          <button className="button secondary" disabled={action.pending}>
+            {action.pending
+              ? "Guardando…"
+              : editing
+                ? "Guardar contacto"
+                : "Agregar contacto"}
+          </button>
+          {editing && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setEditing(null);
+                setForm({ tipo: "EMAIL", valor: "" });
+              }}
+            >
+              Cancelar edición
+            </button>
+          )}
+        </div>
+      </form>
+    </section>
+  );
+}
+ContactsEditor.propTypes = { actor: PropTypes.object.isRequired };
+
+function AccountsEditor({ person, onSaved }) {
+  const [form, setForm] = useState({ tipo: "GITHUB", nombreUsuario: "" });
+  const action = useAction();
+  async function add(e) {
+    e.preventDefault();
+    const result = await action.run(() =>
+      colaboradoresService.cuentas(person.id, form),
+    );
+    if (result?.ok) {
+      setForm({ ...form, nombreUsuario: "" });
+      onSaved(result.data);
+    }
+  }
+  async function remove(cuenta) {
+    if (!window.confirm("¿Eliminar esta cuenta de tu perfil?")) return;
+    const result = await action.run(() =>
+      colaboradoresService.quitarCuenta(person.id, cuenta),
+    );
+    if (result?.ok) onSaved(result.data);
+  }
+  return (
+    <section className="panel">
+      <h2>Cuentas de desarrollo</h2>
+      <ul className="record-list">
+        {person.cuentas.map((c) => (
+          <li key={`${c.tipo}:${c.nombreUsuario}`}>
+            <span>
+              {c.tipo} · {c.nombreUsuario}
+            </span>
+            <button
+              className="text-button danger"
+              disabled={action.pending}
+              onClick={() => remove(c)}
+            >
+              Quitar cuenta
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form className="form-stack" onSubmit={add}>
+        <div className="form-grid">
+          <Field
+            label="Plataforma"
+            value={form.tipo}
+            onChange={(e) => setForm({ ...form, tipo: e.target.value })}
+          >
+            <select>
+              <option>GITHUB</option>
+              <option>GITLAB</option>
+            </select>
+          </Field>
+          <Field
+            label="Nombre de usuario"
+            required
+            value={form.nombreUsuario}
+            onChange={(e) =>
+              setForm({ ...form, nombreUsuario: e.target.value })
+            }
+          />
+        </div>
+        <Feedback action={action} />
+        <div>
+          <button className="button secondary" disabled={action.pending}>
+            Agregar cuenta
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+AccountsEditor.propTypes = {
+  person: PropTypes.object.isRequired,
+  onSaved: PropTypes.func.isRequired,
+};
+
+export default function ProfilePage() {
+  const { actor, selectActor } = useActor();
+  const profile = useResource(
+    useCallback(
+      (signal) =>
+        !actor
+          ? null
+          : actor.tipo === "colectivo"
+            ? colectivosService.obtener(actor.id, signal)
+            : colaboradoresService.obtener(actor.id, signal),
+      [actor],
+    ),
+  );
+  if (!actor) return <ActorRequired />;
+  const saved = (person) => {
+    selectActor({ ...actor, nombre: personName(person) });
+  };
+  return (
+    <>
+      <PageHeader
+        title={actor.tipo === "colectivo" ? "Mi organización" : "Mi perfil"}
+        action={
+          <Link to="/espacio" className="button secondary">
+            Cambiar perfil demo
+          </Link>
+        }
+      >
+        Este es tu punto de encuentro con la comunidad.
+      </PageHeader>
+      <Resource resource={profile}>
+        {profile.data &&
+          (actor.tipo === "colectivo" ? (
+            <section className="panel">
+              <p className="eyebrow">{humanize(profile.data.tipo?.nombre)}</p>
+              <h2>{profile.data.nombre}</h2>
+              <p>{profile.data.descripcion}</p>
+              <p>
+                {[
+                  profile.data.ciudad,
+                  humanize(profile.data.provincia),
+                  humanize(profile.data.pais),
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+              <Notice>
+                La edición de organizaciones todavía no está disponible. Tus
+                datos registrados se conservan.
+              </Notice>
+              <div className="actions">
+                <Link className="button" to="/proyectos/nuevo">
+                  Crear un proyecto ↗
+                </Link>
+                <Link className="button secondary" to="/mis-proyectos">
+                  Ver mis proyectos
+                </Link>
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className="panel">
+                <h2>Sobre vos</h2>
+                <PersonForm person={profile.data} onSaved={saved} />
+              </section>
+              <ContactsEditor actor={actor} />
+              <AccountsEditor person={profile.data} onSaved={saved} />
+            </>
+          ))}
+      </Resource>
+    </>
+  );
+}
