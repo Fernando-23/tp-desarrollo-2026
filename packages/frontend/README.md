@@ -13,6 +13,52 @@ npm run start:frontend
 
 Abrir http://localhost:3000. La aplicación empieza como visitante. **Ingresar** inicia la cuenta configurada en el código; **Cerrar sesión** vuelve al recorrido público. No hay selector de cuentas en la interfaz.
 
+## Ejecución con Docker Compose
+
+Desde la raíz, para construir y levantar únicamente el frontend:
+
+```bash
+docker compose up -d --build --no-deps frontend
+```
+
+Abrir http://localhost:3000. Docker instala las dependencias dentro de la imagen; no hace falta ejecutar `npm ci` en la computadora. El servicio usa Node 24 y el servidor de desarrollo de CRA, y corre con el usuario `node`.
+
+Las carpetas `src` y `public` se montan en modo de solo lectura dentro del contenedor: al editar archivos locales, el frontend recompila y actualiza la página. El sondeo cada segundo ayuda a detectar cambios en Docker Desktop. Las dependencias y la caché permanecen dentro del contenedor, sin mezclarse con `node_modules` del host. Si cambian `package.json` o `package-lock.json`, volver a ejecutar el comando anterior para reconstruir la imagen.
+
+El puerto publicado es local a la computadora y se puede cambiar sin editar Compose:
+
+```bash
+FRONTEND_PORT=3001 docker compose up -d --no-deps frontend
+```
+
+La conexión de recarga automática usa el puerto del navegador, también cuando se cambia `FRONTEND_PORT`. Un healthcheck comprueba que el servidor frontend responda HTTP.
+
+Para levantar frontend, backend y Mongo juntos, configurar previamente el `.env` raíz según `.env.example` (incluido un `SERVER_PORT` disponible y distinto del puerto frontend) y ejecutar:
+
+```bash
+docker compose up -d --build
+```
+
+El frontend no depende del arranque del backend para mostrar el mock. Su servidor de desarrollo prepara un proxy `/api` hacia `http://backend:${SERVER_PORT}`, con 8000 como valor de destino si `SERVER_PORT` no está definido o está vacío. Ese valor predeterminado no cambia la configuración existente del backend: para levantar el conjunto hay que completar su puerto en `.env`.
+
+Cuando el equipo reemplace las operaciones locales por llamadas HTTP, puede usar URLs relativas como `/api/proyectos`; el proxy conserva el prefijo `/api`. No se debe usar `http://backend:...` desde el código del navegador, ya que ese nombre pertenece a la red de Compose. El mock de datos y de ingreso sigue activo y no se conecta automáticamente al backend.
+
+Fuera de Docker, el proxy queda deshabilitado salvo que se indique su destino, por ejemplo:
+
+```bash
+BACKEND_PROXY_TARGET=http://localhost:8000 npm run start:frontend
+```
+
+Para consultar estado y logs, o detener únicamente el frontend:
+
+```bash
+docker compose ps frontend
+docker compose logs -f frontend
+docker compose stop frontend
+```
+
+Esta imagen es para desarrollo; no constituye una imagen de producción del frontend. El Dockerfile y la configuración de ejecución del backend permanecen sin cambios.
+
 ## Cambiar el tipo de la cuenta
 
 Editar únicamente esta constante en `src/services/auth.js` y recargar el navegador:
