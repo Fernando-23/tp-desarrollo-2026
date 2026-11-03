@@ -1,65 +1,63 @@
-# Código a voluntad — demo frontend
+# Código a voluntad — frontend
 
-Diseño de la rama local `feat/Frontend-Conexion`, adaptado a visitantes, colaboradores y organizaciones, con datos ficticios y servicios en memoria. No requiere backend, MongoDB, Docker ni variables de entorno.
+Interfaz React con navegación para visitantes, colaboradores y organizaciones. Los datos y el ingreso están mockeados en el navegador; no requiere backend, MongoDB, Docker ni variables de entorno.
 
-## Levantar la demo
+## Ejecución
 
 Desde la raíz del repositorio:
-
-```bash
-npm run start:frontend
-```
-
-Abrir http://localhost:3000. Si faltan dependencias:
 
 ```bash
 npm ci
 npm run start:frontend
 ```
 
-El `package-lock.json` de la raíz incluye las dependencias del frontend. `npm ci` instala las versiones registradas y es el mismo paso de instalación que ejecuta GitHub Actions.
+Abrir http://localhost:3000. La aplicación empieza como visitante. **Ingresar** inicia la cuenta configurada en el código; **Cerrar sesión** vuelve al recorrido público. No hay selector de cuentas en la interfaz.
 
-## Recorrido para presentar
+## Cambiar el tipo de la cuenta
 
-La demo empieza con **Ada García** seleccionada. Usá **Cambiar perfil demo** para elegir otra cuenta o **Cerrar sesión** para recorrer el sitio como visitante:
+Editar únicamente esta constante en `src/services/auth.js` y recargar el navegador:
 
-- **Ada García:** perfil con habilidades, cuentas y contacto, dos participaciones aceptadas, una solicitud pendiente, otra rechazada y mensajes recibidos.
-- **Colectivo Sur:** organización con proyectos, postulaciones pendientes, aceptadas, rechazadas y bajas, contactos habilitados y mensajes enviados.
-- **Fundación Semilla:** otra organización con proyectos y postulaciones propias.
-- **Bruno, Camila y Diego:** otros perfiles de ejemplo para explorar la comunidad y simular acciones.
+```js
+export const TIPO_CUENTA_MOCK = "colectivo";
+```
 
-La navegación cambia según el perfil:
+Valores disponibles:
 
-| Perfil       | Pantallas y acciones                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------- |
-| Visitante    | Explorar proyectos y comunidad, ingresar con una cuenta de demo o registrarse.                    |
-| Colaborador  | Mis postulaciones, mensajes recibidos, mi perfil y postulación a proyectos.                       |
-| Organización | Mis proyectos, solicitudes recibidas, mensajes enviados, mi organización y creación de proyectos. |
+| Valor            | Cuenta utilizada | Navegación                                                                 |
+| ---------------- | ---------------- | -------------------------------------------------------------------------- |
+| `"colectivo"`    | Colectivo Sur    | Mis proyectos, solicitudes recibidas, mensajes enviados y mi colectivo. |
+| `"colaboradora"` | Ada García       | Mis postulaciones, mensajes recibidos y mi perfil.                         |
 
-Los carteles de registro solo aparecen como visitante. La organización puede consultar cualquier proyecto, pero solo gestiona sus propios proyectos y envía invitaciones desde sus búsquedas abiertas. Las rutas privadas llevan al selector de cuenta cuando no hay sesión, y un colaborador no accede a creación ni a Mis proyectos.
+El servicio resuelve el ID y el nombre coherentes con el tipo elegido. Se trata de una sola respuesta de ingreso mockeada; las demás personas y organizaciones permanecen como datos del catálogo.
 
-Para presentar la demo, entrá con Ada y recorré **Mis postulaciones**, **Mensajes recibidos** y **Mi perfil**. Cambiá a **Colectivo Sur** para ver **Mis proyectos** y revisar solicitudes. Visitá un proyecto de **Fundación Semilla** para comprobar que no aparecen controles de gestión ajena. Cerrá sesión para ver el recorrido público y el registro. La pestaña **Avance y resultados** sigue disponible en los detalles de cada proyecto.
+La sesión activa se recuerda en `sessionStorage` mediante `cav.session`. Al recargar se recupera la identidad configurada actualmente en el código. Los registros y operaciones se reinician al recargar, incluidos los perfiles creados desde Registro. El registro permite usar el perfil recién creado durante esa sesión; el botón de ingreso siempre vuelve a la cuenta configurada.
 
-La bandeja personal del mock incluye todos los estados y las postulaciones anónimas propias. Las vistas públicas siguen ocultando la identidad de participaciones anónimas. **Esta bandeja privada representa el diseño previsto:** el backend actual solo lista las aceptadas públicas; al integrar auth habrá que acordar el contrato privado para el historial completo.
+## Pantallas y datos
 
-Los filtros, formularios, contactos, cuentas, postulaciones, revisiones, bajas y mensajes funcionan sobre los datos de la demo en memoria. El envío de mensajes no contacta proveedores externos. Los enlaces de repositorio y sistema son ejemplos en `example.org`.
+Los visitantes exploran proyectos y comunidad y pueden registrarse. Las cuentas iniciadas tienen su menú según el tipo. Una organización puede consultar cualquier proyecto, pero solo gestiona los propios e invita desde sus búsquedas abiertas.
 
-**Al recargar se reinician todos los cambios.** Solo se recuerda qué perfil de demostración elegiste o si cerraste sesión; si era un perfil creado durante la sesión, se vuelve a Ada.
+Los formularios, contactos, cuentas, postulaciones, revisiones, bajas y mensajes operan en memoria. Los mensajes no contactan proveedores externos. La pestaña Avance y resultados usa porcentajes y logros mockeados, y los enlaces de proyectos apuntan a `example.org`.
 
-## Organización del frontend
+La bandeja personal incluye todos los estados y las postulaciones anónimas propias. Las vistas públicas ocultan la identidad de participaciones anónimas. Para conectar la bandeja privada real habrá que ampliar el contrato actual del backend, que solo lista las aceptadas públicas.
 
-- `src/App.js`: rutas de la aplicación.
-- `src/components/`: diseño compartido y controles de los formularios.
-- `src/pages/`: pantallas de proyectos, comunidad, perfiles, postulaciones y mensajes.
-- `src/hooks/`: sesión de demo, tipo de perfil, comprobación de pertenencia de proyectos y estado de las operaciones. La UI consume este contexto; la integración futura con auth debe suministrar allí la identidad verificada. No se implementan tokens ni autenticación real.
-- `src/services/mockData.js`: datos ficticios iniciales; podés editar los textos acá.
-- `src/services/api.js`: operaciones locales que reemplazan las llamadas HTTP.
-- `src/App.css` y `src/index.css`: diseño visual y estilos adaptables.
+## Organización e integración futura
 
-Para generar la versión de producción:
+- `src/App.js`: rutas y restricciones de navegación.
+- `src/components/`: layout y controles compartidos.
+- `src/pages/`: pantallas, formularios y acceso a la cuenta.
+- `src/hooks/useActor.js`: identidad compartida, estado de sesión y comprobación de pertenencia.
+- `src/hooks/useResource.js`: carga, errores, acciones y recarga.
+- `src/services/auth.js`: respuesta de ingreso mockeada. Aquí se conectará el ingreso real cuando se acuerde su contrato.
+- `src/services/mockData.js`: datos iniciales de proyectos, personas, organizaciones y bandejas.
+- `src/services/api.js`: operaciones locales que se reemplazarán por llamadas HTTP.
+- `src/App.css` y `src/index.css`: estilos y adaptación a pantallas pequeñas.
+
+La autenticación real sigue pendiente. El contexto deberá recuperar una sesión verificada desde el servidor en lugar de confiar en la marca local. Las restricciones de interfaz deberán acompañarse con autorización en el backend.
+
+Para compilar:
 
 ```bash
 npm run build --workspace=frontend
 ```
 
-No se agregaron ni adaptaron tests para esta demo.
+No se agregaron ni adaptaron tests para estos cambios.

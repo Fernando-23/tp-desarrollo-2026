@@ -18,16 +18,13 @@ const db = copy({
   proyectos,
 });
 let sequence = 0;
-const newId = () => `demo-${Date.now()}-${++sequence}`;
+const newId = () => `registro-${Date.now()}-${++sequence}`;
 const now = () => new Date().toISOString();
 const response = (value) => Promise.resolve(copy(value));
 
 function find(collection, id) {
   const item = collection.find((value) => value.id === id);
-  if (!item)
-    throw new Error(
-      "No encontramos ese registro en los datos de demostración.",
-    );
+  if (!item) throw new Error("No encontramos ese registro.");
   return item;
 }
 
@@ -48,6 +45,12 @@ function applicationView(application, isOrg = false) {
         ? null
         : application.personaId,
     ...(isOrg && {
+      // Extensión del mock: el backend aún no entrega este resumen previo.
+      resumenEvaluacion: {
+        habilidades: find(db.personas, application.personaId).habilidades.map(
+          ({ codigo, titulo }) => ({ codigo, titulo }),
+        ),
+      },
       personaColaboradora: accepted
         ? find(db.personas, application.personaId)
         : null,
@@ -58,6 +61,7 @@ function applicationView(application, isOrg = false) {
 function projectView(project) {
   return {
     ...project,
+    colectivo: find(db.colectivos, project.colectivoId).nombre,
     perfiles: project.perfiles.map((profile) => ({
       ...profile,
       postulacionesAceptadas: db.postulaciones
@@ -91,34 +95,12 @@ function ownedProject(id, orgId) {
   const project = find(db.proyectos, id);
   find(db.colectivos, orgId);
   if (project.colectivoId !== orgId)
-    throw new Error("Solo podés gestionar los proyectos de tu organización.");
+    throw new Error("Solo podés gestionar los proyectos de tu colectivo.");
   return project;
 }
 
 export const mensajeError = (error) =>
-  error.message || "No pudimos completar la acción de demostración.";
-export const demoActor = {
-  id: "persona-ada",
-  tipo: "colaboradora",
-  nombre: "Ada García",
-};
-export function actoresDemo() {
-  return [
-    ...db.personas.map((p) => ({
-      id: p.id,
-      tipo: "colaboradora",
-      nombre:
-        p.nombreFantasia ||
-        [p.nombre, p.apellido].filter(Boolean).join(" ") ||
-        p.cuentas[0]?.nombreUsuario,
-    })),
-    ...db.colectivos.map((c) => ({
-      id: c.id,
-      tipo: "colectivo",
-      nombre: c.nombre,
-    })),
-  ];
-}
+  error.message || "No pudimos completar la operación.";
 
 export const habilidadesService = {
   listar: () => response(db.habilidades),
@@ -126,6 +108,33 @@ export const habilidadesService = {
 
 export const colectivosService = {
   obtener: (id) => response(find(db.colectivos, id)),
+  // Edición local del mock; todavía no existe un PATCH de colectivos en la API.
+  actualizar: (id, body) => {
+    const colectivo = find(db.colectivos, id);
+    const fields = Object.keys(body);
+    if (
+      !fields.length ||
+      fields.some((key) => !["nombre", "descripcion", "ciudad"].includes(key))
+    )
+      throw new Error("Solo podés editar nombre, descripción y ciudad.");
+    const changes = {};
+    for (const key of fields) {
+      if (typeof body[key] !== "string")
+        throw new Error("Los datos del colectivo deben ser texto.");
+      changes[key] = body[key].trim();
+    }
+    if (changes.nombre !== undefined && changes.nombre.length < 3)
+      throw new Error("El nombre debe tener al menos 3 caracteres.");
+    if (changes.descripcion !== undefined && changes.descripcion.length < 10)
+      throw new Error("La descripción debe tener al menos 10 caracteres.");
+    if (changes.ciudad && changes.ciudad.length < 3)
+      throw new Error(
+        "La ciudad debe tener al menos 3 caracteres o quedar vacía.",
+      );
+    if (changes.ciudad === "") changes.ciudad = null;
+    Object.assign(colectivo, changes);
+    return response(colectivo);
+  },
   crear: (body) => {
     const colectivo = {
       ...copy(body),
@@ -265,7 +274,7 @@ export const postulacionesService = {
         ? find(db.proyectos, p.proyectoId).colectivoId === actor.id
         : p.personaId === actor.id,
     );
-    // Bandeja privada simulada; las vistas públicas siguen ocultando el anonimato.
+    // La bandeja privada conserva la identidad; las vistas públicas ocultan el anonimato.
     return response(
       applications.map((p) =>
         isOrg
@@ -309,7 +318,7 @@ export const postulacionesService = {
     const project = find(db.proyectos, application.proyectoId);
     if (project.colectivoId !== orgId)
       throw new Error(
-        "Elegí la organización de este proyecto para revisar la postulación.",
+        "Elegí el colectivo de este proyecto para revisar la postulación.",
       );
     if (application.estado !== "PENDIENTE")
       throw new Error("Esta postulación ya fue revisada.");
@@ -334,7 +343,7 @@ export const postulacionesService = {
     const project = find(db.proyectos, projectId);
     if (isOrg && project.colectivoId !== actor.id)
       throw new Error(
-        "Elegí la organización de este proyecto para dar de baja una participación.",
+        "Elegí el colectivo de este proyecto para dar de baja una participación.",
       );
     const accepted = db.postulaciones.filter(
       (p) =>

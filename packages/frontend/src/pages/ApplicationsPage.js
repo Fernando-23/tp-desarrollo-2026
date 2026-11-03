@@ -12,6 +12,8 @@ import {
   Notice,
   PageHeader,
   Resource,
+  Skills,
+  capitalize,
   dateLabel,
   humanize,
   personName,
@@ -19,7 +21,7 @@ import {
 
 export default function ApplicationsPage() {
   const { actor } = useActor();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState("");
   const action = useAction();
   const applications = useResource(
@@ -33,10 +35,14 @@ export default function ApplicationsPage() {
   );
   if (!actor) return <ActorRequired />;
   const isOrg = actor.tipo === "colectivo";
+  const projectId = params.get("proyecto") || "";
+  const ownProjects = (projects.data || []).filter(
+    (project) => project.colectivoId === actor.id,
+  );
   const filtered = (applications.data || []).filter(
     (p) =>
       (!status || p.estado === status) &&
-      (!params.get("proyecto") || p.proyectoId === params.get("proyecto")),
+      (!projectId || p.proyectoId === projectId),
   );
   async function review(application, decision) {
     const result = await action.run(
@@ -45,7 +51,10 @@ export default function ApplicationsPage() {
         ? "Postulación aceptada."
         : "Postulación rechazada.",
     );
-    if (result?.ok) applications.reload();
+    if (result?.ok) {
+      applications.reload();
+      projects.reload();
+    }
   }
   async function leave(application) {
     if (
@@ -63,7 +72,10 @@ export default function ApplicationsPage() {
         ),
       "Participaciones dadas de baja.",
     );
-    if (result?.ok) applications.reload();
+    if (result?.ok) {
+      applications.reload();
+      projects.reload();
+    }
   }
   return (
     <>
@@ -93,11 +105,44 @@ export default function ApplicationsPage() {
               <option value="">Todos los estados</option>
               {["PENDIENTE", "ACEPTADA", "RECHAZADA", "BAJA"].map((s) => (
                 <option key={s} value={s}>
-                  {humanize(s)}
+                  {capitalize(humanize(s))}
                 </option>
               ))}
             </select>
           </Field>
+          {isOrg && (
+            <Field
+              label="Proyecto"
+              value={projectId}
+              disabled={projects.loading || !!projects.error}
+              onChange={(event) => {
+                const selected = event.target.value;
+                setParams(
+                  (current) => {
+                    const next = new URLSearchParams(current);
+                    if (selected) next.set("proyecto", selected);
+                    else next.delete("proyecto");
+                    return next;
+                  },
+                  { replace: true },
+                );
+              }}
+            >
+              <select>
+                <option value="">Todos los proyectos</option>
+                {projectId && !ownProjects.some((p) => p.id === projectId) && (
+                  <option value={projectId} disabled>
+                    Proyecto {projectId.slice(0, 8)}
+                  </option>
+                )}
+                {ownProjects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.titulo}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
         </div>
       )}
       <Feedback action={action} />
@@ -124,11 +169,23 @@ export default function ApplicationsPage() {
                 application.estado === "ACEPTADA"
                   ? application.personaColaboradora
                   : null;
+              const skills = application.resumenEvaluacion?.habilidades;
+              const required = profile?.habilidadesRequeridas;
+              const skillCodes = skills?.map((skill) => skill.codigo);
+              const missing = required?.filter(
+                (code) => !skillCodes?.includes(code),
+              );
+              const occupants = profile?.postulacionesAceptadas.length;
+              const reference = application.id
+                .replace(/^postulacion-/, "")
+                .slice(-8)
+                .padStart(3, "0");
               return (
                 <article className="panel" key={application.id}>
                   <div className="section-heading">
                     <div>
                       <p className="eyebrow">
+                        {isOrg ? `Solicitud #${reference} · ` : ""}
                         {profile?.nombre ||
                           `Perfil ${application.perfilId.slice(0, 8)}`}
                       </p>
@@ -148,7 +205,7 @@ export default function ApplicationsPage() {
                             : ""
                       }
                     >
-                      {humanize(application.estado)}
+                      {capitalize(humanize(application.estado))}
                     </Badge>
                   </div>
                   <p>
@@ -168,12 +225,85 @@ export default function ApplicationsPage() {
                       {humanize(application.origenBaja)}
                     </p>
                   )}
+                  {isOrg && (
+                    <section aria-label="Evaluación de la postulación">
+                      <h3>Habilidades declaradas</h3>
+                      {skills ? (
+                        skills.length ? (
+                          <Skills skills={skills} />
+                        ) : (
+                          <p>No declaró habilidades.</p>
+                        )
+                      ) : (
+                        <p>Habilidades no disponibles.</p>
+                      )}
+                      {skills && required && (
+                        <>
+                          <p>
+                            Cumple {required.length - missing.length} de{" "}
+                            {required.length} habilidades requeridas.
+                          </p>
+                          {missing.length > 0 && (
+                            <div>
+                              <p className="muted">
+                                Habilidades requeridas que no declaró:
+                              </p>
+                              <Skills skills={missing} />
+                            </div>
+                          )}
+                        </>
+                      )}
+                      {profile && (
+                        <p>
+                          Cupo del rol: {occupants}{" "}
+                          {profile.limiteColaboraciones
+                            ? `de ${profile.limiteColaboraciones} ocupado${occupants === 1 ? "" : "s"}`
+                            : `ocupado${occupants === 1 ? "" : "s"} · Sin límite`}
+                        </p>
+                      )}
+                    </section>
+                  )}
                   {person ? (
                     <details className="contact-details">
                       <summary>
                         Ver datos y contactos de {personName(person)}
                       </summary>
-                      <p>{person.presentacion}</p>
+                      <dl>
+                        <dt>Nombre y apellido</dt>
+                        <dd>
+                          {[person.nombre, person.apellido]
+                            .filter(Boolean)
+                            .join(" ") || "No informado"}
+                        </dd>
+                        <dt>Nombre de fantasía</dt>
+                        <dd>{person.nombreFantasia || "No informado"}</dd>
+                        <dt>Pronombres</dt>
+                        <dd>
+                          {person.pronombres?.join(" / ") || "No informados"}
+                        </dd>
+                      </dl>
+                      <p>{person.presentacion || "Sin presentación."}</p>
+                      <h3>Cuentas</h3>
+                      {person.cuentas?.length ? (
+                        <ul className="record-list">
+                          {person.cuentas.map((account) => (
+                            <li
+                              key={`${account.tipo}-${account.nombreUsuario}`}
+                            >
+                              <strong>{account.tipo}</strong>
+                              <span>{account.nombreUsuario}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p>No agregó cuentas.</p>
+                      )}
+                      <p>
+                        {person.aceptaMensajeriaInterna
+                          ? "Mensajería interna habilitada."
+                          : "Mensajería interna no habilitada."}
+                      </p>
+                      <h3>Medios de contacto</h3>
                       <ul className="record-list">
                         {person.mediosDeContacto.map((m) => (
                           <li key={m.id}>
@@ -192,8 +322,9 @@ export default function ApplicationsPage() {
                   ) : (
                     isOrg && (
                       <p className="muted">
-                        Los datos personales se comparten únicamente después de
-                        aceptar la postulación.
+                        {application.estado === "PENDIENTE"
+                          ? "La identidad y los contactos se habilitan al aceptar."
+                          : "La identidad y los contactos solo están disponibles mientras la postulación está aceptada."}
                       </p>
                     )
                   )}

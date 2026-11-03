@@ -103,7 +103,7 @@ export default function ProjectCreatePage() {
               required
               value={form.enlaceCodigoFuente}
               onChange={update("enlaceCodigoFuente")}
-              placeholder="https://github.com/organizacion/proyecto"
+              placeholder="https://github.com/colectivo/proyecto"
             />
             <Field
               label="Sistema en producción"

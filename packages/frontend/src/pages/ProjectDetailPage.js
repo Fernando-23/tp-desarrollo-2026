@@ -46,7 +46,7 @@ function RoleCard({
           perfilId: profile.id,
           esAnonima: anonymous,
         }),
-      "Postulación enviada. La organización revisará tu solicitud.",
+      "Postulación enviada. El colectivo revisará tu solicitud.",
     );
     if (result?.ok) {
       setSent(true);
@@ -160,7 +160,7 @@ function RoleCard({
               onChange={(e) => setAnonymous(e.target.checked)}
             />
             <small>
-              Si te aceptan, la organización podrá ver tu identidad y tus
+              Si te aceptan, el colectivo podrá ver tu identidad y tus
               contactos, incluso en una participación anónima.
             </small>
             <button
@@ -365,7 +365,7 @@ export default function ProjectDetailPage() {
                     <h2>Los pasos que nos acercan al cambio</h2>
                     <div className="progress-placeholder">
                       <strong>{project.porcentajeAvance}% completado</strong>
-                      <p>Avance de ejemplo del equipo.</p>
+                      <p>Avance del equipo.</p>
                       <progress
                         aria-label="Avance del proyecto"
                         value={project.porcentajeAvance}
@@ -432,7 +432,7 @@ export default function ProjectDetailPage() {
               <aside className="panel project-summary">
                 <h2>El proyecto, de un vistazo</h2>
                 <dl>
-                  <dt>Organización</dt>
+                  <dt>Colectivo</dt>
                   <dd>{project.colectivo}</dd>
                   <dt>Estado</dt>
                   <dd>{humanize(project.estado)}</dd>
