@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from "react";
 import PropTypes from "prop-types";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   colaboradoresService,
   colectivosService,
@@ -9,6 +9,7 @@ import {
 } from "../services/api";
 import { useActor } from "../hooks/useActor";
 import { useAction, useResource } from "../hooks/useResource";
+import OrganizationProfile from "../components/OrganizationProfile";
 import {
   ActorRequired,
   Check,
@@ -19,7 +20,6 @@ import {
   Resource,
   SkillPicker,
   Skills,
-  humanize,
   personName,
 } from "../components/UI";
 
@@ -132,7 +132,7 @@ function PersonForm({ person, onSaved }) {
         </Resource>
       )}
       <Check
-        label="Acepto recibir mensajes internos de organizaciones con perfiles compatibles."
+        label="Acepto recibir mensajes internos de colectivos con perfiles compatibles."
         checked={form.aceptaMensajeriaInterna}
         onChange={(e) =>
           setForm({ ...form, aceptaMensajeriaInterna: e.target.checked })
@@ -184,7 +184,7 @@ function OrganizationForm({ onSaved }) {
   return (
     <form className="form-stack" onSubmit={submit}>
       <Field
-        label="Nombre de la organización"
+        label="Nombre del colectivo"
         required
         minLength={3}
         value={form.nombre}
@@ -200,11 +200,11 @@ function OrganizationForm({ onSaved }) {
         <textarea rows={4} />
       </Field>
       <Field
-        label="Tipo de organización"
+        label="Tipo de colectivo"
         required
         value={form.tipo}
         onChange={update("tipo")}
-        hint="Tipos del catálogo inicial del proyecto."
+        hint="Elegí la opción que mejor describa a tu colectivo."
       >
         <select>
           <option value="ong">ONG</option>
@@ -241,7 +241,7 @@ function OrganizationForm({ onSaved }) {
       <Feedback action={action} />
       <div>
         <button className="button" disabled={action.pending}>
-          {action.pending ? "Creando…" : "Registrar organización"} ↗
+          {action.pending ? "Creando…" : "Registrar colectivo"} ↗
         </button>
       </div>
     </form>
@@ -282,13 +282,13 @@ export function RegistrationPage() {
           onClick={() => setTipo("colectivo")}
         >
           <span aria-hidden="true">✳</span>
-          <strong>Somos una organización</strong>
-          <small>Conectá tu causa con una comunidad.</small>
+          <strong>Somos un colectivo</strong>
+          <small>Fundaciones, ONG, asambleas y comunidades.</small>
         </button>
       </div>
       <section className="panel">
         <h2>
-          {tipo === "colectivo" ? "Presentá tu organización" : "Creá tu perfil"}
+          {tipo === "colectivo" ? "Presentá tu colectivo" : "Creá tu perfil"}
         </h2>
         {tipo === "colectivo" ? (
           <OrganizationForm onSaved={saved} />
@@ -344,8 +344,8 @@ function ContactsEditor({ actor }) {
     <section className="panel">
       <h2>Datos de contacto</h2>
       <p>
-        Administrá cómo pueden contactarte las organizaciones con una
-        postulación aceptada.
+        Administrá cómo pueden contactarte los colectivos con una postulación
+        aceptada.
       </p>
       <Resource resource={contacts}>
         <ul className="record-list">
@@ -516,6 +516,7 @@ AccountsEditor.propTypes = {
 
 export default function ProfilePage() {
   const { actor, selectActor } = useActor();
+  const [organizationUpdated, setOrganizationUpdated] = useState(false);
   const profile = useResource(
     useCallback(
       (signal) =>
@@ -529,49 +530,31 @@ export default function ProfilePage() {
   );
   if (!actor) return <ActorRequired />;
   const saved = (person) => {
+    if (actor.tipo === "colectivo") setOrganizationUpdated(true);
     selectActor({ ...actor, nombre: personName(person) });
   };
   return (
     <>
       <PageHeader
-        title={actor.tipo === "colectivo" ? "Mi organización" : "Mi perfil"}
-        action={
-          <Link to="/espacio" className="button secondary">
-            Cambiar perfil demo
-          </Link>
-        }
+        title={actor.tipo === "colectivo" ? "Mi colectivo" : "Mi perfil"}
       >
-        Este es tu punto de encuentro con la comunidad.
+        {actor.tipo === "colectivo"
+          ? "Presentá tu colectivo y mantené sus datos actualizados."
+          : "Este es tu punto de encuentro con la comunidad."}
       </PageHeader>
+      {actor.tipo === "colectivo" && organizationUpdated && (
+        <Notice kind="success">
+          Los datos de tu colectivo se actualizaron.
+        </Notice>
+      )}
       <Resource resource={profile}>
         {profile.data &&
           (actor.tipo === "colectivo" ? (
-            <section className="panel">
-              <p className="eyebrow">{humanize(profile.data.tipo?.nombre)}</p>
-              <h2>{profile.data.nombre}</h2>
-              <p>{profile.data.descripcion}</p>
-              <p>
-                {[
-                  profile.data.ciudad,
-                  humanize(profile.data.provincia),
-                  humanize(profile.data.pais),
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              </p>
-              <Notice>
-                La edición de organizaciones todavía no está disponible. Tus
-                datos registrados se conservan.
-              </Notice>
-              <div className="actions">
-                <Link className="button" to="/proyectos/nuevo">
-                  Crear un proyecto ↗
-                </Link>
-                <Link className="button secondary" to="/mis-proyectos">
-                  Ver mis proyectos
-                </Link>
-              </div>
-            </section>
+            <OrganizationProfile
+              organization={profile.data}
+              onSaved={saved}
+              onEdit={() => setOrganizationUpdated(false)}
+            />
           ) : (
             <>
               <section className="panel">

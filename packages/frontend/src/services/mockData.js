@@ -1,4 +1,4 @@
-// Datos ficticios de la presentación. Se vuelven a cargar al refrescar la página.
+// Datos iniciales del frontend. Se vuelven a cargar al refrescar la página.
 export const habilidades = [
   { codigo: "javascript", titulo: "JavaScript" },
   { codigo: "react", titulo: "React" },
@@ -41,9 +41,7 @@ function persona(id, nombre, apellido, presentacion, skills, pronombres) {
     pronombres,
     habilidades: habilidades.filter((h) => skills.includes(h.codigo)),
     aceptaMensajeriaInterna: true,
-    cuentas: [
-      { tipo: "GITHUB", nombreUsuario: `${nombre.toLowerCase()}-demo` },
-    ],
+    cuentas: [{ tipo: "GITHUB", nombreUsuario: `${nombre.toLowerCase()}-dev` }],
     mediosDeContacto: [
       {
         id: `email-${id}`,
@@ -209,8 +207,8 @@ export const proyectos = [
   busquedaAbiertaHasta: null,
   fechaAlta: "2026-10-01T12:00:00Z",
   fechaLimite: "2030-12-31T12:00:00Z",
-  enlaceCodigoFuente: "https://example.org/repositorio-demo",
-  enlaceSistemaEnFuncionamiento: "https://example.org/sistema-demo",
+  enlaceCodigoFuente: "https://example.org/repositorio",
+  enlaceSistemaEnFuncionamiento: "https://example.org/sistema",
   ...p,
   colectivo: colectivos.find((c) => c.id === p.colectivoId).nombre,
 }));

@@ -130,7 +130,7 @@ export function Skills({ skills = [] }) {
     <div className="tags">
       {skills.map((skill) => (
         <Badge key={skill.codigo || skill}>
-          {skill.titulo || humanize(skill)}
+          {capitalize(skill.titulo || humanize(skill))}
         </Badge>
       ))}
     </div>
@@ -173,14 +173,18 @@ SkillPicker.propTypes = {
 export function ActorRequired({ tipo, children }) {
   return (
     <Empty
-      title={tipo === "colectivo" ? "Elegí tu organización" : "Elegí tu perfil"}
+      title={
+        tipo === "colectivo"
+          ? "Ingresá con tu colectivo"
+          : "Ingresá a tu espacio"
+      }
       action={
         <Link className="button" to="/espacio">
-          Ir a mi espacio
+          Ingresar
         </Link>
       }
     >
-      {children || "Seleccioná tu espacio para continuar."}
+      {children || "Iniciá sesión para continuar."}
     </Empty>
   );
 }
@@ -189,6 +193,8 @@ export const humanize = (value) =>
   String(value || "")
     .toLowerCase()
     .replaceAll("_", " ");
+export const capitalize = (value) =>
+  String(value || "").replace(/^./, (letter) => letter.toUpperCase());
 export const personName = (person) =>
   person.nombreFantasia ||
   [person.nombre, person.apellido].filter(Boolean).join(" ") ||

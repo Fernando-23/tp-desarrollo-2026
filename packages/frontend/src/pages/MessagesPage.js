@@ -56,8 +56,8 @@ export default function MessagesPage() {
         }
       >
         {sent
-          ? "Las invitaciones que enviaste desde tu organización."
-          : "Las organizaciones que quieren construir con vos."}
+          ? "Las invitaciones que enviaste desde tu colectivo."
+          : "Los colectivos que quieren construir con vos."}
       </PageHeader>
       <div className="section-heading">
         <h2>{sent ? "Enviados" : "Recibidos"}</h2>
@@ -108,7 +108,7 @@ export default function MessagesPage() {
                     <p className="muted">
                       {sent
                         ? `Para ${personName(people.data?.find((p) => p.id === message.personaId) || {})}`
-                        : `De ${project?.colectivo || `organización ${message.colectivoId.slice(0, 8)}`}`}{" "}
+                        : `De ${project?.colectivo || `colectivo ${message.colectivoId.slice(0, 8)}`}`}{" "}
                       · {role?.nombre || "Perfil del proyecto"}
                     </p>
                     <p className="message-content">{message.contenido}</p>
@@ -126,7 +126,7 @@ export default function MessagesPage() {
               ? "No hay mensajes con ese contenido."
               : sent
                 ? "Buscá personas compatibles con un perfil de tu proyecto para enviar una invitación."
-                : "Acá vas a encontrar las invitaciones que recibas de las organizaciones."}
+                : "Acá vas a encontrar las invitaciones que recibas de los colectivos."}
           </Empty>
         )}
       </Resource>

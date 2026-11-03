@@ -1,26 +1,20 @@
 import React, { createContext, useContext, useState } from "react";
 import PropTypes from "prop-types";
-import { actoresDemo, demoActor } from "../services/api";
+import { authService, cuentaMock } from "../services/auth";
 
 const ActorContext = createContext(null);
+const SESSION_KEY = "cav.session";
 function readActor() {
   try {
-    const stored = sessionStorage.getItem("cav.demo.actor");
-    if (stored === null) return demoActor;
-    const value = JSON.parse(stored);
-    if (value === null) return null;
-    return value &&
-      actoresDemo().some(
-        (actor) => actor.id === value.id && actor.tipo === value.tipo,
-      )
-      ? value
-      : demoActor;
+    return sessionStorage.getItem(SESSION_KEY) === "iniciada"
+      ? { ...cuentaMock }
+      : null;
   } catch {
-    return demoActor;
+    return null;
   }
 }
 
-// Solo recuerda la selección del perfil ficticio de la presentación.
+// El perfil proviene del servicio de auth; los datos de sesión son locales.
 export function ActorProvider({ children }) {
   const [actor, setActor] = useState(readActor);
   const selectActor = (value) => {
@@ -29,16 +23,23 @@ export function ActorProvider({ children }) {
       : null;
     setActor(summary);
     try {
-      sessionStorage.setItem("cav.demo.actor", JSON.stringify(summary));
+      if (summary) sessionStorage.setItem(SESSION_KEY, "iniciada");
+      else sessionStorage.removeItem(SESSION_KEY);
     } catch {
       /* Selection can still be used in memory when storage is disabled. */
     }
+  };
+  const ingresar = async () => {
+    const cuenta = await authService.ingresar();
+    selectActor(cuenta);
+    return cuenta;
   };
   return (
     <ActorContext.Provider
       value={{
         actor,
         selectActor,
+        ingresar,
         isOrganization: actor?.tipo === "colectivo",
         isCollaborator: actor?.tipo === "colaboradora",
         canManageProject: (project) =>

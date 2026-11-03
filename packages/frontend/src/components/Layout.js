@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { startTransition, useEffect, useRef } from "react";
 import {
   Link,
   NavLink,
@@ -7,16 +7,27 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
+import { useAction } from "../hooks/useResource";
+import { Feedback } from "./UI";
 
 export default function Layout() {
-  const { actor, selectActor, isOrganization } = useActor();
+  const { actor, selectActor, ingresar, isOrganization } = useActor();
+  const action = useAction();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const main = useRef(null);
   useEffect(() => {
     main.current?.focus();
     window.scrollTo?.(0, 0);
   }, [pathname]);
+  async function enter() {
+    const result = await action.run(ingresar, "");
+    if (result?.ok)
+      navigate(
+        state?.returnTo ||
+          (result.data.tipo === "colectivo" ? "/mis-proyectos" : "/proyectos"),
+      );
+  }
   return (
     <div className="app-shell">
       <a className="skip-link" href="#contenido">
@@ -57,7 +68,7 @@ export default function Layout() {
               </NavLink>
               <NavLink to="/mi-perfil">
                 <span aria-hidden="true">◎</span>
-                {isOrganization ? "Mi organización" : "Mi perfil"}
+                {isOrganization ? "Mi colectivo" : "Mi perfil"}
               </NavLink>
             </>
           )}
@@ -74,7 +85,10 @@ export default function Layout() {
             <Link to="/registro">Sumarme a la comunidad →</Link>
           </div>
         )}
-        <NavLink className="workspace-link" to="/espacio">
+        <NavLink
+          className="workspace-link"
+          to={actor ? "/mi-perfil" : "/espacio"}
+        >
           <span className="avatar">
             {actor?.nombre?.slice(0, 1).toUpperCase() || "↗"}
           </span>
@@ -82,8 +96,10 @@ export default function Layout() {
             <strong>{actor?.nombre || "Mi espacio"}</strong>
             <small>
               {actor
-                ? `${isOrganization ? "Organización" : "Colaborador"} · Cambiar demo`
-                : "Ingresar a la demo"}
+                ? isOrganization
+                  ? "Mi colectivo"
+                  : "Mi perfil"
+                : "Ingresar"}
             </small>
           </span>
         </NavLink>
@@ -91,20 +107,20 @@ export default function Layout() {
       <div className="main-shell">
         <div className="topbar">
           <span>
-            <strong>Demo · Datos ficticios.</strong>{" "}
-            {actor ? `Hola, ${actor.nombre}.` : "Explorá como visitante."}
+            {actor
+              ? `Hola, ${actor.nombre}.`
+              : "Pequeñas contribuciones. Grandes cambios."}
           </span>
           <div className="actions">
             {actor ? (
               <>
-                <Link to="/espacio" className="button small secondary">
-                  Cambiar perfil demo
-                </Link>
                 <button
                   className="text-button"
                   onClick={() => {
-                    selectActor(null);
-                    navigate("/proyectos");
+                    startTransition(() => {
+                      selectActor(null);
+                      navigate("/proyectos");
+                    });
                   }}
                 >
                   Cerrar sesión
@@ -112,15 +128,20 @@ export default function Layout() {
               </>
             ) : (
               <>
-                <Link to="/espacio" className="button small secondary">
-                  Ingresar
-                </Link>
+                <button
+                  className="button small secondary"
+                  onClick={enter}
+                  disabled={action.pending}
+                >
+                  {action.pending ? "Ingresando…" : "Ingresar"}
+                </button>
                 <Link to="/registro" className="button small">
                   Registrarme ↗
                 </Link>
               </>
             )}
           </div>
+          <Feedback action={action} />
         </div>
         <main
           id="contenido"

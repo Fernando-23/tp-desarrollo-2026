@@ -56,8 +56,8 @@ function MessageComposer({ person, projectId, profileId }) {
           />
         </Field>
         <p className="muted">
-          Se simulará el envío desde {actor.nombre}. Podés verlo en las bandejas
-          de los perfiles de demostración.
+          Se enviará desde {actor.nombre}. Podés consultarlo en tus mensajes
+          enviados.
         </p>
         <Feedback action={action} />
         <button className="button" disabled={action.pending || !content.trim()}>
@@ -76,12 +76,15 @@ MessageComposer.propTypes = {
 export default function CommunityPage() {
   const { isOrganization, canManageProject } = useActor();
   const [params, setParams] = useSearchParams();
-  const projectId = params.get("proyecto") || "";
-  const profileId = params.get("perfil") || "";
+  const projectId = isOrganization ? params.get("proyecto") || "" : "";
+  const profileId = isOrganization ? params.get("perfil") || "" : "";
   const [query, setQuery] = useState("");
   const [skill, setSkill] = useState("");
   const projects = useResource(
-    useCallback((signal) => proyectosService.listar(signal), []),
+    useCallback(
+      (signal) => (isOrganization ? proyectosService.listar(signal) : []),
+      [isOrganization],
+    ),
   );
   const people = useResource(
     useCallback(
@@ -135,53 +138,53 @@ export default function CommunityPage() {
           </select>
         </Field>
       </div>
-      <details className="panel" open={!!projectId}>
-        <summary>Buscar personas compatibles con un perfil</summary>
-        <Resource resource={projects}>
-          <div className="form-grid">
-            <Field
-              label="Proyecto"
-              value={projectId}
-              onChange={(e) => {
-                setParams(e.target.value ? { proyecto: e.target.value } : {});
-                setSkill("");
-              }}
-            >
-              <select>
-                <option value="">Elegir proyecto</option>
-                {projects.data
-                  ?.filter((p) => !isOrganization || canManageProject(p))
-                  .map((p) => (
+      {isOrganization && (
+        <details className="panel" open={!!projectId}>
+          <summary>Buscar personas compatibles con un perfil</summary>
+          <Resource resource={projects}>
+            <div className="form-grid">
+              <Field
+                label="Proyecto"
+                value={projectId}
+                onChange={(e) => {
+                  setParams(e.target.value ? { proyecto: e.target.value } : {});
+                  setSkill("");
+                }}
+              >
+                <select>
+                  <option value="">Elegir proyecto</option>
+                  {projects.data?.filter(canManageProject).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.titulo}
                     </option>
                   ))}
-              </select>
-            </Field>
-            <Field
-              label="Perfil necesario"
-              value={profileId}
-              disabled={!project}
-              onChange={(e) => {
-                setParams({
-                  proyecto: projectId,
-                  ...(e.target.value ? { perfil: e.target.value } : {}),
-                });
-                setSkill("");
-              }}
-            >
-              <select>
-                <option value="">Elegir perfil</option>
-                {project?.perfiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nombre}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-        </Resource>
-      </details>
+                </select>
+              </Field>
+              <Field
+                label="Perfil necesario"
+                value={profileId}
+                disabled={!project}
+                onChange={(e) => {
+                  setParams({
+                    proyecto: projectId,
+                    ...(e.target.value ? { perfil: e.target.value } : {}),
+                  });
+                  setSkill("");
+                }}
+              >
+                <select>
+                  <option value="">Elegir perfil</option>
+                  {project?.perfiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nombre}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          </Resource>
+        </details>
+      )}
       <Resource resource={people}>
         <p className="result-count" aria-live="polite">
           {filtered.length} personas{" "}
@@ -270,7 +273,7 @@ export function PersonDetailPage() {
               <p>{person.data.pronombres?.join(" / ")}</p>
               <p>
                 {person.data.aceptaMensajeriaInterna
-                  ? "Acepta mensajes de organizaciones con perfiles compatibles."
+                  ? "Acepta mensajes de colectivos con perfiles compatibles."
                   : "No tiene habilitada la mensajería interna."}
               </p>
             </section>
@@ -286,7 +289,7 @@ export function PersonDetailPage() {
                     <>
                       <Notice kind="success">
                         Acceso habilitado por una postulación aceptada en tu
-                        organización.
+                        colectivo.
                       </Notice>
                       <ul className="record-list">
                         {accepted.personaColaboradora.mediosDeContacto.map(
@@ -306,7 +309,7 @@ export function PersonDetailPage() {
                   ) : (
                     <Notice>
                       No tenés acceso a los contactos de este perfil. Solo se
-                      comparten con una organización que tenga una postulación
+                      comparten con un colectivo que tenga una postulación
                       aceptada vigente.
                     </Notice>
                   )}

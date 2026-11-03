@@ -98,7 +98,7 @@ export default function ProjectsPage({ ownOnly = false }) {
             </Link>
           }
         >
-          Seguí los proyectos de tu organización y construí tu próximo equipo.
+          Seguí los proyectos de tu colectivo y construí tu próximo equipo.
         </PageHeader>
       ) : (
         <section className="hero">
@@ -154,7 +154,7 @@ export default function ProjectsPage({ ownOnly = false }) {
           <div>
             <p className="eyebrow">
               {ownOnly
-                ? "IMPULSADOS POR TU ORGANIZACIÓN"
+                ? "IMPULSADOS POR TU COLECTIVO"
                 : "ENCONTRÁ TU PRÓXIMO DESAFÍO"}
             </p>
             <h2 id="projects-title">
@@ -163,11 +163,6 @@ export default function ProjectsPage({ ownOnly = false }) {
                 : "Proyectos que nos mueven"}
             </h2>
           </div>
-          {isOrganization && !ownOnly && (
-            <Link className="button secondary" to="/proyectos/nuevo">
-              + Crear proyecto
-            </Link>
-          )}
         </div>
         <div className="filters">
           <Field
@@ -212,7 +207,7 @@ export default function ProjectsPage({ ownOnly = false }) {
         <Resource resource={projects}>
           <p className="result-count" aria-live="polite">
             {filtered.length} proyectos{" "}
-            {ownOnly ? "de tu organización" : "para explorar"}
+            {ownOnly ? "de tu colectivo" : "para explorar"}
           </p>
           {filtered.length ? (
             <div className="project-grid">
