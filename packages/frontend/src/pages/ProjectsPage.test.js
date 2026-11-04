@@ -1,0 +1,277 @@
+import React from "react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { useActor } from "../hooks/useActor";
+import { proyectosService as proyectosMock } from "../services/api";
+import ProjectsPage from "./ProjectsPage";
+
+jest.mock("../hooks/useActor", () => ({ useActor: jest.fn() }));
+
+const originalFetch = global.fetch;
+const project = (id, changes = {}) => ({
+  id,
+  titulo: "Mapa solidario",
+  descripcion: "Una red para organizar aportes en los barrios.",
+  colectivo: "Red Sur",
+  colectivoId: "colectivo-real",
+  estado: "PUBLICADO",
+  fechaLimite: "2020-01-01T00:00:00.000Z",
+  busquedaAbierta: true,
+  busquedaAbiertaHasta: null,
+  perfiles: [
+    {
+      id: "rol-frontend",
+      habilidadesRequeridas: ["javascript", "react"],
+      postulacionesAceptadas: [
+        { id: "aceptada-1", estado: "ACEPTADA", personaId: "misma-persona" },
+      ],
+    },
+    {
+      id: "rol-web",
+      habilidadesRequeridas: ["react"],
+      postulacionesAceptadas: [
+        {
+          id: "aceptada-2",
+          estado: "ACEPTADA",
+          personaId: null,
+          esAnonima: true,
+        },
+      ],
+    },
+  ],
+  ...changes,
+});
+const response = (data, status = 200) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  text: async () => JSON.stringify(data),
+});
+const showPage = (props = {}, entry = "/proyectos") =>
+  render(
+    <MemoryRouter
+      initialEntries={[entry]}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
+      <ProjectsPage {...props} />
+    </MemoryRouter>,
+  );
+
+beforeEach(() => {
+  useActor.mockReturnValue({
+    actor: null,
+    isOrganization: false,
+    isCollaborator: false,
+    canManageProject: () => false,
+  });
+  global.fetch = jest
+    .fn()
+    .mockResolvedValue(response([project("proyecto-real")]));
+});
+
+afterEach(() => {
+  global.fetch = originalFetch;
+  jest.restoreAllMocks();
+});
+
+test.each([null, "colectivo", "colaboradora"])(
+  "consulta las mismas tarjetas reales para el actor %p sin usar el listado mock",
+  async (tipo) => {
+    const actor = tipo ? { id: "actor-de-prueba", tipo } : null;
+    useActor.mockReturnValue({
+      actor,
+      isOrganization: tipo === "colectivo",
+      isCollaborator: tipo === "colaboradora",
+      canManageProject: () => false,
+    });
+    const mock = jest.spyOn(proyectosMock, "listar");
+    showPage();
+
+    expect(
+      await screen.findByRole("link", { name: "Mapa solidario" }),
+    ).toHaveAttribute("href", "/proyectos/proyecto-real");
+    expect(screen.getByText("Red Sur")).toBeInTheDocument();
+    expect(
+      screen.getByText("2 perfiles · 2 participaciones"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("React")).toHaveLength(1);
+    expect(screen.getByText("1 proyectos para explorar")).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/proyectos$/),
+      expect.objectContaining({ signal: expect.anything() }),
+    );
+    expect(mock).not.toHaveBeenCalled();
+  },
+);
+
+test("muestra carga hasta recibir el listado", async () => {
+  let resolve;
+  global.fetch.mockReturnValue(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  showPage();
+  expect(screen.getByRole("status")).toHaveTextContent("Cargando información");
+  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+  await act(async () => resolve(response([project("real")])));
+  expect(
+    await screen.findByText("1 proyectos para explorar"),
+  ).toBeInTheDocument();
+});
+
+test("busca por texto, colectivo y habilidad sobre los datos cargados sin nuevas peticiones", async () => {
+  showPage();
+  await screen.findByText("1 proyectos para explorar");
+  const input = screen.getByRole("searchbox", { name: "Buscar proyectos" });
+  for (const query of ["Mapa", "barrios", "Red Sur", "react"]) {
+    userEvent.clear(input);
+    userEvent.type(input, query);
+    expect(screen.getByText("1 proyectos para explorar")).toBeInTheDocument();
+  }
+  userEvent.clear(input);
+  userEvent.type(input, "sin coincidencias");
+  expect(screen.getByText("0 proyectos para explorar")).toBeInTheDocument();
+  expect(
+    screen.getByText("No hay coincidencias. Probá ajustar los filtros."),
+  ).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test("filtra apertura efectiva considerando estado, flag y vencimiento sin confundir fechaLimite", async () => {
+  global.fetch.mockResolvedValue(
+    response([
+      project("abierto"),
+      project("futuro", {
+        titulo: "Búsqueda futura",
+        busquedaAbiertaHasta: "2099-01-01T00:00:00.000Z",
+      }),
+      project("cerrado", { titulo: "Proyecto cerrado", estado: "CERRADO" }),
+      project("deshabilitado", {
+        titulo: "Búsqueda deshabilitada",
+        busquedaAbierta: false,
+      }),
+      project("vencido", {
+        titulo: "Búsqueda vencida",
+        busquedaAbiertaHasta: "2020-01-01T00:00:00.000Z",
+      }),
+    ]),
+  );
+  showPage();
+  await screen.findByText("5 proyectos para explorar");
+  userEvent.click(
+    screen.getByRole("checkbox", { name: "Con búsqueda abierta" }),
+  );
+
+  expect(screen.getByText("2 proyectos para explorar")).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Mapa solidario" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Búsqueda futura" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Proyecto cerrado" })).toBeNull();
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test("muestra el vacío real y admite proyectos sin perfiles", async () => {
+  global.fetch.mockResolvedValueOnce(response([]));
+  const view = showPage();
+  expect(
+    await screen.findByText(
+      "Todavía no hay proyectos publicados para explorar.",
+    ),
+  ).toBeInTheDocument();
+  view.unmount();
+
+  global.fetch.mockResolvedValueOnce(
+    response([project("sin-roles", { perfiles: [] })]),
+  );
+  showPage();
+  expect(
+    await screen.findByText("0 perfiles · 0 participaciones"),
+  ).toBeInTheDocument();
+});
+
+test("muestra el error HTTP y reintenta sin recurrir al mock", async () => {
+  const mock = jest.spyOn(proyectosMock, "listar");
+  global.fetch.mockResolvedValueOnce(
+    response({ message: "El catálogo no está disponible." }, 503),
+  );
+  showPage();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "El catálogo no está disponible.",
+  );
+  expect(screen.queryByRole("link", { name: "Mapa solidario" })).toBeNull();
+  userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+
+  expect(
+    await screen.findByText("1 proyectos para explorar"),
+  ).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+  expect(mock).not.toHaveBeenCalled();
+});
+
+test("rechaza un cuerpo que no es el array del contrato", async () => {
+  global.fetch.mockResolvedValue(response({ proyectos: [] }));
+  showPage();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "El servidor no devolvió un listado de proyectos válido.",
+  );
+});
+
+test("cancela la lectura al desmontar la pantalla", async () => {
+  global.fetch.mockReturnValue(new Promise(() => {}));
+  const view = showPage();
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+  const signal = global.fetch.mock.calls[0][1].signal;
+  expect(signal.aborted).toBe(false);
+  view.unmount();
+  expect(signal.aborted).toBe(true);
+});
+
+test("Mis proyectos conserva su servicio mock sin cambiar los consumidores pendientes", async () => {
+  useActor.mockReturnValue({
+    actor: { id: "colectivo-real", tipo: "colectivo" },
+    isOrganization: true,
+    isCollaborator: false,
+    canManageProject: (value) => value.colectivoId === "colectivo-real",
+  });
+  const mock = jest
+    .spyOn(proyectosMock, "listar")
+    .mockResolvedValue([
+      project("propio"),
+      project("ajeno", { titulo: "Proyecto ajeno", colectivoId: "otro" }),
+    ]);
+  showPage({ ownOnly: true }, "/mis-proyectos");
+  expect(
+    await screen.findByText("1 proyectos de tu colectivo"),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Proyecto ajeno" })).toBeNull();
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test("el filtro compatible pendiente no cambia el catálogo real por datos mock", async () => {
+  useActor.mockReturnValue({
+    actor: { id: "persona-mock", tipo: "colaboradora" },
+    isOrganization: false,
+    isCollaborator: true,
+    canManageProject: () => false,
+  });
+  const mock = jest.spyOn(proyectosMock, "compatibles");
+  showPage({}, "/proyectos?compatibles=1");
+  expect(
+    await screen.findByText("1 proyectos para explorar"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("checkbox", { name: "Compatibles conmigo" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByText(
+      /La búsqueda de proyectos compatibles estará disponible próximamente/,
+    ),
+  ).toBeInTheDocument();
+  expect(mock).not.toHaveBeenCalled();
+});

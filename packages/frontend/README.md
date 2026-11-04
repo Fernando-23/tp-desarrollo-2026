@@ -1,6 +1,6 @@
 # Código a voluntad — frontend
 
-Interfaz React con navegación para visitantes, colaboradores y organizaciones. Los datos y el ingreso están mockeados en el navegador; no requiere backend, MongoDB, Docker ni variables de entorno.
+Interfaz React con navegación para visitantes, colaboradores y organizaciones. El catálogo público `/proyectos` consulta la API Express; el ingreso y los demás circuitos siguen mockeados en el navegador.
 
 ## Ejecución
 
@@ -12,6 +12,10 @@ npm run start:frontend
 ```
 
 Abrir http://localhost:3000. La aplicación empieza como visitante. **Ingresar** inicia la cuenta configurada en el código; **Cerrar sesión** vuelve al recorrido público. No hay selector de cuentas en la interfaz.
+
+Para ver proyectos reales, el backend debe estar disponible y conectado a MongoDB. El frontend consulta `http://localhost:8000/api` de forma predeterminada. Para cambiar esa base, copiar `packages/frontend/.env.example` a `packages/frontend/.env.local`, ajustar `REACT_APP_API_URL` y reiniciar CRA. Es una URL pública incorporada al build; no colocar credenciales en ella.
+
+El catálogo usa `GET /api/proyectos`, conserva búsqueda textual y filtro de búsqueda abierta sobre la respuesta cargada, y muestra carga, lista vacía, errores y reintento. Un error de red/HTTP no se reemplaza por datos mock. No hace falta iniciar sesión ni ejecutar semillas para consultar el listado; una base sin proyectos produce un catálogo vacío.
 
 ## Ejecución con Docker Compose
 
@@ -37,7 +41,7 @@ Para levantar frontend, backend y Mongo juntos, configurar previamente el `.env`
 docker compose up -d --build
 ```
 
-El frontend sigue mockeado y no depende del arranque del backend. Esta configuración solo permite ejecutarlo en Docker: no agrega proxy, consultas periódicas de salud ni conexiones automáticas a la API. La conexión HTTP se definirá cuando el equipo implemente esa integración.
+El proceso frontend puede arrancar por separado, pero su catálogo necesita el backend para obtener datos. Compose pasa `REACT_APP_API_URL` al frontend: si no está definida en el entorno o `.env` raíz, utiliza `http://localhost:${SERVER_PORT:-8000}/api`. La URL debe ser accesible desde el navegador; el nombre interno `backend` de Docker no sirve como dirección pública. Al cambiar esta variable, recrear el servicio frontend. No se agrega proxy, polling ni dependencia de arranque entre frontend y backend.
 
 Para consultar estado y logs, o detener únicamente el frontend:
 
@@ -72,7 +76,9 @@ La sesión activa se recuerda en `sessionStorage` mediante `cav.session`. Al rec
 
 Los visitantes exploran proyectos y comunidad y pueden registrarse. Las cuentas iniciadas tienen su menú según el tipo. Una organización puede consultar cualquier proyecto, pero solo gestiona los propios e invita desde sus búsquedas abiertas.
 
-Los formularios, contactos, cuentas, postulaciones, revisiones, bajas y mensajes operan en memoria. Los mensajes no contactan proveedores externos. La pestaña Avance y resultados usa porcentajes y logros mockeados, y los enlaces de proyectos apuntan a `example.org`.
+Solo el catálogo público de proyectos está conectado. Mis proyectos, Comunidad, formularios, contactos, cuentas, postulaciones, revisiones, bajas y mensajes todavía operan en memoria. Los mensajes no contactan proveedores externos. El detalle enlazado desde las tarjetas y su pestaña Avance y resultados se conectarán en otro incremento: actualmente buscan datos mock y un ID real puede no existir allí. El filtro de proyectos compatibles de la colaboradora se indica como disponible próximamente para no mezclar el catálogo real con datos mock.
+
+La respuesta backend conserva `colectivo` como nombre y agrega `colectivoId` como identificador del propietario. El contador de tarjetas suma participaciones aceptadas por rol, incluidas anónimas; no cuenta personas únicas.
 
 La bandeja personal incluye todos los estados y las postulaciones anónimas propias. Las vistas públicas ocultan la identidad de participaciones anónimas. Para conectar la bandeja privada real habrá que ampliar el contrato actual del backend, que solo lista las aceptadas públicas.
 
@@ -86,6 +92,8 @@ La bandeja personal incluye todos los estados y las postulaciones anónimas prop
 - `src/services/auth.js`: respuesta de ingreso mockeada. Aquí se conectará el ingreso real cuando se acuerde su contrato.
 - `src/services/mockData.js`: datos iniciales de proyectos, personas, organizaciones y bandejas.
 - `src/services/api.js`: operaciones locales que se reemplazarán por llamadas HTTP.
+- `src/services/http.js`: cliente compartido con fetch, base configurable, errores HTTP/JSON y cancelación mediante signal.
+- `src/services/proyectos.js`: listado HTTP real del catálogo público; separado del servicio mock que aún consumen las demás pantallas.
 - `src/App.css` y `src/index.css`: estilos y adaptación a pantallas pequeñas.
 
 La autenticación real sigue pendiente. El contexto deberá recuperar una sesión verificada desde el servidor en lugar de confiar en la marca local. Las restricciones de interfaz deberán acompañarse con autorización en el backend.
@@ -96,4 +104,10 @@ Para compilar:
 npm run build --workspace=frontend
 ```
 
-No se agregaron ni adaptaron tests para estos cambios.
+Para ejecutar las pruebas sin watch:
+
+```bash
+CI=true npm test --workspace=frontend -- --watchAll=false --runInBand
+```
+
+Las pruebas del cliente HTTP y catálogo controlan las respuestas de fetch y verifican errores, cancelación, tarjetas, filtros y reintentos; no requieren MongoDB ni envían a proveedores. Las otras suites conservan sus recorridos mock. App.test.js verifica la redirección inicial y navegación actuales.

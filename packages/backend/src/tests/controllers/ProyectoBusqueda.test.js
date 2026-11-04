@@ -65,6 +65,26 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         return res;
     };
 
+    test('devuelve nombre e ID del colectivo en alta, listado, detalle y cierre', async () => {
+        const creado = await crear(proyectoController, datosProyecto);
+        const colectivo = { colectivo: 'Colectivo', colectivoId: datosProyecto.colectivoId };
+        expect(creado.body).toMatchObject(colectivo);
+
+        const listado = respuesta();
+        await proyectoController.obtenerTodos({}, listado);
+        expect(listado.status).toHaveBeenCalledWith(200);
+        expect(listado.body).toEqual([expect.objectContaining({ id: creado.body.id, ...colectivo })]);
+
+        const detalle = respuesta();
+        await proyectoController.obtenerPorId({ params: { id: creado.body.id } }, detalle);
+        expect(detalle.body).toMatchObject(colectivo);
+
+        const cerrado = respuesta();
+        await proyectoController.cerrar({ params: { id: creado.body.id } }, cerrado);
+        expect(cerrado.body).toMatchObject({ ...colectivo, estado: 'CERRADO' });
+        expect(documentos.get(creado.body.id).colectivoId).toBe(datosProyecto.colectivoId);
+    });
+
     test('crea, guarda y consulta búsqueda deshabilitada, vencimiento y cupos independientes por perfil', async () => {
         const fecha = '2030-06-01T12:00:00.000Z';
         const creado = await crear(proyectoController, {
@@ -174,6 +194,8 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         expect(schemas.Proyecto.required).not.toContain('busquedaAbierta');
         expect(schemas.Proyecto.properties.busquedaAbiertaHasta.nullable).toBe(true);
         expect(schemas.ProyectoRespuesta.required).toEqual(expect.arrayContaining(['busquedaAbierta', 'busquedaAbiertaHasta']));
+        expect(schemas.ProyectoRespuesta.required).toEqual(expect.arrayContaining(['colectivo', 'colectivoId']));
+        expect(schemas.ProyectoRespuesta.properties.colectivoId.type).toBe('string');
         expect(schemas.Perfil.required).toContain('limiteColaboraciones');
         expect(schemas.PerfilActualizacion.required ?? []).not.toContain('limiteColaboraciones');
     });

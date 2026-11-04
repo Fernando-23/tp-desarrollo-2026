@@ -19,6 +19,7 @@ const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
     enlaceSistemaEnFuncionamiento: z.url(),
     enlaceCodigoFuente: z.url(),
     colectivo: z.string(),
+    colectivoId: z.string().openapi({ description: "Identificador del colectivo propietario del proyecto." }),
     perfiles: z.array(perfilSchema.required({ limiteColaboraciones: true }).extend({
         id: z.string(),
         postulacionesAceptadas: z.array(postulacionAceptadaResponseSchema).openapi({ description: "Participaciones del perfil; las anónimas ocultan personaId. No incluye pendientes ni rechazadas." }),
