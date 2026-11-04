@@ -1,14 +1,16 @@
 import React from "react";
+import axios from "axios";
 import { render, screen } from "@testing-library/react";
 import App from "./App";
 
+jest.mock("axios", () => ({
+  create: jest.fn().mockReturnThis(),
+  request: jest.fn(),
+  isCancel: (error) => error.code === "ERR_CANCELED",
+}));
+
 test("abre el catálogo público desde la raíz y conserva la navegación", async () => {
-  const originalFetch = global.fetch;
-  global.fetch = jest.fn().mockResolvedValue({
-    ok: true,
-    status: 200,
-    text: async () => "[]",
-  });
+  axios.request.mockResolvedValue({ status: 200, data: [] });
   const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
   sessionStorage.clear();
   window.history.replaceState({}, "", "/");
@@ -25,12 +27,10 @@ test("abre el catálogo público desde la raíz y conserva la navegación", asyn
       "href",
       "/comunidad",
     );
-    expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/api\/proyectos$/),
-      expect.objectContaining({ signal: expect.anything() }),
+    expect(axios.request).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "proyectos", signal: expect.anything() }),
     );
   } finally {
-    global.fetch = originalFetch;
     scroll.mockRestore();
   }
 });

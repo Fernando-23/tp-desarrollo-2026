@@ -26,6 +26,17 @@ const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
     })),
 }));
 
+const hitoRespuestaDoc = registry.register("HitoRespuesta", z.object({
+    id: z.string(),
+    fecha: fechaDoc,
+    descripcion: z.string(),
+    porcentajeConcrecion: z.number().int().min(0).max(100).openapi({ description: "Porcentaje acumulado del proyecto registrado en esta fecha. No se suma con otros hitos." }),
+}));
+const proyectoDetalleRespuestaDoc = registry.register("ProyectoDetalleRespuesta", proyectoRespuestaDoc.extend({
+    hitos: z.array(hitoRespuestaDoc).openapi({ description: "Historial ordenado por fecha ascendente; a igual fecha se conserva el orden de incorporación." }),
+    porcentajeAvance: z.number().int().min(0).max(100).nullable().openapi({ description: "Porcentaje del hito más reciente por fecha; a igual fecha prevalece el último incorporado. Puede disminuir. Null si no hay hitos, incluido un proyecto cerrado." }),
+}));
+
 registry.registerPath({
     method: "post",
     path: "/api/proyectos",
@@ -68,7 +79,7 @@ registry.registerPath({
     responses: {
         200: {
             description: "Proyecto encontrado",
-            content: { "application/json": { schema: proyectoRespuestaDoc } },
+            content: { "application/json": { schema: proyectoDetalleRespuestaDoc } },
         },
         404: { description: "Proyecto no encontrado" },
     },

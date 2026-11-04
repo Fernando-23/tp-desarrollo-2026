@@ -109,7 +109,7 @@ export const proyectos = [
     descripcion:
       "Una plataforma para conectar comedores, donantes y personas voluntarias. Queremos que cada aporte llegue a quienes más lo necesitan.",
     porcentajeAvance: 65,
-    logros: [
+    hitos: [
       "Relevamos las necesidades de ocho comedores.",
       "Terminamos el diseño de la plataforma.",
       "Estamos construyendo el catálogo de donaciones.",
@@ -138,7 +138,7 @@ export const proyectos = [
     descripcion:
       "Construimos un espacio de aprendizaje gratuito para compartir talleres, materiales y oportunidades de formación digital.",
     porcentajeAvance: 40,
-    logros: [
+    hitos: [
       "Organizamos los primeros cinco talleres.",
       "Publicamos el prototipo del aula virtual.",
     ],
@@ -165,7 +165,7 @@ export const proyectos = [
     descripcion:
       "Un mapa colaborativo de puntos de reciclaje, huertas y espacios verdes para acercar hábitos sustentables a más personas.",
     porcentajeAvance: 20,
-    logros: [
+    hitos: [
       "Identificamos veinte puntos de reciclaje.",
       "Definimos las primeras pantallas con vecinos del barrio.",
     ],
@@ -188,7 +188,7 @@ export const proyectos = [
     estado: "CERRADO",
     busquedaAbierta: false,
     porcentajeAvance: 100,
-    logros: [
+    hitos: [
       "Digitalizamos más de quinientos libros.",
       "Entregamos el catálogo y capacitamos al equipo de la biblioteca.",
     ],

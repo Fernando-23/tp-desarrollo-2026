@@ -29,7 +29,7 @@ export class ProyectoController {
 
     obtenerPorId = async (req, res) => {
         const proyecto = await this.proyectoService.obtenerProyectoConPostulaciones(req.params.id);
-        res.status(200).json(ProyectoMapper.toDto(proyecto));
+        res.status(200).json(ProyectoMapper.toDetalleDto(proyecto));
     };
 
     buscarPorHabilidadesDeColaborador = async (req, res) => {

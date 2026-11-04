@@ -8,6 +8,7 @@ import { TipoColectivo } from "../../domain/TipoColectivo.js"
 import {PerfilNotFoundError} from "../../domain/errors/PerfilErrors.js"
 import { Perfil } from "../../domain/Perfil.js"
 import { Habilidad } from "../../domain/Habilidad.js"
+import { Hito } from "../../domain/Hito.js"
 
 const colectivo = new Colectivo({ nombre: "col1", descripcion: "Un colectivo", tipo: new TipoColectivo({ nombre: "FUNDACION" }) })
 
@@ -211,6 +212,46 @@ describe("Proyecto", () => {
       const proyecto = new Proyecto(datosValidos())
 
       expect(() => proyecto.agregarHito({})).toThrow(DomainError)
+    })
+  })
+
+  describe("obtenerPorcentajeAvance", () => {
+    const agregar = (proyecto, fecha, porcentajeConcrecion) => proyecto.agregarHito(new Hito({
+      proyecto, fecha: new Date(fecha), porcentajeConcrecion, descripcion: "Avance registrado",
+    }))
+
+    it("devuelve null sin hitos, incluso si el proyecto está cerrado", () => {
+      const proyecto = new Proyecto(datosValidos())
+      expect(proyecto.obtenerPorcentajeAvance()).toBeNull()
+      proyecto.cerrar()
+      expect(proyecto.obtenerPorcentajeAvance()).toBeNull()
+    })
+
+    it("usa la fecha más reciente sin sumar, promediar ni tomar el máximo, y conserva el historial", () => {
+      const proyecto = new Proyecto(datosValidos())
+      agregar(proyecto, "2026-03-01", 40)
+      agregar(proyecto, "2026-01-01", 80)
+      agregar(proyecto, "2026-02-01", 60)
+      const orden = [...proyecto.hitos]
+
+      expect(proyecto.obtenerPorcentajeAvance()).toBe(40)
+      expect(proyecto.hitos).toEqual(orden)
+      proyecto.cerrar()
+      expect(proyecto.obtenerPorcentajeAvance()).toBe(40)
+    })
+
+    it("a igual fecha prevalece el último incorporado", () => {
+      const proyecto = new Proyecto(datosValidos())
+      agregar(proyecto, "2026-01-01", 50)
+      agregar(proyecto, "2026-01-01", 25)
+      expect(proyecto.obtenerPorcentajeAvance()).toBe(25)
+    })
+
+    it("distingue un cero explícito de la ausencia de avances", () => {
+      const proyecto = new Proyecto(datosValidos())
+      agregar(proyecto, "2026-01-01", 30)
+      agregar(proyecto, "2026-02-01", 0)
+      expect(proyecto.obtenerPorcentajeAvance()).toBe(0)
     })
   })
 

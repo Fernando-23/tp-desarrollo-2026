@@ -1,4 +1,5 @@
 import React from "react";
+import axios from "axios";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -8,7 +9,11 @@ import ProjectsPage from "./ProjectsPage";
 
 jest.mock("../hooks/useActor", () => ({ useActor: jest.fn() }));
 
-const originalFetch = global.fetch;
+jest.mock("axios", () => ({
+  create: jest.fn().mockReturnThis(),
+  request: jest.fn(),
+  isCancel: (error) => error.code === "ERR_CANCELED",
+}));
 const project = (id, changes = {}) => ({
   id,
   titulo: "Mapa solidario",
@@ -43,9 +48,8 @@ const project = (id, changes = {}) => ({
   ...changes,
 });
 const response = (data, status = 200) => ({
-  ok: status >= 200 && status < 300,
   status,
-  text: async () => JSON.stringify(data),
+  data,
 });
 const showPage = (props = {}, entry = "/proyectos") =>
   render(
@@ -64,13 +68,12 @@ beforeEach(() => {
     isCollaborator: false,
     canManageProject: () => false,
   });
-  global.fetch = jest
-    .fn()
+  axios.request
+    .mockReset()
     .mockResolvedValue(response([project("proyecto-real")]));
 });
 
 afterEach(() => {
-  global.fetch = originalFetch;
   jest.restoreAllMocks();
 });
 
@@ -96,9 +99,8 @@ test.each([null, "colectivo", "colaboradora"])(
     ).toBeInTheDocument();
     expect(screen.getAllByText("React")).toHaveLength(1);
     expect(screen.getByText("1 proyectos para explorar")).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/api\/proyectos$/),
-      expect.objectContaining({ signal: expect.anything() }),
+    expect(axios.request).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "proyectos", signal: expect.anything() }),
     );
     expect(mock).not.toHaveBeenCalled();
   },
@@ -106,14 +108,14 @@ test.each([null, "colectivo", "colaboradora"])(
 
 test("muestra carga hasta recibir el listado", async () => {
   let resolve;
-  global.fetch.mockReturnValue(
+  axios.request.mockReturnValue(
     new Promise((done) => {
       resolve = done;
     }),
   );
   showPage();
   expect(screen.getByRole("status")).toHaveTextContent("Cargando información");
-  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  await waitFor(() => expect(axios.request).toHaveBeenCalled());
 
   await act(async () => resolve(response([project("real")])));
   expect(
@@ -136,11 +138,11 @@ test("busca por texto, colectivo y habilidad sobre los datos cargados sin nuevas
   expect(
     screen.getByText("No hay coincidencias. Probá ajustar los filtros."),
   ).toBeInTheDocument();
-  expect(global.fetch).toHaveBeenCalledTimes(1);
+  expect(axios.request).toHaveBeenCalledTimes(1);
 });
 
 test("filtra apertura efectiva considerando estado, flag y vencimiento sin confundir fechaLimite", async () => {
-  global.fetch.mockResolvedValue(
+  axios.request.mockResolvedValue(
     response([
       project("abierto"),
       project("futuro", {
@@ -172,11 +174,11 @@ test("filtra apertura efectiva considerando estado, flag y vencimiento sin confu
     screen.getByRole("link", { name: "Búsqueda futura" }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Proyecto cerrado" })).toBeNull();
-  expect(global.fetch).toHaveBeenCalledTimes(1);
+  expect(axios.request).toHaveBeenCalledTimes(1);
 });
 
 test("muestra el vacío real y admite proyectos sin perfiles", async () => {
-  global.fetch.mockResolvedValueOnce(response([]));
+  axios.request.mockResolvedValueOnce(response([]));
   const view = showPage();
   expect(
     await screen.findByText(
@@ -185,7 +187,7 @@ test("muestra el vacío real y admite proyectos sin perfiles", async () => {
   ).toBeInTheDocument();
   view.unmount();
 
-  global.fetch.mockResolvedValueOnce(
+  axios.request.mockResolvedValueOnce(
     response([project("sin-roles", { perfiles: [] })]),
   );
   showPage();
@@ -196,7 +198,7 @@ test("muestra el vacío real y admite proyectos sin perfiles", async () => {
 
 test("muestra el error HTTP y reintenta sin recurrir al mock", async () => {
   const mock = jest.spyOn(proyectosMock, "listar");
-  global.fetch.mockResolvedValueOnce(
+  axios.request.mockResolvedValueOnce(
     response({ message: "El catálogo no está disponible." }, 503),
   );
   showPage();
@@ -209,12 +211,12 @@ test("muestra el error HTTP y reintenta sin recurrir al mock", async () => {
   expect(
     await screen.findByText("1 proyectos para explorar"),
   ).toBeInTheDocument();
-  expect(global.fetch).toHaveBeenCalledTimes(2);
+  expect(axios.request).toHaveBeenCalledTimes(2);
   expect(mock).not.toHaveBeenCalled();
 });
 
 test("rechaza un cuerpo que no es el array del contrato", async () => {
-  global.fetch.mockResolvedValue(response({ proyectos: [] }));
+  axios.request.mockResolvedValue(response({ proyectos: [] }));
   showPage();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "El servidor no devolvió un listado de proyectos válido.",
@@ -222,10 +224,10 @@ test("rechaza un cuerpo que no es el array del contrato", async () => {
 });
 
 test("cancela la lectura al desmontar la pantalla", async () => {
-  global.fetch.mockReturnValue(new Promise(() => {}));
+  axios.request.mockReturnValue(new Promise(() => {}));
   const view = showPage();
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
-  const signal = global.fetch.mock.calls[0][1].signal;
+  await waitFor(() => expect(axios.request).toHaveBeenCalledTimes(1));
+  const signal = axios.request.mock.calls[0][0].signal;
   expect(signal.aborted).toBe(false);
   view.unmount();
   expect(signal.aborted).toBe(true);
@@ -250,7 +252,7 @@ test("Mis proyectos conserva su servicio mock sin cambiar los consumidores pendi
   ).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Proyecto ajeno" })).toBeNull();
   expect(mock).toHaveBeenCalledTimes(1);
-  expect(global.fetch).not.toHaveBeenCalled();
+  expect(axios.request).not.toHaveBeenCalled();
 });
 
 test("el filtro compatible pendiente no cambia el catálogo real por datos mock", async () => {

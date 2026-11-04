@@ -85,6 +85,55 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         expect(documentos.get(creado.body.id).colectivoId).toBe(datosProyecto.colectivoId);
     });
 
+    test('el detalle expone hitos cronológicos sin ciclos y el porcentaje acumulado más reciente; el catálogo mantiene su contrato', async () => {
+        const creado = await crear(proyectoController, datosProyecto);
+        const documento = documentos.get(creado.body.id);
+        documento.hitos = [
+            { _id: 'reciente', fecha: new Date('2026-03-01'), descripcion: 'Reestimación', porcentajeConcrecion: 40 },
+            { _id: 'inicial', fecha: new Date('2026-01-01'), descripcion: 'Primera entrega', porcentajeConcrecion: 80 },
+            { _id: 'correccion', fecha: new Date('2026-03-01'), descripcion: 'Corrección de estimación', porcentajeConcrecion: 35 },
+        ];
+        const detalle = respuesta();
+        await proyectoController.obtenerPorId({ params: { id: creado.body.id } }, detalle);
+
+        expect(detalle.status).toHaveBeenCalledWith(200);
+        expect(detalle.body.porcentajeAvance).toBe(35);
+        expect(detalle.body.hitos).toEqual([
+            { id: 'inicial', fecha: '2026-01-01T00:00:00.000Z', descripcion: 'Primera entrega', porcentajeConcrecion: 80 },
+            { id: 'reciente', fecha: '2026-03-01T00:00:00.000Z', descripcion: 'Reestimación', porcentajeConcrecion: 40 },
+            { id: 'correccion', fecha: '2026-03-01T00:00:00.000Z', descripcion: 'Corrección de estimación', porcentajeConcrecion: 35 },
+        ]);
+        expect(documento.hitos.map(hito => hito._id)).toEqual(['reciente', 'inicial', 'correccion']);
+
+        const listado = respuesta();
+        await proyectoController.obtenerTodos({}, listado);
+        for (const proyecto of [creado.body, listado.body[0]]) {
+            expect(proyecto).not.toHaveProperty('hitos');
+            expect(proyecto).not.toHaveProperty('porcentajeAvance');
+        }
+    });
+
+    test('el detalle diferencia ausencia de hitos y cero explícito sin hacer cien al cerrar', async () => {
+        const creado = await crear(proyectoController, datosProyecto);
+        const documento = documentos.get(creado.body.id);
+        delete documento.hitos;
+        const sinHitos = respuesta();
+        const params = { id: creado.body.id };
+        await proyectoController.obtenerPorId({ params }, sinHitos);
+        expect(sinHitos.body).toMatchObject({ hitos: [], porcentajeAvance: null });
+
+        documento.hitos = [{ _id: 'cero', fecha: new Date('2026-01-01'), descripcion: 'Inicio', porcentajeConcrecion: 0 }];
+        await proyectoController.cerrar({ params }, respuesta());
+        const cerrado = respuesta();
+        await proyectoController.obtenerPorId({ params }, cerrado);
+        expect(cerrado.body).toMatchObject({ estado: 'CERRADO', porcentajeAvance: 0 });
+    });
+
+    test('mantiene el error 404 al consultar un proyecto inexistente', async () => {
+        await expect(proyectoController.obtenerPorId({ params: { id: 'inexistente' } }, respuesta()))
+            .rejects.toMatchObject({ statusCode: 404 });
+    });
+
     test('crea, guarda y consulta búsqueda deshabilitada, vencimiento y cupos independientes por perfil', async () => {
         const fecha = '2030-06-01T12:00:00.000Z';
         const creado = await crear(proyectoController, {
@@ -190,12 +239,20 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
     });
 
     test('Swagger documenta campos opcionales de entrada y explícitos en las respuestas', () => {
-        const schemas = generarSwagger().components.schemas;
+        const swagger = generarSwagger();
+        const schemas = swagger.components.schemas;
         expect(schemas.Proyecto.required).not.toContain('busquedaAbierta');
         expect(schemas.Proyecto.properties.busquedaAbiertaHasta.nullable).toBe(true);
         expect(schemas.ProyectoRespuesta.required).toEqual(expect.arrayContaining(['busquedaAbierta', 'busquedaAbiertaHasta']));
         expect(schemas.ProyectoRespuesta.required).toEqual(expect.arrayContaining(['colectivo', 'colectivoId']));
         expect(schemas.ProyectoRespuesta.properties.colectivoId.type).toBe('string');
+        expect(schemas.ProyectoRespuesta.properties).not.toHaveProperty('hitos');
+        const detalle = schemas.ProyectoDetalleRespuesta.allOf.find(schema => schema.properties);
+        expect(detalle.properties.porcentajeAvance.nullable).toBe(true);
+        expect(detalle.required).toEqual(expect.arrayContaining(['hitos', 'porcentajeAvance']));
+        expect(schemas.HitoRespuesta.properties).not.toHaveProperty('proyecto');
+        expect(swagger.paths['/api/proyectos/{id}'].get.responses['200'].content['application/json'].schema.$ref)
+            .toBe('#/components/schemas/ProyectoDetalleRespuesta');
         expect(schemas.Perfil.required).toContain('limiteColaboraciones');
         expect(schemas.PerfilActualizacion.required ?? []).not.toContain('limiteColaboraciones');
     });

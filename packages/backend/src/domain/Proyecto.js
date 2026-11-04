@@ -91,6 +91,13 @@ export class Proyecto {
 
     this.hitos.push(nuevoHito);
   }
+
+  obtenerPorcentajeAvance() {
+    const ultimoHito = this.hitos.reduce((ultimo, hito) =>
+      !ultimo || new Date(hito.fecha) >= new Date(ultimo.fecha) ? hito : ultimo,
+    null);
+    return ultimoHito?.porcentajeConcrecion ?? null;
+  }
   
   
   cerrar() {

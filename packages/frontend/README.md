@@ -1,6 +1,6 @@
 # Código a voluntad — frontend
 
-Interfaz React con navegación para visitantes, colaboradores y organizaciones. El catálogo público `/proyectos` consulta la API Express; el ingreso y los demás circuitos siguen mockeados en el navegador.
+Interfaz React con navegación para visitantes, colaboradores y organizaciones. El catálogo público `/proyectos`, el detalle `/proyectos/:id` y su pestaña `/proyectos/:id/avance` consultan la API Express; el ingreso y los demás circuitos siguen mockeados en el navegador.
 
 ## Ejecución
 
@@ -74,9 +74,13 @@ La sesión activa se recuerda en `sessionStorage` mediante `cav.session`. Al rec
 
 ## Pantallas y datos
 
-Los visitantes exploran proyectos y comunidad y pueden registrarse. Las cuentas iniciadas tienen su menú según el tipo. Una organización puede consultar cualquier proyecto, pero solo gestiona los propios e invita desde sus búsquedas abiertas.
+Los visitantes exploran proyectos y comunidad y pueden registrarse. Las cuentas iniciadas tienen su menú según el tipo. El detalle de proyectos conectado es público y de solo lectura para visitantes, colectivos y personas colaboradoras, incluso para el colectivo propietario.
 
-Solo el catálogo público de proyectos está conectado. Mis proyectos, Comunidad, formularios, contactos, cuentas, postulaciones, revisiones, bajas y mensajes todavía operan en memoria. Los mensajes no contactan proveedores externos. El detalle enlazado desde las tarjetas y su pestaña Avance y resultados se conectarán en otro incremento: actualmente buscan datos mock y un ID real puede no existir allí. El filtro de proyectos compatibles de la colaboradora se indica como disponible próximamente para no mezclar el catálogo real con datos mock.
+El catálogo, el detalle y Avance y resultados están conectados. Mis proyectos, Comunidad, formularios, contactos, cuentas, postulaciones, revisiones, bajas y mensajes todavía operan en memoria. Los mensajes no contactan proveedores externos. El detalle usa `GET /api/proyectos/:id`, sin fallback al mock ni consultas privadas. Las acciones de editar/agregar/eliminar perfiles, postularse, revisar solicitudes, cerrar y darse de baja no se ofrecen en esta vista. El filtro de proyectos compatibles de la colaboradora se indica como disponible próximamente para no mezclar el catálogo real con datos mock.
+
+La consulta individual reutiliza el DTO base del catálogo y agrega `hitos` (id, fecha, descripción y porcentaje de concreción) y `porcentajeAvance`. Cada hito es una actualización histórica del porcentaje acumulado del proyecto. El avance actual corresponde al hito de fecha más reciente; a igual fecha prevalece el último incorporado. No se suman ni promedian porcentajes, pueden disminuir y cerrar no establece 100%. Sin hitos se muestra «Sin avances registrados» y se omite la barra; un cero registrado sí se muestra. El historial llega ordenado por fecha ascendente. No hay alta/edición de hitos por HTTP en este incremento.
+
+Las participaciones aceptadas se muestran por rol. Las anónimas ocultan su identidad; las públicas muestran una referencia abreviada porque el DTO no incluye nombres. No se consulta información personal adicional ni se enlaza esa referencia a Comunidad, que sigue mockeada. El catálogo mantiene su contrato previo sin cargar el historial de cada proyecto. Los enlaces actuales al código fuente y sistema se muestran en ambas pestañas.
 
 La respuesta backend conserva `colectivo` como nombre y agrega `colectivoId` como identificador del propietario. El contador de tarjetas suma participaciones aceptadas por rol, incluidas anónimas; no cuenta personas únicas.
 
@@ -92,8 +96,8 @@ La bandeja personal incluye todos los estados y las postulaciones anónimas prop
 - `src/services/auth.js`: respuesta de ingreso mockeada. Aquí se conectará el ingreso real cuando se acuerde su contrato.
 - `src/services/mockData.js`: datos iniciales de proyectos, personas, organizaciones y bandejas.
 - `src/services/api.js`: operaciones locales que se reemplazarán por llamadas HTTP.
-- `src/services/http.js`: cliente compartido con fetch, base configurable, errores HTTP/JSON y cancelación mediante signal.
-- `src/services/proyectos.js`: listado HTTP real del catálogo público; separado del servicio mock que aún consumen las demás pantallas.
+- `src/services/http.js`: cliente compartido con Axios, base configurable, errores HTTP/JSON y cancelación mediante signal.
+- `src/services/proyectos.js`: lecturas HTTP reales del catálogo y detalle; separado del servicio mock que aún consumen las demás pantallas.
 - `src/App.css` y `src/index.css`: estilos y adaptación a pantallas pequeñas.
 
 La autenticación real sigue pendiente. El contexto deberá recuperar una sesión verificada desde el servidor en lugar de confiar en la marca local. Las restricciones de interfaz deberán acompañarse con autorización en el backend.
@@ -110,4 +114,6 @@ Para ejecutar las pruebas sin watch:
 CI=true npm test --workspace=frontend -- --watchAll=false --runInBand
 ```
 
-Las pruebas del cliente HTTP y catálogo controlan las respuestas de fetch y verifican errores, cancelación, tarjetas, filtros y reintentos; no requieren MongoDB ni envían a proveedores. Las otras suites conservan sus recorridos mock. App.test.js verifica la redirección inicial y navegación actuales.
+Las pruebas del cliente HTTP y catálogo controlan las respuestas de Axios y verifican errores, cancelación, tarjetas, filtros, detalle, historial y reintentos; no requieren MongoDB ni envían a proveedores. Las otras suites conservan sus recorridos mock. App.test.js verifica la redirección inicial y navegación actuales.
+
+El cliente conserva la interfaz `request(path, { body, headers, signal, ...options })`: Axios serializa el body y recibe la señal de AbortController. Las cancelaciones se normalizan como AbortError. No incorpora autenticación, timeout ni reintentos automáticos. La vista de avance consume los objetos `hitos` del backend. Los datos mock de otras pantallas conservan ejemplos en memoria y no se usan como respaldo del detalle.
