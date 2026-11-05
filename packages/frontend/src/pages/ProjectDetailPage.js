@@ -1,20 +1,15 @@
 import React, { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { postulacionesService, proyectosService } from "../services/api";
+import { proyectosService } from "../services/proyectos";
+import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
-import { useAction, useResource } from "../hooks/useResource";
-import ProfileForm, {
-  emptyProfile,
-  profilePayload,
-} from "../components/ProfileForm";
+import ProjectEditForm from "../components/ProjectEditForm";
 import {
   Badge,
-  Check,
   Empty,
-  ExternalLink,
-  Feedback,
   Notice,
+  ExternalLink,
   PageHeader,
   Resource,
   Skills,
@@ -23,71 +18,7 @@ import {
   isSearchOpen,
 } from "../components/UI";
 
-function RoleCard({
-  profile,
-  project,
-  reload,
-  application,
-  reloadApplications,
-  applicationsReady,
-}) {
-  const { actor, canManageProject } = useActor();
-  const action = useAction();
-  const [anonymous, setAnonymous] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [edit, setEdit] = useState(false);
-  const [form, setForm] = useState(profile);
-  const [validation, setValidation] = useState("");
-  async function apply() {
-    const result = await action.run(
-      () =>
-        postulacionesService.crear(actor.id, {
-          proyectoId: project.id,
-          perfilId: profile.id,
-          esAnonima: anonymous,
-        }),
-      "Postulación enviada. El colectivo revisará tu solicitud.",
-    );
-    if (result?.ok) {
-      setSent(true);
-      reloadApplications();
-    }
-  }
-  async function save(e) {
-    e.preventDefault();
-    if (
-      !form.habilidadesRequeridas.length ||
-      !form.modalidadesColaboracion.length
-    ) {
-      setValidation("Elegí al menos una habilidad requerida y una modalidad.");
-      return;
-    }
-    setValidation("");
-    const result = await action.run(() =>
-      proyectosService.guardarPerfil(
-        project.id,
-        profilePayload(form),
-        profile.id,
-        actor.id,
-      ),
-    );
-    if (result?.ok) {
-      setEdit(false);
-      reload();
-    }
-  }
-  async function remove() {
-    if (
-      !window.confirm(
-        "¿Eliminar este perfil? La acción no se puede deshacer y puede afectar las consultas de postulaciones asociadas.",
-      )
-    )
-      return;
-    const result = await action.run(() =>
-      proyectosService.eliminarPerfil(project.id, profile.id, actor.id),
-    );
-    if (result?.ok) reload();
-  }
+function RoleCard({ profile }) {
   return (
     <article className="panel role-card">
       <div className="section-heading">
@@ -99,10 +30,7 @@ function RoleCard({
         </div>
         <Badge tone="purple">
           {profile.postulacionesAceptadas.length}
-          {profile.limiteColaboraciones
-            ? ` / ${profile.limiteColaboraciones}`
-            : ""}{" "}
-          ocupantes
+          {` / ${profile.limiteColaboraciones ?? "sin límite"}`} ocupantes
         </Badge>
       </div>
       <p>{profile.descripcion}</p>
@@ -122,13 +50,9 @@ function RoleCard({
           <ul>
             {profile.postulacionesAceptadas.map((p) => (
               <li key={p.id}>
-                {p.personaId ? (
-                  <Link to={`/comunidad/${p.personaId}`}>
-                    Ver perfil de participante · {p.personaId.slice(0, 8)}
-                  </Link>
-                ) : (
-                  "Participación anónima"
-                )}
+                {p.personaId
+                  ? `Participante · ${p.personaId.slice(0, 8)}`
+                  : "Participación anónima"}
               </li>
             ))}
           </ul>
@@ -136,194 +60,30 @@ function RoleCard({
           <p>El equipo todavía está por formarse.</p>
         )}
       </div>
-      <Feedback action={action} />
-      {actor?.tipo === "colaboradora" &&
-        (sent || ["ACEPTADA", "PENDIENTE"].includes(application?.estado)) && (
-          <Notice
-            kind={application?.estado === "ACEPTADA" ? "success" : "info"}
-          >
-            {application?.estado === "ACEPTADA"
-              ? "Ya formás parte de este rol."
-              : "Tu postulación está pendiente de revisión."}{" "}
-            <Link to="/postulaciones">Ver mis postulaciones</Link>
-          </Notice>
-        )}
-      {actor?.tipo === "colaboradora" &&
-        applicationsReady &&
-        isSearchOpen(project) &&
-        !sent &&
-        !["ACEPTADA", "PENDIENTE"].includes(application?.estado) && (
-          <div className="apply-box">
-            <Check
-              label="Participar de forma anónima en las vistas públicas"
-              checked={anonymous}
-              onChange={(e) => setAnonymous(e.target.checked)}
-            />
-            <small>
-              Si te aceptan, el colectivo podrá ver tu identidad y tus
-              contactos, incluso en una participación anónima.
-            </small>
-            <button
-              className="button"
-              disabled={action.pending}
-              onClick={apply}
-            >
-              {action.pending ? "Enviando…" : "Postularme a este perfil"} ↗
-            </button>
-          </div>
-        )}
-      {!isSearchOpen(project) && (
-        <p className="muted">Este proyecto no recibe nuevas postulaciones.</p>
-      )}
-      {!actor && isSearchOpen(project) && (
-        <Link
-          className="button secondary"
-          to="/espacio"
-          state={{ returnTo: `/proyectos/${project.id}` }}
-        >
-          Elegir mi perfil para postularme
-        </Link>
-      )}
-      {canManageProject(project) && (
-        <>
-          <div className="actions">
-            <Link
-              className="button secondary"
-              to={`/comunidad?proyecto=${project.id}&perfil=${profile.id}`}
-            >
-              Buscar personas compatibles ↗
-            </Link>
-            <button className="text-button" onClick={() => setEdit(!edit)}>
-              {edit ? "Cancelar edición" : "Editar rol"}
-            </button>
-            <button
-              className="text-button danger"
-              disabled={action.pending}
-              onClick={remove}
-            >
-              Eliminar rol
-            </button>
-          </div>
-          {edit && (
-            <form className="subpanel form-stack" onSubmit={save}>
-              <ProfileForm value={form} onChange={setForm} />
-              {validation && <Notice kind="error">{validation}</Notice>}
-              <button className="button" disabled={action.pending}>
-                Guardar rol
-              </button>
-            </form>
-          )}
-        </>
-      )}
     </article>
   );
 }
-RoleCard.propTypes = {
-  profile: PropTypes.object.isRequired,
-  project: PropTypes.object.isRequired,
-  reload: PropTypes.func.isRequired,
-  application: PropTypes.object,
-  reloadApplications: PropTypes.func.isRequired,
-  applicationsReady: PropTypes.bool.isRequired,
-};
-
-function AddRole({ projectId, reload }) {
-  const { actor } = useActor();
-  const [form, setForm] = useState({ ...emptyProfile });
-  const [validation, setValidation] = useState("");
-  const action = useAction();
-  async function submit(e) {
-    e.preventDefault();
-    if (
-      !form.habilidadesRequeridas.length ||
-      !form.modalidadesColaboracion.length
-    ) {
-      setValidation("Elegí al menos una habilidad requerida y una modalidad.");
-      return;
-    }
-    setValidation("");
-    const result = await action.run(() =>
-      proyectosService.guardarPerfil(
-        projectId,
-        profilePayload(form),
-        undefined,
-        actor.id,
-      ),
-    );
-    if (result?.ok) reload();
-  }
-  return (
-    <details className="panel">
-      <summary>+ Agregar un perfil al equipo</summary>
-      <form className="form-stack" onSubmit={submit}>
-        <ProfileForm value={form} onChange={setForm} />
-        {validation && <Notice kind="error">{validation}</Notice>}
-        <Feedback action={action} />
-        <button className="button" disabled={action.pending}>
-          Agregar perfil
-        </button>
-      </form>
-    </details>
-  );
-}
-AddRole.propTypes = {
-  projectId: PropTypes.string.isRequired,
-  reload: PropTypes.func.isRequired,
-};
+RoleCard.propTypes = { profile: PropTypes.object.isRequired };
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
   const { actor, canManageProject } = useActor();
+  const [editing, setEditing] = useState(null);
+  const [savedProjectId, setSavedProjectId] = useState(null);
   const location = useLocation();
   const advance = location.pathname.endsWith("/avance");
   const resource = useResource(
     useCallback((signal) => proyectosService.obtener(id, signal), [id]),
   );
-  const applications = useResource(
-    useCallback(
-      (signal) =>
-        actor?.tipo === "colaboradora"
-          ? postulacionesService.listar(actor, signal)
-          : [],
-      [actor],
-    ),
-  );
-  const action = useAction();
   const project = resource.data;
-  async function close() {
-    if (
-      !window.confirm(
-        "¿Cerrar el proyecto? Dejará de recibir nuevas postulaciones y no hay una opción para reabrirlo.",
-      )
-    )
-      return;
-    const result = await action.run(
-      () => proyectosService.cerrar(id, actor.id),
-      "Proyecto cerrado.",
-    );
-    if (result?.ok) resource.reload();
-  }
-  async function leave() {
-    if (
-      !window.confirm(
-        "La baja es permanente: se darán de baja todas tus participaciones aceptadas en este proyecto, incluso las anónimas. Esta acción no se puede deshacer. ¿Querés continuar?",
-      )
-    )
-      return;
-    const result = await action.run(
-      () => postulacionesService.baja(actor, id),
-      "Te diste de baja del proyecto.",
-    );
-    if (result?.ok) {
-      resource.reload();
-      applications.reload();
-    }
-  }
   return (
     <>
       <Link to="/proyectos" className="back-link">
         ← Explorar proyectos
       </Link>
+      {savedProjectId === id && (
+        <Notice kind="success">Proyecto actualizado.</Notice>
+      )}
       <Resource resource={resource}>
         {project && (
           <>
@@ -334,7 +94,9 @@ export default function ProjectDetailPage() {
                 <Badge tone={isSearchOpen(project) ? "green" : ""}>
                   {isSearchOpen(project)
                     ? "Búsqueda abierta"
-                    : humanize(project.estado)}
+                    : project.estado === "CERRADO"
+                      ? "Proyecto cerrado"
+                      : "Búsqueda cerrada"}
                 </Badge>
               }
             >
@@ -354,33 +116,53 @@ export default function ProjectDetailPage() {
                 Avance y resultados
               </Link>
             </nav>
-            <Feedback action={action} />
-            {applications.error && (
-              <Notice kind="error">{applications.error}</Notice>
+            {canManageProject(project) && editing === project.id && (
+              <ProjectEditForm
+                key={`${project.id}:${actor.id}`}
+                project={project}
+                colectivoId={actor.id}
+                onCancel={() => setEditing(null)}
+                onSaved={() => {
+                  setEditing(null);
+                  setSavedProjectId(project.id);
+                  resource.reload();
+                }}
+              />
             )}
             <div className="detail-grid">
               <div>
                 {advance ? (
                   <section className="panel">
                     <h2>Los pasos que nos acercan al cambio</h2>
-                    <div className="progress-placeholder">
-                      <strong>{project.porcentajeAvance}% completado</strong>
-                      <p>Avance del equipo.</p>
-                      <progress
-                        aria-label="Avance del proyecto"
-                        value={project.porcentajeAvance}
-                        max="100"
-                      />
-                    </div>
-                    <h3>Logros del proyecto</h3>
-                    {project.logros.length ? (
+                    {project.porcentajeAvance !== null && (
+                      <div className="progress-placeholder">
+                        <strong>{project.porcentajeAvance}% completado</strong>
+                        <p>Porcentaje registrado en el último hito.</p>
+                        <progress
+                          aria-label="Avance del proyecto"
+                          value={project.porcentajeAvance}
+                          max="100"
+                        />
+                      </div>
+                    )}
+                    <h3>Historial de hitos</h3>
+                    {project.hitos.length ? (
                       <ul className="record-list">
-                        {project.logros.map((logro) => (
-                          <li key={logro}>{logro}</li>
+                        {project.hitos.map((hito) => (
+                          <li key={hito.id}>
+                            <p>{hito.descripcion}</p>
+                            <small>
+                              <time dateTime={hito.fecha}>
+                                {dateLabel(hito.fecha)}
+                              </time>
+                              {" · "}
+                              {hito.porcentajeConcrecion}% de concreción
+                            </small>
+                          </li>
                         ))}
                       </ul>
                     ) : (
-                      <p>El proyecto está dando sus primeros pasos.</p>
+                      <p>Sin avances registrados.</p>
                     )}
                     <div className="link-cards">
                       <ExternalLink href={project.enlaceCodigoFuente}>
@@ -401,30 +183,12 @@ export default function ProjectDetailPage() {
                     </div>
                     {project.perfiles.length ? (
                       project.perfiles.map((profile) => (
-                        <RoleCard
-                          key={profile.id}
-                          profile={profile}
-                          project={project}
-                          reload={resource.reload}
-                          application={applications.data?.find(
-                            (p) =>
-                              p.proyectoId === project.id &&
-                              p.perfilId === profile.id &&
-                              ["PENDIENTE", "ACEPTADA"].includes(p.estado),
-                          )}
-                          reloadApplications={applications.reload}
-                          applicationsReady={
-                            !applications.loading && !applications.error
-                          }
-                        />
+                        <RoleCard key={profile.id} profile={profile} />
                       ))
                     ) : (
                       <Empty title="El equipo se está definiendo">
-                        Todavía no hay perfiles publicados para postularte.
+                        Todavía no hay perfiles publicados para este proyecto.
                       </Empty>
-                    )}
-                    {canManageProject(project) && (
-                      <AddRole projectId={id} reload={resource.reload} />
                     )}
                   </>
                 )}
@@ -436,6 +200,14 @@ export default function ProjectDetailPage() {
                   <dd>{project.colectivo}</dd>
                   <dt>Estado</dt>
                   <dd>{humanize(project.estado)}</dd>
+                  <dt>Fecha de publicación</dt>
+                  <dd>{dateLabel(project.fechaAlta)}</dd>
+                  {project.fechaCierre && (
+                    <>
+                      <dt>Fecha de cierre</dt>
+                      <dd>{dateLabel(project.fechaCierre)}</dd>
+                    </>
+                  )}
                   <dt>Fecha límite</dt>
                   <dd>{dateLabel(project.fechaLimite)}</dd>
                   <dt>Fin de la búsqueda</dt>
@@ -451,51 +223,17 @@ export default function ProjectDetailPage() {
                 <ExternalLink href={project.enlaceSistemaEnFuncionamiento}>
                   Sistema en producción
                 </ExternalLink>
-                {canManageProject(project) && (
-                  <>
-                    <hr />
-                    <h3>Gestión del proyecto</h3>
-                    <p>
-                      La edición de datos generales y la eliminación del
-                      proyecto todavía no están disponibles.
-                    </p>
-                    <Link
-                      className="button secondary"
-                      to={`/postulaciones?proyecto=${id}`}
-                    >
-                      Revisar postulaciones
-                    </Link>
-                    {project.estado !== "CERRADO" && (
-                      <button
-                        className="text-button danger"
-                        disabled={action.pending}
-                        onClick={close}
-                      >
-                        Cerrar proyecto
-                      </button>
-                    )}
-                  </>
+                {canManageProject(project) && editing !== project.id && (
+                  <button
+                    className="button secondary"
+                    onClick={() => {
+                      setSavedProjectId(null);
+                      setEditing(project.id);
+                    }}
+                  >
+                    Editar proyecto
+                  </button>
                 )}
-                {actor?.tipo === "colaboradora" &&
-                  applications.data?.some(
-                    (p) => p.proyectoId === id && p.estado === "ACEPTADA",
-                  ) && (
-                    <>
-                      <hr />
-                      <h3>Mi participación</h3>
-                      <p>
-                        Podés darte de baja de todos tus roles de este proyecto.
-                        También incluye participaciones anónimas.
-                      </p>
-                      <button
-                        className="text-button danger"
-                        disabled={action.pending}
-                        onClick={leave}
-                      >
-                        Darme de baja del proyecto
-                      </button>
-                    </>
-                  )}
               </aside>
             </div>
           </>

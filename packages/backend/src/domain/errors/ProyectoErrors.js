@@ -8,6 +8,12 @@ export class ProyectoNotFoundError extends NotFoundError {
     }
 }
 
+export class ProyectoDeOtroColectivoError extends DomainError {
+    constructor() {
+        super("Solo el colectivo propietario puede editar este proyecto", 403);
+    }
+}
+
 export class ProyectoCerradoError extends ConflictError {
     constructor(proyectoId) {
         super(`El proyecto con id ${proyectoId} se encuentra cerrado.`);

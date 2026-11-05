@@ -75,6 +75,31 @@ export class Proyecto {
     return this.estado === EstadoProyecto.CERRADO;
   }
 
+  actualizarDatosGenerales(datos) {
+    const cambios = {};
+    for (const [campo, minimo] of [["titulo", 3], ["descripcion", 10]]) {
+      if (datos[campo] === undefined) continue;
+      if (typeof datos[campo] !== "string" || datos[campo].trim().length < minimo) {
+        throw new DomainError(`El campo ${campo} debe tener al menos ${minimo} caracteres`);
+      }
+      cambios[campo] = datos[campo].trim();
+    }
+    for (const campo of ["enlaceCodigoFuente", "enlaceSistemaEnFuncionamiento"]) {
+      if (datos[campo] === undefined) continue;
+      const valor = typeof datos[campo] === "string" ? datos[campo].trim() : "";
+      try {
+        const url = new URL(valor);
+        if (!/^https?:\/\//i.test(valor) || !["http:", "https:"].includes(url.protocol)) throw new Error();
+      } catch {
+        throw new DomainError(`El campo ${campo} debe ser una URL HTTP(S) válida`);
+      }
+      cambios[campo] = valor;
+    }
+    if (!Object.keys(cambios).length) throw new DomainError("Debe indicar al menos un dato del proyecto");
+    Object.assign(this, cambios);
+    return cambios;
+  }
+
   estaBusquedaAbierta(ahora = new Date()) {
     return !this.estaCerrado() && this.busquedaAbierta &&
       (this.busquedaAbiertaHasta === null || ahora < this.busquedaAbiertaHasta);
@@ -90,6 +115,13 @@ export class Proyecto {
     if (!(nuevoHito instanceof Hito)) throw new DomainError("El hito debe ser una instancia de Hito");
 
     this.hitos.push(nuevoHito);
+  }
+
+  obtenerPorcentajeAvance() {
+    const ultimoHito = this.hitos.reduce((ultimo, hito) =>
+      !ultimo || new Date(hito.fecha) >= new Date(ultimo.fecha) ? hito : ultimo,
+    null);
+    return ultimoHito?.porcentajeConcrecion ?? null;
   }
   
   

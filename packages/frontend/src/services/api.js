@@ -232,7 +232,7 @@ export const proyectosService = {
       estado: "PUBLICADO",
       fechaAlta: now(),
       porcentajeAvance: 0,
-      logros: [],
+      hitos: [],
       perfiles: body.perfiles.map((p) => ({ ...copy(p), id: newId() })),
     };
     db.proyectos.push(project);

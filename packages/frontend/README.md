@@ -1,6 +1,6 @@
 # Código a voluntad — frontend
 
-Interfaz React con navegación para visitantes, colaboradores y organizaciones. Los datos y el ingreso están mockeados en el navegador; no requiere backend, MongoDB, Docker ni variables de entorno.
+Interfaz React con navegación para visitantes, colaboradores y organizaciones. El catálogo público `/proyectos`, el detalle `/proyectos/:id` y su pestaña `/proyectos/:id/avance` consultan la API Express; el ingreso y los demás circuitos siguen mockeados en el navegador.
 
 ## Ejecución
 
@@ -12,6 +12,10 @@ npm run start:frontend
 ```
 
 Abrir http://localhost:3000. La aplicación empieza como visitante. **Ingresar** inicia la cuenta configurada en el código; **Cerrar sesión** vuelve al recorrido público. No hay selector de cuentas en la interfaz.
+
+Para ver proyectos reales, el backend debe estar disponible y conectado a MongoDB. El frontend consulta `http://localhost:8000/api` de forma predeterminada. Para cambiar esa base, copiar `packages/frontend/.env.example` a `packages/frontend/.env.local`, ajustar `REACT_APP_API_URL` y reiniciar CRA. Es una URL pública incorporada al build; no colocar credenciales en ella.
+
+El catálogo usa `GET /api/proyectos`, conserva búsqueda textual y filtro de búsqueda abierta sobre la respuesta cargada, y muestra carga, lista vacía, errores y reintento. Un error de red/HTTP no se reemplaza por datos mock. No hace falta iniciar sesión ni ejecutar semillas para consultar el listado; una base sin proyectos produce un catálogo vacío.
 
 ## Ejecución con Docker Compose
 
@@ -37,7 +41,7 @@ Para levantar frontend, backend y Mongo juntos, configurar previamente el `.env`
 docker compose up -d --build
 ```
 
-El frontend sigue mockeado y no depende del arranque del backend. Esta configuración solo permite ejecutarlo en Docker: no agrega proxy, consultas periódicas de salud ni conexiones automáticas a la API. La conexión HTTP se definirá cuando el equipo implemente esa integración.
+El proceso frontend puede arrancar por separado, pero su catálogo necesita el backend para obtener datos. Compose pasa `REACT_APP_API_URL` al frontend: si no está definida en el entorno o `.env` raíz, utiliza `http://localhost:${SERVER_PORT:-8000}/api`. La URL debe ser accesible desde el navegador; el nombre interno `backend` de Docker no sirve como dirección pública. Al cambiar esta variable, recrear el servicio frontend. No se agrega proxy, polling ni dependencia de arranque entre frontend y backend.
 
 Para consultar estado y logs, o detener únicamente el frontend:
 
@@ -70,9 +74,15 @@ La sesión activa se recuerda en `sessionStorage` mediante `cav.session`. Al rec
 
 ## Pantallas y datos
 
-Los visitantes exploran proyectos y comunidad y pueden registrarse. Las cuentas iniciadas tienen su menú según el tipo. Una organización puede consultar cualquier proyecto, pero solo gestiona los propios e invita desde sus búsquedas abiertas.
+Los visitantes exploran proyectos y comunidad y pueden registrarse. Las cuentas iniciadas tienen su menú según el tipo. El detalle de proyectos es público. El colectivo propietario dispone de edición básica; visitantes, personas colaboradoras y otros colectivos conservan la lectura.
 
-Los formularios, contactos, cuentas, postulaciones, revisiones, bajas y mensajes operan en memoria. Los mensajes no contactan proveedores externos. La pestaña Avance y resultados usa porcentajes y logros mockeados, y los enlaces de proyectos apuntan a `example.org`.
+El catálogo, el detalle y Avance y resultados están conectados. Mis proyectos, Comunidad, formularios de alta y perfiles, contactos, cuentas, postulaciones, revisiones, bajas y mensajes todavía operan en memoria. Los mensajes no contactan proveedores externos. El detalle usa `GET /api/proyectos/:id`, sin fallback al mock ni consultas privadas. El propietario puede actualizar título, descripción y ambos enlaces mediante `PATCH /api/proyectos/:id`; el formulario envía únicamente los campos modificados y recarga el detalle al guardar. Las acciones de editar/agregar/eliminar perfiles, postularse, revisar solicitudes, cerrar y darse de baja no se ofrecen en esta vista. El filtro de proyectos compatibles de la colaboradora se indica como disponible próximamente para no mezclar el catálogo real con datos mock.
+
+La consulta individual reutiliza el DTO base del catálogo y agrega `hitos` (id, fecha, descripción y porcentaje de concreción) y `porcentajeAvance`. Cada hito es una actualización histórica del porcentaje acumulado del proyecto. El avance actual corresponde al hito de fecha más reciente; a igual fecha prevalece el último incorporado. No se suman ni promedian porcentajes, pueden disminuir y cerrar no establece 100%. Sin hitos se muestra «Sin avances registrados» y se omite la barra; un cero registrado sí se muestra. El historial llega ordenado por fecha ascendente. No hay alta/edición de hitos por HTTP en este incremento.
+
+Las participaciones aceptadas se muestran por rol. Las anónimas ocultan su identidad; las públicas muestran una referencia abreviada porque el DTO no incluye nombres. No se consulta información personal adicional ni se enlaza esa referencia a Comunidad, que sigue mockeada. El catálogo mantiene su contrato previo sin cargar el historial de cada proyecto. Los enlaces actuales al código fuente y sistema se muestran en ambas pestañas.
+
+La respuesta backend conserva `colectivo` como nombre y agrega `colectivoId` como identificador del propietario. El contador de tarjetas suma participaciones aceptadas por rol, incluidas anónimas; no cuenta personas únicas.
 
 La bandeja personal incluye todos los estados y las postulaciones anónimas propias. Las vistas públicas ocultan la identidad de participaciones anónimas. Para conectar la bandeja privada real habrá que ampliar el contrato actual del backend, que solo lista las aceptadas públicas.
 
@@ -86,6 +96,9 @@ La bandeja personal incluye todos los estados y las postulaciones anónimas prop
 - `src/services/auth.js`: respuesta de ingreso mockeada. Aquí se conectará el ingreso real cuando se acuerde su contrato.
 - `src/services/mockData.js`: datos iniciales de proyectos, personas, organizaciones y bandejas.
 - `src/services/api.js`: operaciones locales que se reemplazarán por llamadas HTTP.
+- `src/services/http.js`: cliente compartido con Axios, base configurable, errores HTTP/JSON y cancelación mediante signal.
+- `src/components/ProjectEditForm.js`: borrador, validación visual, cancelación y envío de edición básica del proyecto.
+- `src/services/proyectos.js`: lecturas HTTP reales del catálogo/detalle y actualización básica; separado del servicio mock que aún consumen las demás pantallas.
 - `src/App.css` y `src/index.css`: estilos y adaptación a pantallas pequeñas.
 
 La autenticación real sigue pendiente. El contexto deberá recuperar una sesión verificada desde el servidor en lugar de confiar en la marca local. Las restricciones de interfaz deberán acompañarse con autorización en el backend.
@@ -96,4 +109,23 @@ Para compilar:
 npm run build --workspace=frontend
 ```
 
-No se agregaron ni adaptaron tests para estos cambios.
+Para ejecutar las pruebas sin watch:
+
+```bash
+CI=true npm test --workspace=frontend -- --watchAll=false --runInBand
+```
+
+Las pruebas del cliente HTTP y catálogo controlan las respuestas de Axios y verifican errores, cancelación, tarjetas, filtros, detalle, historial y reintentos; no requieren MongoDB ni envían a proveedores. Las otras suites conservan sus recorridos mock. App.test.js verifica la redirección inicial y navegación actuales.
+
+El cliente conserva la interfaz `request(path, { body, headers, signal, ...options })`: Axios serializa el body y recibe la señal de AbortController. Las cancelaciones se normalizan como AbortError. No incorpora autenticación, timeout ni reintentos automáticos. La vista de avance consume los objetos `hitos` del backend. Los datos mock de otras pantallas conservan ejemplos en memoria y no se usan como respaldo del detalle.
+
+
+## Edición básica del proyecto
+
+El botón **Editar proyecto** aparece cuando el actor es colectivo y su ID coincide con `project.colectivoId`, independientemente de entrar desde Explorar o Mis proyectos. Se editan título (mínimo 3 caracteres), descripción (mínimo 10) y enlaces HTTP(S) al código y sistema. Los valores se recortan y los campos omitidos conservan su valor. El servidor rechaza body vacío o campos fuera de alcance, como propietario, estado, fechas, búsqueda, perfiles e hitos. La escritura Mongo usa $set solo sobre los campos suministrados, sin upsert ni reemplazo del agregado. Los proyectos cerrados admiten estas correcciones de texto/enlaces sin reabrirse.
+
+Para pruebas, el servicio envía `X-Colectivo-Id` con el UUID del actor mock; el backend valida el formato y la pertenencia (400 si falta/es inválido, 403 si es ajeno, 404 si no existe el proyecto). **Este header es declarativo y no autentica al solicitante**: al incorporar AUTH, la identidad deberá obtenerse de la sesión/token verificados en el servidor. No se implementaron credenciales ni un mecanismo de autenticación adicional.
+
+El formulario permite cancelar sin guardar, conserva el borrador ante errores, muestra mensajes por campo y bloquea envíos simultáneos. El éxito recarga el detalle real. Mis proyectos continúa mostrando su listado local y no sincroniza sus títulos con Mongo, aunque el ejemplo de Colectivo Sur tenga IDs alineados; al abrirlo se consulta el detalle real. El catálogo público se obtiene nuevamente desde la API al volver a esa vista. Hitos y edición de perfiles quedan fuera de este incremento.
+
+Si el backend corre en Docker, reconstruir y recrear ese servicio para cargar el nuevo PATCH; el código del frontend se comparte por volumen. No se requieren cambios de dependencias ni migración de datos.

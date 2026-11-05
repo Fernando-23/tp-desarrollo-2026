@@ -1,4 +1,5 @@
 import { ProyectoService } from '../../services/ProyectoService'
+import { Proyecto } from '../../domain/Proyecto.js'
 import { DomainError } from '../../domain/errors/DomainError'
 import { Colectivo } from '../../domain/Colectivo'
 import { TipoColectivo } from '../../domain/TipoColectivo'
@@ -36,6 +37,52 @@ const datosValidos = (colectivoId, overrides = {}) => ({
 });
 
 describe('ProyectoService', () => {
+
+    describe('actualizarProyecto', () => {
+        const preparar = () => {
+            const colectivo = crearColectivo('col-1');
+            const proyecto = new Proyecto({ ...datosValidos(colectivo.id), colectivo, perfiles: [] });
+            const repo = {
+                findById: jest.fn().mockResolvedValue(proyecto),
+                actualizarDatosGenerales: jest.fn().mockResolvedValue(true),
+                save: jest.fn(),
+            };
+            const postulaciones = { cargarEnProyectos: jest.fn().mockResolvedValue(undefined) };
+            return { proyecto, repo, postulaciones, service: new ProyectoService(repo, null, null, null, postulaciones) };
+        };
+
+        test('el propietario actualiza campos concretos y carga participaciones para la respuesta', async () => {
+            const { proyecto, repo, postulaciones, service } = preparar();
+            await expect(service.actualizarProyecto(proyecto.id, { titulo: '  Otro título  ' }, 'col-1')).resolves.toBe(proyecto);
+            expect(repo.actualizarDatosGenerales).toHaveBeenCalledWith(proyecto.id, { titulo: 'Otro título' });
+            expect(repo.save).not.toHaveBeenCalled();
+            expect(postulaciones.cargarEnProyectos).toHaveBeenCalledWith([proyecto]);
+        });
+
+        test('rechaza otro colectivo sin mutar ni guardar el proyecto', async () => {
+            const { proyecto, repo, service } = preparar();
+            const titulo = proyecto.titulo;
+            await expect(service.actualizarProyecto(proyecto.id, { titulo: 'Otro título' }, 'otro')).rejects.toMatchObject({ statusCode: 403 });
+            expect(proyecto.titulo).toBe(titulo);
+            expect(repo.actualizarDatosGenerales).not.toHaveBeenCalled();
+        });
+
+        test('rechaza datos inválidos sin persistir', async () => {
+            const { proyecto, repo, service } = preparar();
+            await expect(service.actualizarProyecto(proyecto.id, { titulo: '' }, 'col-1')).rejects.toThrow(DomainError);
+            expect(repo.actualizarDatosGenerales).not.toHaveBeenCalled();
+        });
+
+        test('responde inexistencia si desaparece antes o durante el guardado, sin recrearlo', async () => {
+            const { proyecto, repo, service } = preparar();
+            repo.findById.mockResolvedValueOnce(null);
+            await expect(service.actualizarProyecto(proyecto.id, { titulo: 'Otro título' }, 'col-1')).rejects.toMatchObject({ statusCode: 404 });
+            expect(repo.actualizarDatosGenerales).not.toHaveBeenCalled();
+            repo.actualizarDatosGenerales.mockResolvedValueOnce(false);
+            await expect(service.actualizarProyecto(proyecto.id, { titulo: 'Otro título' }, 'col-1')).rejects.toMatchObject({ statusCode: 404 });
+            expect(repo.save).not.toHaveBeenCalled();
+        });
+    });
 
     describe('crearProyecto', () => {
         test('Se carga un proyecto con sus perfiles correctamente', async () => {

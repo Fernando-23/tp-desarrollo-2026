@@ -1,5 +1,5 @@
 import { ColectivoNotFoundError } from '../domain/errors/ColectivoErrors.js';
-import { ProyectoNotFoundError } from '../domain/errors/ProyectoErrors.js';
+import { ProyectoNotFoundError, ProyectoDeOtroColectivoError } from '../domain/errors/ProyectoErrors.js';
 import { Proyecto } from '../domain/Proyecto.js';
 import { Perfil } from '../domain/Perfil.js'
 import { HabilidadNotFoundError } from '../domain/errors/HabilidadErrors.js';
@@ -57,6 +57,18 @@ export class ProyectoService {
         proyecto.cerrar();
         await this.postulacionRepository.cargarEnProyectos([proyecto]);
         return await this.proyectoRepository.save(proyecto);
+    }
+
+    async actualizarProyecto(id, datos, colectivoId) {
+        const proyecto = await this.obtenerProyectoPorId(id);
+        if (proyecto.colectivo.id !== colectivoId) throw new ProyectoDeOtroColectivoError();
+
+        const cambios = proyecto.actualizarDatosGenerales(datos);
+        const actualizado = await this.proyectoRepository.actualizarDatosGenerales(id, cambios);
+        if (!actualizado) throw new ProyectoNotFoundError(id);
+
+        await this.postulacionRepository.cargarEnProyectos([proyecto]);
+        return proyecto;
     }
 
     async obtenerProyectoPorId(id) {

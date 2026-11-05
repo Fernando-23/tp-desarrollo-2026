@@ -1,7 +1,8 @@
 import React, { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import { Link, useSearchParams } from "react-router-dom";
-import { proyectosService } from "../services/api";
+import { proyectosService as proyectosMock } from "../services/api";
+import { proyectosService } from "../services/proyectos";
 import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
 import {
@@ -9,6 +10,7 @@ import {
   Check,
   Empty,
   Field,
+  Notice,
   PageHeader,
   Resource,
   Skills,
@@ -67,15 +69,14 @@ export default function ProjectsPage({ ownOnly = false }) {
     useActor();
   const [params, setParams] = useSearchParams();
   const query = params.get("q") || "";
-  const compatible = isCollaborator && params.get("compatibles") === "1";
   const [onlyOpen, setOnlyOpen] = useState(false);
   const projects = useResource(
     useCallback(
       (signal) =>
-        compatible && actor?.tipo === "colaboradora"
-          ? proyectosService.compatibles(actor.id, signal)
+        ownOnly
+          ? proyectosMock.listar(signal)
           : proyectosService.listar(signal),
-      [compatible, actor],
+      [ownOnly],
     ),
   );
   const filtered = (projects.data || []).filter(
@@ -126,14 +127,14 @@ export default function ProjectsPage({ ownOnly = false }) {
                 isOrganization
                   ? "/proyectos/nuevo"
                   : isCollaborator
-                    ? "/proyectos?compatibles=1"
+                    ? "/proyectos"
                     : "/registro"
               }
             >
               {isOrganization
                 ? "Publicar un proyecto"
                 : isCollaborator
-                  ? "Encontrar proyectos para mí"
+                  ? "Explorar proyectos"
                   : "Quiero ser parte"}{" "}
               <span aria-hidden="true">↗</span>
             </Link>
@@ -190,20 +191,14 @@ export default function ProjectsPage({ ownOnly = false }) {
             onChange={(e) => setOnlyOpen(e.target.checked)}
           />
           {actor?.tipo === "colaboradora" && (
-            <Check
-              label="Compatibles conmigo"
-              checked={compatible}
-              onChange={(e) =>
-                setParams((current) => {
-                  const next = new URLSearchParams(current);
-                  if (e.target.checked) next.set("compatibles", "1");
-                  else next.delete("compatibles");
-                  return next;
-                })
-              }
-            />
+            <Check label="Compatibles conmigo" checked={false} disabled />
           )}
         </div>
+        {isCollaborator && (
+          <Notice>
+            La búsqueda de proyectos compatibles estará disponible próximamente.
+          </Notice>
+        )}
         <Resource resource={projects}>
           <p className="result-count" aria-live="polite">
             {filtered.length} proyectos{" "}
@@ -230,7 +225,7 @@ export default function ProjectsPage({ ownOnly = false }) {
                 ) : undefined
               }
             >
-              {query || onlyOpen || compatible
+              {query || onlyOpen
                 ? "No hay coincidencias. Probá ajustar los filtros."
                 : ownOnly
                   ? "Publicá una idea e invitá a la comunidad a construirla."
