@@ -46,3 +46,7 @@ export const actualizarProyectoSchema = z.object({
 export const edicionProyectoHeadersSchema = z.object({
     "x-colectivo-id": z.uuid(),
 });
+
+export const proyectosColectivoParamsSchema = z.object({
+    colectivoId: z.uuid(),
+}).strict();

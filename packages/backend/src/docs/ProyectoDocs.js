@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
-import { proyectoSchema, actualizarProyectoSchema, edicionProyectoHeadersSchema } from "../schemas/ProyectoSchema.js";
+import { proyectoSchema, actualizarProyectoSchema, edicionProyectoHeadersSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
+import { colaboradorResponseSchema } from "../schemas/ColaboradorSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
 import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js";
 import { postulacionAceptadaResponseSchema } from "../schemas/PostulacionSchema.js";
@@ -106,6 +107,19 @@ registry.registerPath({
 
 registry.registerPath({
     method: "get",
+    path: "/api/colectivos/{colectivoId}/proyectos",
+    summary: "Lista los proyectos de un colectivo",
+    description: "Consulta por propietario. El ID selecciona un recurso; no acredita una identidad autenticada. Incluye proyectos cerrados y perfiles con aceptadas públicas, sin historial de hitos.",
+    request: { params: proyectosColectivoParamsSchema },
+    responses: {
+        200: { description: "Proyectos del colectivo, o un array vacío si no tiene proyectos", content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } } },
+        400: { description: "Identificador de colectivo inválido" },
+        404: { description: "Colectivo no encontrado" },
+    },
+});
+
+registry.registerPath({
+    method: "get",
     path: "/api/proyectos/compatibles",
     summary: "Busca proyectos abiertos con algún perfil compatible con las habilidades de un colaborador",
     request: { query: busquedaProyectoSchema },
@@ -125,7 +139,7 @@ registry.registerPath({
     summary: "Busca colaboradores que cumplan todas las habilidades requeridas de un perfil",
     request: { params: z.object({ id: z.string(), perfilId: z.string() }) },
     responses: {
-        200: { description: "Colaboradores compatibles con el perfil" },
+        200: { description: "Personas con todas las habilidades requeridas, independientemente de su aceptación de mensajería o de la apertura del proyecto", content: { "application/json": { schema: z.array(colaboradorResponseSchema) } } },
         404: { description: "Proyecto o perfil no encontrado" },
     },
 });

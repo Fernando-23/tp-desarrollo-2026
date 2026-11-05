@@ -1,5 +1,5 @@
 import express from "express";
-import { crearProyectoRoutes } from "./ProyectoRoutes.js";
+import { crearProyectoRoutes, crearProyectosColectivoRoutes } from "./ProyectoRoutes.js";
 import { crearColaboradorRoutes } from "./ColaboradorRoutes.js";
 import { crearHealthRoutes } from "./HealthRoutes.js";
 import { crearColectivoRoutes } from "./ColectivoRoutes.js";
@@ -20,6 +20,7 @@ export const crearRoutes = (services) => {
     router.use("/colaboradores/:personaId/proyectos/:proyectoId/participacion", crearParticipacionPersonaRoutes(services.postulacionService));
     router.use("/health", crearHealthRoutes());
     router.use("/colectivos", crearColectivoRoutes(services.colectivoService));
+    router.use("/colectivos/:colectivoId/proyectos", crearProyectosColectivoRoutes(services.proyectoService));
     router.use("/colectivos/:colectivoId/notificaciones", crearNotificacionRoutes(services.notificacionService));
     router.use("/colectivos/:colectivoId/postulaciones", crearPostulacionRoutes(services.postulacionService));
     router.use("/colectivos/:colectivoId/proyectos/:proyectoId/participantes", crearParticipantesProyectoRoutes(services.postulacionService));

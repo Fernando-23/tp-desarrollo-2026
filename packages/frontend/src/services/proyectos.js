@@ -1,6 +1,35 @@
 import { request } from "./http";
+import { validarPersonas } from "./colaboradores";
 
 export const proyectosService = {
+  listarPorColectivo: async (colectivoId, signal) => {
+    const proyectos = await request(
+      `/colectivos/${encodeURIComponent(colectivoId)}/proyectos`,
+      { signal },
+    );
+    if (
+      !Array.isArray(proyectos) ||
+      !proyectos.every(
+        (p) =>
+          p &&
+          typeof p.id === "string" &&
+          p.colectivoId === colectivoId &&
+          Array.isArray(p.perfiles) &&
+          p.perfiles.every((perfil) => perfil && typeof perfil.id === "string"),
+      )
+    )
+      throw new Error(
+        "El servidor no devolvió los proyectos del colectivo en un formato válido.",
+      );
+    return proyectos;
+  },
+  personasCompatibles: async (proyectoId, perfilId, signal) =>
+    validarPersonas(
+      await request(
+        `/proyectos/${encodeURIComponent(proyectoId)}/perfiles/${encodeURIComponent(perfilId)}/colaboradores-compatibles`,
+        { signal },
+      ),
+    ),
   actualizar: (id, body, colectivoId) =>
     request(`/proyectos/${encodeURIComponent(id)}`, {
       method: "PATCH",

@@ -121,5 +121,12 @@ export class ProyectoService {
         await this.postulacionRepository.cargarEnProyectos(proyectos);
         return proyectos;
     }
+
+    async obtenerPorColectivoConPostulaciones(colectivoId) {
+        await this.colectivoService.obtenerColectivoPorId(colectivoId);
+        const proyectos = await this.proyectoRepository.findByColectivoId(colectivoId);
+        await this.postulacionRepository.cargarEnProyectos(proyectos);
+        return proyectos;
+    }
     
 }
