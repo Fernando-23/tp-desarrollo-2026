@@ -12,6 +12,8 @@ const HOY_INICIO_DIA = () => {
     return hoy;
 };
 
+const enlaceProyectoSchema = z.string().trim().url().regex(/^https?:\/\//i, "Debe ser una URL HTTP(S)");
+
 export const proyectoSchema = z.object({
     titulo: z.string().min(3).openapi({ example: "Desarrollo App Solidaria" }),
     descripcion: z.string().min(10).openapi({ example: "Necesitamos una app para gestionar donaciones." }),
@@ -28,16 +30,16 @@ export const proyectoSchema = z.object({
             message: "La fecha límite debe ser posterior a la fecha actual",
         })
         .openapi({ example: "2026-12-31" }),
-    enlaceSistemaEnFuncionamiento: z.url().openapi({ example: "https://app-solidaria.org" }),
-    enlaceCodigoFuente: z.url().openapi({ example: "https://github.com/colectivo/app-solidaria" }),
+    enlaceSistemaEnFuncionamiento: enlaceProyectoSchema.nullable().optional().openapi({ description: "Opcional al crear; omitido o null indica sin enlace.", example: "https://app-solidaria.org" }),
+    enlaceCodigoFuente: enlaceProyectoSchema.nullable().optional().openapi({ description: "Opcional al crear; omitido o null indica sin enlace.", example: "https://github.com/colectivo/app-solidaria" }),
     perfiles: z.array(perfilSchema).optional(),
 }).strict();
 
 export const actualizarProyectoSchema = z.object({
     titulo: z.string().trim().min(3).optional(),
     descripcion: z.string().trim().min(10).optional(),
-    enlaceSistemaEnFuncionamiento: z.string().trim().url().regex(/^https?:\/\//i, "Debe ser una URL HTTP(S)").optional(),
-    enlaceCodigoFuente: z.string().trim().url().regex(/^https?:\/\//i, "Debe ser una URL HTTP(S)").optional(),
+    enlaceSistemaEnFuncionamiento: enlaceProyectoSchema.optional(),
+    enlaceCodigoFuente: enlaceProyectoSchema.optional(),
 }).strict().refine(datos => Object.values(datos).some(valor => valor !== undefined), {
     message: "Debe indicar al menos un dato del proyecto",
 });

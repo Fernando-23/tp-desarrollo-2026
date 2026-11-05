@@ -34,7 +34,7 @@ export default function ProjectEditForm({
   const changes = Object.fromEntries(
     Object.entries(form)
       .map(([campo, valor]) => [campo, valor.trim()])
-      .filter(([campo, valor]) => valor !== project[campo]),
+      .filter(([campo, valor]) => valor !== (project[campo] ?? "")),
   );
   const update = (campo) => (event) =>
     setForm({ ...form, [campo]: event.target.value });
@@ -83,8 +83,9 @@ export default function ProjectEditForm({
         </Field>
         <Field
           label={labels.enlaceCodigoFuente}
-          required
+          required={!!project.enlaceCodigoFuente}
           type="url"
+          pattern="https?://.+"
           hint="Usá una dirección http:// o https://."
           value={form.enlaceCodigoFuente}
           onChange={update("enlaceCodigoFuente")}
@@ -92,8 +93,9 @@ export default function ProjectEditForm({
         />
         <Field
           label={labels.enlaceSistemaEnFuncionamiento}
-          required
+          required={!!project.enlaceSistemaEnFuncionamiento}
           type="url"
+          pattern="https?://.+"
           hint="Usá una dirección http:// o https://."
           value={form.enlaceSistemaEnFuncionamiento}
           onChange={update("enlaceSistemaEnFuncionamiento")}

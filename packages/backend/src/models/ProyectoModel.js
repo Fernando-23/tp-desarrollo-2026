@@ -75,11 +75,11 @@ const proyectoSchema = new mongoose.Schema(
         default: null },
     enlaceSistemaEnFuncionamiento: { 
         type: String,
-        required: true,
+        default: null,
         trim: true },
     enlaceCodigoFuente: { 
         type: String,
-        required: true,
+        default: null,
         trim: true },
     colectivoId: { type: String,
         required: true,

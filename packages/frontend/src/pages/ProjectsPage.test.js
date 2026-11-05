@@ -233,26 +233,166 @@ test("cancela la lectura al desmontar la pantalla", async () => {
   expect(signal.aborted).toBe(true);
 });
 
-test("Mis proyectos conserva su servicio mock sin cambiar los consumidores pendientes", async () => {
+test("Mis proyectos consulta el endpoint del colectivo y conserva sus tarjetas y accesos de creación", async () => {
   useActor.mockReturnValue({
     actor: { id: "colectivo-real", tipo: "colectivo" },
     isOrganization: true,
     isCollaborator: false,
     canManageProject: (value) => value.colectivoId === "colectivo-real",
   });
-  const mock = jest
-    .spyOn(proyectosMock, "listar")
-    .mockResolvedValue([
-      project("propio"),
-      project("ajeno", { titulo: "Proyecto ajeno", colectivoId: "otro" }),
-    ]);
+  const mock = jest.spyOn(proyectosMock, "listar");
+  axios.request.mockResolvedValue(response([project("propio")]));
   showPage({ ownOnly: true }, "/mis-proyectos");
   expect(
     await screen.findByText("1 proyectos de tu colectivo"),
   ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Mapa solidario" })).toHaveAttribute(
+    "href",
+    "/proyectos/propio",
+  );
+  expect(
+    screen.getByText("2 perfiles · 2 participaciones"),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Crear proyecto/ })).toHaveAttribute(
+    "href",
+    "/proyectos/nuevo",
+  );
+  expect(axios.request).toHaveBeenCalledTimes(1);
+  expect(axios.request).toHaveBeenCalledWith(
+    expect.objectContaining({
+      url: "colectivos/colectivo-real/proyectos",
+      signal: expect.any(AbortSignal),
+    }),
+  );
+  expect(mock).not.toHaveBeenCalled();
+});
+
+const seleccionarColectivo = (id = "colectivo-real") =>
+  useActor.mockReturnValue({
+    actor: { id, tipo: "colectivo" },
+    isOrganization: true,
+    isCollaborator: false,
+    canManageProject: (value) => value.colectivoId === id,
+  });
+
+test("Mis proyectos filtra texto y búsqueda abierta sobre los resultados propios sin nuevas peticiones", async () => {
+  seleccionarColectivo();
+  axios.request.mockResolvedValue(
+    response([
+      project("propio"),
+      project("cerrado", { titulo: "Proyecto cerrado", estado: "CERRADO" }),
+    ]),
+  );
+  showPage({ ownOnly: true }, "/mis-proyectos");
+  await screen.findByText("2 proyectos de tu colectivo");
+  userEvent.type(
+    screen.getByRole("searchbox", { name: "Buscar proyectos" }),
+    "javascript",
+  );
+  expect(screen.getByText("2 proyectos de tu colectivo")).toBeInTheDocument();
+  userEvent.click(
+    screen.getByRole("checkbox", { name: "Con búsqueda abierta" }),
+  );
+  expect(screen.getByText("1 proyectos de tu colectivo")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Proyecto cerrado" })).toBeNull();
+  userEvent.type(screen.getByRole("searchbox"), " inexistente");
+  expect(
+    screen.getByText("No hay coincidencias. Probá ajustar los filtros."),
+  ).toBeInTheDocument();
+  expect(axios.request).toHaveBeenCalledTimes(1);
+});
+
+test("Mis proyectos muestra el vacío real conservando los enlaces de creación", async () => {
+  seleccionarColectivo();
+  axios.request.mockResolvedValue(response([]));
+  showPage({ ownOnly: true }, "/mis-proyectos");
+  expect(
+    await screen.findByText("0 proyectos de tu colectivo"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Crear mi primer proyecto" }),
+  ).toHaveAttribute("href", "/proyectos/nuevo");
+  expect(
+    screen.getByRole("link", { name: /\+ Crear proyecto/ }),
+  ).toHaveAttribute("href", "/proyectos/nuevo");
+});
+
+test.each([400, 404, 503])(
+  "Mis proyectos muestra el error HTTP %s y reintenta sin catálogo general ni mocks",
+  async (status) => {
+    seleccionarColectivo();
+    const mock = jest.spyOn(proyectosMock, "listar");
+    axios.request.mockResolvedValueOnce(
+      response(
+        { message: "No se pudieron consultar los proyectos del colectivo." },
+        status,
+      ),
+    );
+    showPage({ ownOnly: true }, "/mis-proyectos");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No se pudieron consultar los proyectos del colectivo.",
+    );
+    userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await screen.findByText("1 proyectos de tu colectivo");
+    expect(axios.request.mock.calls.map(([config]) => config.url)).toEqual([
+      "colectivos/colectivo-real/proyectos",
+      "colectivos/colectivo-real/proyectos",
+    ]);
+    expect(mock).not.toHaveBeenCalled();
+  },
+);
+
+test("Mis proyectos rechaza una respuesta que contiene proyectos de otro colectivo", async () => {
+  seleccionarColectivo();
+  axios.request.mockResolvedValue(
+    response([
+      project("ajeno", { colectivoId: "otro", titulo: "Proyecto ajeno" }),
+    ]),
+  );
+  showPage({ ownOnly: true }, "/mis-proyectos");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "proyectos del colectivo en un formato válido",
+  );
   expect(screen.queryByRole("link", { name: "Proyecto ajeno" })).toBeNull();
-  expect(mock).toHaveBeenCalledTimes(1);
-  expect(axios.request).not.toHaveBeenCalled();
+});
+
+test("cambiar de colectivo cancela la consulta y descarta la respuesta anterior de Mis proyectos", async () => {
+  seleccionarColectivo();
+  let completarPrimera;
+  axios.request.mockReturnValueOnce(
+    new Promise((resolve) => {
+      completarPrimera = resolve;
+    }),
+  );
+  const view = showPage({ ownOnly: true }, "/mis-proyectos");
+  await waitFor(() => expect(axios.request).toHaveBeenCalledTimes(1));
+  const primeraSignal = axios.request.mock.calls[0][0].signal;
+  seleccionarColectivo("otro-colectivo");
+  axios.request.mockResolvedValue(
+    response([
+      project("otro", {
+        colectivoId: "otro-colectivo",
+        titulo: "Proyecto del segundo colectivo",
+      }),
+    ]),
+  );
+  view.rerender(
+    <MemoryRouter
+      initialEntries={["/mis-proyectos"]}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
+      <ProjectsPage ownOnly />
+    </MemoryRouter>,
+  );
+  expect(
+    await screen.findByRole("link", { name: "Proyecto del segundo colectivo" }),
+  ).toBeInTheDocument();
+  expect(primeraSignal.aborted).toBe(true);
+  expect(axios.request).toHaveBeenLastCalledWith(
+    expect.objectContaining({ url: "colectivos/otro-colectivo/proyectos" }),
+  );
+  await act(async () => completarPrimera(response([project("anterior")])));
+  expect(screen.queryByRole("link", { name: "Mapa solidario" })).toBeNull();
 });
 
 test("el filtro compatible pendiente no cambia el catálogo real por datos mock", async () => {

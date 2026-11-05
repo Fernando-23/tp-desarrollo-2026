@@ -182,9 +182,15 @@ test.each(["/proyectos", "/mis-proyectos"])(
   "ofrece edición al propietario llegando desde %s",
   async (entry) => {
     seleccionarActor();
-    jest.spyOn(proyectosMock, "listar").mockResolvedValue([project()]);
+    const listadoMock = jest.spyOn(proyectosMock, "listar");
     axios.request.mockImplementation(({ url }) =>
-      Promise.resolve(response(url === "proyectos" ? [project()] : project())),
+      Promise.resolve(
+        response(
+          url === "proyectos" || url === "colectivos/colectivo-real/proyectos"
+            ? [project()]
+            : project(),
+        ),
+      ),
     );
     showPage(entry);
     userEvent.click(
@@ -198,6 +204,7 @@ test.each(["/proyectos", "/mis-proyectos"])(
     expect(
       screen.getByRole("button", { name: "Editar proyecto" }),
     ).toBeInTheDocument();
+    expect(listadoMock).not.toHaveBeenCalled();
   },
 );
 
@@ -549,4 +556,50 @@ test("el servicio codifica el ID y propaga la señal al cliente común", async (
   expect(axios.request).toHaveBeenCalledWith(
     expect.objectContaining({ url: "proyectos/un%2Fid%3Fespecial", signal }),
   );
+});
+
+test("un proyecto sin enlaces permite editar solo el título y agregar un enlace después", async () => {
+  seleccionarActor();
+  let value = project({
+    enlaceCodigoFuente: null,
+    enlaceSistemaEnFuncionamiento: null,
+  });
+  axios.request.mockImplementation(({ method, data }) => {
+    if (method === "PATCH") value = { ...value, ...data };
+    return Promise.resolve(response(value));
+  });
+  showPage();
+  userEvent.click(
+    await screen.findByRole("button", { name: "Editar proyecto" }),
+  );
+  let form = screen.getByRole("form", { name: "Editar proyecto" });
+  expect(
+    within(form).getByRole("button", { name: "Guardar cambios" }),
+  ).toBeDisabled();
+  expect(
+    within(form).getByLabelText(/Enlace al código fuente/),
+  ).not.toBeRequired();
+  expect(within(form).getByLabelText(/Enlace al sistema/)).not.toBeRequired();
+  userEvent.clear(within(form).getByLabelText(/Título/));
+  userEvent.type(within(form).getByLabelText(/Título/), "Título sin enlaces");
+  userEvent.click(
+    within(form).getByRole("button", { name: "Guardar cambios" }),
+  );
+  await screen.findByRole("heading", { level: 1, name: "Título sin enlaces" });
+  expect(
+    axios.request.mock.calls.find(([config]) => config.method === "PATCH")[0]
+      .data,
+  ).toEqual({ titulo: "Título sin enlaces" });
+  userEvent.click(screen.getByRole("button", { name: "Editar proyecto" }));
+  form = screen.getByRole("form", { name: "Editar proyecto" });
+  userEvent.type(
+    within(form).getByLabelText(/Enlace al código fuente/),
+    "https://example.com/nuevo",
+  );
+  userEvent.click(
+    within(form).getByRole("button", { name: "Guardar cambios" }),
+  );
+  expect(
+    await screen.findByRole("link", { name: /Repositorio de código/ }),
+  ).toHaveAttribute("href", "https://example.com/nuevo");
 });

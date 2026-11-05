@@ -2,6 +2,19 @@ import { request } from "./http";
 import { validarPersonas } from "./colaboradores";
 
 export const proyectosService = {
+  crear: async (body) => {
+    const proyecto = await request("/proyectos", { method: "POST", body });
+    if (
+      !proyecto ||
+      typeof proyecto.id !== "string" ||
+      proyecto.colectivoId !== body.colectivoId ||
+      !Array.isArray(proyecto.perfiles)
+    )
+      throw new Error(
+        "El servidor no devolvió el proyecto creado en un formato válido. Consultá Mis proyectos antes de volver a publicar.",
+      );
+    return proyecto;
+  },
   listarPorColectivo: async (colectivoId, signal) => {
     const proyectos = await request(
       `/colectivos/${encodeURIComponent(colectivoId)}/proyectos`,

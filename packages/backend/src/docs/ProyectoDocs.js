@@ -18,8 +18,8 @@ const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
     fechaCierre: fechaDoc.nullable(),
     busquedaAbierta: z.boolean().openapi({ description: "Configuración de apertura. La búsqueda efectiva requiere además proyecto no cerrado y fecha de vencimiento no alcanzada." }),
     busquedaAbiertaHasta: fechaDoc.nullable().openapi({ description: "Vencimiento de búsqueda; null indica sin vencimiento." }),
-    enlaceSistemaEnFuncionamiento: z.url(),
-    enlaceCodigoFuente: z.url(),
+    enlaceSistemaEnFuncionamiento: z.url().nullable(),
+    enlaceCodigoFuente: z.url().nullable(),
     colectivo: z.string(),
     colectivoId: z.string().openapi({ description: "Identificador del colectivo propietario del proyecto." }),
     perfiles: z.array(perfilSchema.required({ limiteColaboraciones: true }).extend({
@@ -61,11 +61,15 @@ registry.registerPath({
     method: "post",
     path: "/api/proyectos",
     summary: "Crea un nuevo proyecto",
+    description: "Asocia el proyecto al colectivo indicado en el body, que debe existir. Sin AUTH este ID declarado no acredita identidad. Ambos enlaces son opcionales: omitidos o null se guardan como null; si se informan deben ser HTTP(S). Admite perfiles omitidos o []. Proyecto y perfiles se guardan juntos; IDs, estado y fecha de publicación los genera el servidor.",
     request: { body: { content: { "application/json": { schema: proyectoSchemaDoc } } } },
     responses: { 201: {
         description: "Proyecto creado. Si se omiten los campos nuevos, búsqueda abierta sin vencimiento y perfiles sin límite.",
         content: { "application/json": { schema: proyectoRespuestaDoc } },
-    } },
+    },
+        400: { description: "Datos del proyecto, enlaces o perfiles inválidos" },
+        404: { description: "Colectivo o habilidad inexistente" },
+    },
 });
 
 registry.registerPath({
