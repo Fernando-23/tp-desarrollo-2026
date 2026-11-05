@@ -1,6 +1,12 @@
 import { request } from "./http";
 
 export const proyectosService = {
+  actualizar: (id, body, colectivoId) =>
+    request(`/proyectos/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "X-Colectivo-Id": colectivoId },
+      body,
+    }),
   obtener: async (id, signal) => {
     const proyecto = await request(`/proyectos/${encodeURIComponent(id)}`, {
       signal,

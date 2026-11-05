@@ -23,6 +23,38 @@ const datosValidos = (overrides = {}) => ({
 })
 
 describe("Proyecto", () => {
+  describe("actualizarDatosGenerales", () => {
+    it("actualiza únicamente los datos indicados y conserva relaciones, fechas y avance", () => {
+      const proyecto = new Proyecto(datosValidos())
+      proyecto.agregarHito(new Hito({ proyecto, descripcion: "Primera entrega", porcentajeConcrecion: 25 }))
+      proyecto.cerrar()
+      const anterior = { ...proyecto }
+      const cambios = proyecto.actualizarDatosGenerales({ titulo: "  Nuevo título  ", enlaceCodigoFuente: " https://example.org/nuevo " })
+      expect(cambios).toEqual({ titulo: "Nuevo título", enlaceCodigoFuente: "https://example.org/nuevo" })
+      expect(proyecto).toMatchObject({ ...anterior, ...cambios })
+      expect(proyecto.hitos).toBe(anterior.hitos)
+      expect(proyecto.perfiles).toBe(anterior.perfiles)
+      expect(proyecto.obtenerPorcentajeAvance()).toBe(25)
+    })
+
+    it.each([
+      {}, { titulo: "  " }, { titulo: "ab" }, { descripcion: "Corta" },
+      { titulo: null }, { enlaceCodigoFuente: "javascript:alert(1)" },
+      { enlaceSistemaEnFuncionamiento: "ftp://example.org" }, { enlaceCodigoFuente: null },
+    ])("rechaza cambios inválidos sin modificar datos: %p", datos => {
+      const proyecto = new Proyecto(datosValidos())
+      const anterior = { ...proyecto }
+      expect(() => proyecto.actualizarDatosGenerales(datos)).toThrow(DomainError)
+      expect(proyecto).toMatchObject(anterior)
+    })
+
+    it("no aplica el título si otro campo es inválido", () => {
+      const proyecto = new Proyecto(datosValidos())
+      expect(() => proyecto.actualizarDatosGenerales({ titulo: "Otro título", enlaceCodigoFuente: "no es una URL" })).toThrow(DomainError)
+      expect(proyecto.titulo).toBe("Desarrollo Web")
+    })
+  })
+
   describe("validaciones de creación", () => {
     it("lanza DomainError si falta el título", () => {
       expect(() => new Proyecto(datosValidos({ titulo: undefined }))).toThrow(ProyectoMissingFieldError)

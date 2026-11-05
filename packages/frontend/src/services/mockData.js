@@ -10,7 +10,7 @@ export const habilidades = [
 
 export const colectivos = [
   {
-    id: "colectivo-sur",
+    id: "5c3b85e1-4014-4e36-a67f-1cc557ce5a0b",
     nombre: "Colectivo Sur",
     descripcion:
       "Conectamos tecnología y solidaridad para acompañar a los barrios y sus organizaciones.",
@@ -103,8 +103,8 @@ function perfil(id, nombre, descripcion, requeridas, opcionales = []) {
 
 export const proyectos = [
   {
-    id: "red-solidaria",
-    colectivoId: "colectivo-sur",
+    id: "c1793772-7ed7-4338-b898-7c9af62c74f3",
+    colectivoId: "5c3b85e1-4014-4e36-a67f-1cc557ce5a0b",
     titulo: "Red solidaria del barrio",
     descripcion:
       "Una plataforma para conectar comedores, donantes y personas voluntarias. Queremos que cada aporte llegue a quienes más lo necesitan.",
@@ -179,28 +179,6 @@ export const proyectos = [
       ),
     ],
   },
-  {
-    id: "biblioteca-barrial",
-    colectivoId: "colectivo-sur",
-    titulo: "Biblioteca en comunidad",
-    descripcion:
-      "Digitalizamos el catálogo de una biblioteca popular para que más vecinos puedan descubrir libros y participar de sus actividades.",
-    estado: "CERRADO",
-    busquedaAbierta: false,
-    porcentajeAvance: 100,
-    hitos: [
-      "Digitalizamos más de quinientos libros.",
-      "Entregamos el catálogo y capacitamos al equipo de la biblioteca.",
-    ],
-    perfiles: [
-      perfil(
-        "biblioteca-diseno",
-        "Diseño del catálogo",
-        "Diseñar una experiencia de búsqueda sencilla para todas las edades.",
-        ["diseno_ux"],
-      ),
-    ],
-  },
 ].map((p) => ({
   estado: "PUBLICADO",
   busquedaAbierta: true,
@@ -223,17 +201,9 @@ export const postulaciones = [
     false,
   ],
   [
-    "postulacion-9",
-    "persona-ada",
-    "biblioteca-barrial",
-    "biblioteca-diseno",
-    "RECHAZADA",
-    false,
-  ],
-  [
     "postulacion-1",
     "persona-ada",
-    "red-solidaria",
+    "c1793772-7ed7-4338-b898-7c9af62c74f3",
     "red-frontend",
     "ACEPTADA",
     false,
@@ -249,7 +219,7 @@ export const postulaciones = [
   [
     "postulacion-3",
     "persona-bruno",
-    "red-solidaria",
+    "c1793772-7ed7-4338-b898-7c9af62c74f3",
     "red-frontend",
     "PENDIENTE",
     false,
@@ -257,7 +227,7 @@ export const postulaciones = [
   [
     "postulacion-4",
     "persona-camila",
-    "red-solidaria",
+    "c1793772-7ed7-4338-b898-7c9af62c74f3",
     "red-diseno",
     "ACEPTADA",
     true,
@@ -265,17 +235,9 @@ export const postulaciones = [
   [
     "postulacion-5",
     "persona-diego",
-    "red-solidaria",
+    "c1793772-7ed7-4338-b898-7c9af62c74f3",
     "red-frontend",
     "RECHAZADA",
-    false,
-  ],
-  [
-    "postulacion-6",
-    "persona-bruno",
-    "biblioteca-barrial",
-    "biblioteca-diseno",
-    "BAJA",
     false,
   ],
   [
@@ -302,9 +264,9 @@ export const postulaciones = [
 export const mensajes = [
   {
     id: "mensaje-1",
-    colectivoId: "colectivo-sur",
+    colectivoId: "5c3b85e1-4014-4e36-a67f-1cc557ce5a0b",
     personaId: "persona-ada",
-    proyectoId: "red-solidaria",
+    proyectoId: "c1793772-7ed7-4338-b898-7c9af62c74f3",
     perfilId: "red-frontend",
     fecha: "2026-10-25T14:30:00Z",
     contenido:
@@ -322,9 +284,9 @@ export const mensajes = [
   },
   {
     id: "mensaje-3",
-    colectivoId: "colectivo-sur",
+    colectivoId: "5c3b85e1-4014-4e36-a67f-1cc557ce5a0b",
     personaId: "persona-bruno",
-    proyectoId: "red-solidaria",
+    proyectoId: "c1793772-7ed7-4338-b898-7c9af62c74f3",
     perfilId: "red-frontend",
     fecha: "2026-10-27T16:00:00Z",
     contenido:

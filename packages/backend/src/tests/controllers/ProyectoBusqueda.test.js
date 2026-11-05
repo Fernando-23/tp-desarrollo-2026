@@ -36,9 +36,11 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         documentos = new Map();
         model = {
             updateOne: jest.fn(async ({ _id }, { $set }) => {
-                const doc = new ProyectoModel({ _id, ...$set });
+                const existente = documentos.get(_id);
+                const doc = new ProyectoModel({ ...existente, _id, ...$set });
                 await doc.validate();
                 documentos.set(_id, copiar(doc.toObject()));
+                return { matchedCount: existente ? 1 : 0 };
             }),
             findById: id => ({ lean: async () => copiar(documentos.get(id) ?? null) }),
             find: () => ({ lean: async () => copiar([...documentos.values()]) }),
@@ -64,6 +66,62 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         await controller.crear({ body: datos }, res);
         return res;
     };
+
+    const editar = async (controller, id, body, colectivoId) => {
+        const res = respuesta();
+        await controller.actualizar({ params: { id }, headers: { 'x-colectivo-id': colectivoId }, body }, res);
+        return res;
+    };
+
+    test('PATCH persiste solo los campos suministrados y conserva hitos, perfiles, propiedad, fechas y cierre', async () => {
+        const creado = await crear(proyectoController, datosProyecto);
+        const id = creado.body.id;
+        documentos.get(id).hitos = [{ _id: 'hito-existente', fecha: new Date('2026-01-01'), descripcion: 'Primera entrega', porcentajeConcrecion: 40 }];
+        await proyectoController.cerrar({ params: { id } }, respuesta());
+        documentos.get(id).fechaLimite = new Date('2020-01-01');
+        const anterior = copiar(documentos.get(id));
+        model.updateOne.mockClear();
+        const cambios = {
+            titulo: 'Título actualizado', descripcion: 'Una descripción actualizada del proyecto',
+            enlaceCodigoFuente: 'https://example.org/codigo', enlaceSistemaEnFuncionamiento: 'https://example.org/sistema',
+        };
+        const actualizado = await editar(proyectoController, id, { ...cambios, titulo: '  Título actualizado  ' }, datosProyecto.colectivoId);
+        expect(actualizado.status).toHaveBeenCalledWith(200);
+        expect(actualizado.body).toMatchObject({ ...cambios, estado: 'CERRADO', porcentajeAvance: 40 });
+        expect(actualizado.body.hitos).toHaveLength(1);
+        expect(model.updateOne).toHaveBeenCalledWith({ _id: id }, { $set: cambios });
+        expect(documentos.get(id)).toEqual({ ...anterior, ...cambios });
+
+        await editar(proyectoController, id, { descripcion: 'Solo cambia la descripción' }, datosProyecto.colectivoId);
+        expect(model.updateOne).toHaveBeenLastCalledWith({ _id: id }, { $set: { descripcion: 'Solo cambia la descripción' } });
+        const consultado = respuesta();
+        await proyectoController.obtenerPorId({ params: { id } }, consultado);
+        expect(consultado.body).toMatchObject({ ...cambios, descripcion: 'Solo cambia la descripción', porcentajeAvance: 40 });
+    });
+
+    test.each([
+        {}, { titulo: ' ' }, { titulo: 'ab' }, { descripcion: 'Corta' }, { titulo: null },
+        { enlaceCodigoFuente: 'javascript:alert(1)' }, { enlaceSistemaEnFuncionamiento: 'ftp://example.org' },
+        { id: 'otro' }, { colectivoId: 'otro' }, { estado: 'CERRADO' }, { hitos: [] },
+        { perfiles: [] }, { fechaLimite: '2030-01-01' }, { busquedaAbierta: false },
+    ])('PATCH rechaza body vacío, inválido o fuera de alcance sin guardar: %p', async body => {
+        const creado = await crear(proyectoController, datosProyecto);
+        const anterior = copiar(documentos.get(creado.body.id));
+        model.updateOne.mockClear();
+        await expect(editar(proyectoController, creado.body.id, body, datosProyecto.colectivoId)).rejects.toMatchObject({ statusCode: 400 });
+        expect(model.updateOne).not.toHaveBeenCalled();
+        expect(documentos.get(creado.body.id)).toEqual(anterior);
+    });
+
+    test('PATCH comprueba el contexto de colectivo y la existencia del proyecto', async () => {
+        const creado = await crear(proyectoController, datosProyecto);
+        model.updateOne.mockClear();
+        await expect(editar(proyectoController, creado.body.id, { titulo: 'Otro título' }, undefined)).rejects.toMatchObject({ statusCode: 400 });
+        await expect(editar(proyectoController, creado.body.id, { titulo: 'Otro título' }, 'no-uuid')).rejects.toMatchObject({ statusCode: 400 });
+        await expect(editar(proyectoController, creado.body.id, { titulo: 'Otro título' }, '00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({ statusCode: 403 });
+        await expect(editar(proyectoController, 'inexistente', { titulo: 'Otro título' }, datosProyecto.colectivoId)).rejects.toMatchObject({ statusCode: 404 });
+        expect(model.updateOne).not.toHaveBeenCalled();
+    });
 
     test('devuelve nombre e ID del colectivo en alta, listado, detalle y cierre', async () => {
         const creado = await crear(proyectoController, datosProyecto);
@@ -253,6 +311,11 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         expect(schemas.HitoRespuesta.properties).not.toHaveProperty('proyecto');
         expect(swagger.paths['/api/proyectos/{id}'].get.responses['200'].content['application/json'].schema.$ref)
             .toBe('#/components/schemas/ProyectoDetalleRespuesta');
+        expect(Object.keys(schemas.ProyectoActualizacion.properties).sort()).toEqual(['descripcion', 'enlaceCodigoFuente', 'enlaceSistemaEnFuncionamiento', 'titulo']);
+        expect(schemas.ProyectoActualizacion.additionalProperties).toBe(false);
+        const patch = swagger.paths['/api/proyectos/{id}'].patch;
+        expect(patch.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/ProyectoDetalleRespuesta');
+        expect(patch.parameters).toContainEqual(expect.objectContaining({ in: 'header', name: 'x-colectivo-id', required: true }));
         expect(schemas.Perfil.required).toContain('limiteColaboraciones');
         expect(schemas.PerfilActualizacion.required ?? []).not.toContain('limiteColaboraciones');
     });

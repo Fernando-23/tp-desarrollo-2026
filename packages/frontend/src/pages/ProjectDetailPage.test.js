@@ -1,6 +1,13 @@
 import React from "react";
 import axios from "axios";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
@@ -81,6 +88,7 @@ const showPage = (entry = "/proyectos/proyecto-real") =>
     >
       <Routes>
         <Route path="/proyectos" element={<ProjectsPage />} />
+        <Route path="/mis-proyectos" element={<ProjectsPage ownOnly />} />
         <Route path="/proyectos/:id" element={<ProjectDetailPage />} />
         <Route path="/proyectos/:id/avance" element={<ProjectDetailPage />} />
       </Routes>
@@ -99,7 +107,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 test.each([null, "colectivo", "colaboradora"])(
-  "muestra el detalle público de solo lectura para %p sin consultar ni modificar el mock",
+  "muestra el detalle público para %p y ofrece edición solo al propietario sin modificar el mock",
   async (tipo) => {
     useActor.mockReturnValue({
       actor: tipo ? { tipo, id: "colectivo-real" } : null,
@@ -136,7 +144,11 @@ test.each([null, "colectivo", "colaboradora"])(
     expect(
       screen.queryByRole("link", { name: /perfil de participante/i }),
     ).toBeNull();
-    expect(screen.queryByRole("button")).toBeNull();
+    if (tipo === "colectivo")
+      expect(
+        screen.getByRole("button", { name: "Editar proyecto" }),
+      ).toBeInTheDocument();
+    else expect(screen.queryByRole("button")).toBeNull();
     expect(
       screen.queryByRole("link", {
         name: /postular|postulaciones|compatibles/i,
@@ -155,6 +167,210 @@ test.each([null, "colectivo", "colaboradora"])(
     spies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
   },
 );
+
+const seleccionarActor = (tipo = "colectivo", id = "colectivo-real") => {
+  useActor.mockReturnValue({
+    actor: { tipo, id },
+    isOrganization: tipo === "colectivo",
+    isCollaborator: tipo === "colaboradora",
+    canManageProject: (value) =>
+      tipo === "colectivo" && value.colectivoId === id,
+  });
+};
+
+test.each(["/proyectos", "/mis-proyectos"])(
+  "ofrece edición al propietario llegando desde %s",
+  async (entry) => {
+    seleccionarActor();
+    jest.spyOn(proyectosMock, "listar").mockResolvedValue([project()]);
+    axios.request.mockImplementation(({ url }) =>
+      Promise.resolve(response(url === "proyectos" ? [project()] : project())),
+    );
+    showPage(entry);
+    userEvent.click(
+      await screen.findByRole("link", { name: "Mapa solidario" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Editar proyecto" }),
+    ).toBeInTheDocument();
+    userEvent.click(screen.getByRole("link", { name: "Avance y resultados" }));
+    expect(await screen.findByText("40% completado")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Editar proyecto" }),
+    ).toBeInTheDocument();
+  },
+);
+
+test.each([
+  ["colectivo", "otro-colectivo"],
+  ["colaboradora", "colectivo-real"],
+])("no ofrece edición para el actor %s/%s", async (tipo, id) => {
+  seleccionarActor(tipo, id);
+  showPage();
+  await screen.findByRole("heading", { level: 1, name: "Mapa solidario" });
+  expect(screen.queryByRole("button", { name: "Editar proyecto" })).toBeNull();
+});
+
+test("guarda solo los campos cambiados por HTTP y recarga el detalle conservando el avance", async () => {
+  seleccionarActor();
+  let value = project();
+  axios.request.mockImplementation(({ method, data }) => {
+    if (method === "PATCH") value = { ...value, ...data };
+    return Promise.resolve(response(value));
+  });
+  showPage();
+  userEvent.click(
+    await screen.findByRole("button", { name: "Editar proyecto" }),
+  );
+  const form = screen.getByRole("form", { name: "Editar proyecto" });
+  expect(within(form).getByLabelText(/Descripción/)).toHaveValue(
+    value.descripcion,
+  );
+  expect(within(form).getByLabelText(/Enlace al sistema/)).toHaveValue(
+    value.enlaceSistemaEnFuncionamiento,
+  );
+  const title = within(form).getByLabelText(/Título/);
+  userEvent.clear(title);
+  userEvent.type(title, "Mapa actualizado");
+  const link = within(form).getByLabelText(/Enlace al código fuente/);
+  userEvent.clear(link);
+  userEvent.type(link, "https://example.org/nuevo");
+  userEvent.click(
+    within(form).getByRole("button", { name: "Guardar cambios" }),
+  );
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Mapa actualizado" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Proyecto actualizado.")).toBeInTheDocument();
+  expect(screen.queryByRole("form")).toBeNull();
+  expect(axios.request).toHaveBeenCalledWith({
+    url: "proyectos/proyecto-real",
+    method: "PATCH",
+    data: {
+      titulo: "Mapa actualizado",
+      enlaceCodigoFuente: "https://example.org/nuevo",
+    },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Colectivo-Id": "colectivo-real",
+    },
+  });
+  expect(axios.request).toHaveBeenCalledTimes(3);
+  expect(
+    screen.getByRole("link", { name: /Repositorio de código/ }),
+  ).toHaveAttribute("href", "https://example.org/nuevo");
+  userEvent.click(screen.getByRole("link", { name: "Avance y resultados" }));
+  expect(await screen.findByText("40% completado")).toBeInTheDocument();
+  expect(screen.getByText("Primera entrega")).toBeInTheDocument();
+});
+
+test("cancelar descarta el borrador sin escrituras y no permite guardar sin cambios", async () => {
+  seleccionarActor();
+  showPage();
+  userEvent.click(
+    await screen.findByRole("button", { name: "Editar proyecto" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Guardar cambios" }),
+  ).toBeDisabled();
+  userEvent.type(screen.getByLabelText(/Título/), " borrador");
+  userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(screen.queryByRole("form")).toBeNull();
+  userEvent.click(screen.getByRole("button", { name: "Editar proyecto" }));
+  expect(screen.getByLabelText(/Título/)).toHaveValue("Mapa solidario");
+  expect(axios.request).toHaveBeenCalledTimes(1);
+});
+
+test("mantiene el borrador y muestra errores por campo del backend", async () => {
+  seleccionarActor();
+  axios.request.mockImplementation(({ method }) =>
+    method === "PATCH"
+      ? Promise.reject({
+          response: {
+            status: 400,
+            data: {
+              message: "Datos inválidos",
+              errores: [
+                {
+                  campo: "titulo",
+                  mensaje: "El título debe tener al menos 3 caracteres",
+                },
+              ],
+            },
+          },
+        })
+      : Promise.resolve(response(project())),
+  );
+  showPage();
+  userEvent.click(
+    await screen.findByRole("button", { name: "Editar proyecto" }),
+  );
+  fireEvent.change(screen.getByLabelText(/Título/), {
+    target: { value: "ab" },
+  });
+  fireEvent.submit(screen.getByRole("form"));
+  expect(await screen.findByText("Datos inválidos")).toBeInTheDocument();
+  expect(
+    screen.getByText("Título: El título debe tener al menos 3 caracteres"),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText(/Título/)).toHaveValue("ab");
+  expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Mapa solidario" }),
+  ).toBeInTheDocument();
+});
+
+test("evita doble envío y no actualiza otra vista si el guardado termina después de navegar", async () => {
+  seleccionarActor();
+  let resolve;
+  axios.request.mockImplementation(({ method }) =>
+    method === "PATCH"
+      ? new Promise((done) => {
+          resolve = done;
+        })
+      : Promise.resolve(response(project())),
+  );
+  const view = showPage();
+  userEvent.click(
+    await screen.findByRole("button", { name: "Editar proyecto" }),
+  );
+  userEvent.type(screen.getByLabelText(/Título/), " nuevo");
+  const button = screen.getByRole("button", { name: "Guardar cambios" });
+  userEvent.click(button);
+  userEvent.click(button);
+  expect(screen.getByRole("button", { name: "Guardando…" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+  expect(
+    axios.request.mock.calls.filter(([config]) => config.method === "PATCH"),
+  ).toHaveLength(1);
+  view.unmount();
+  axios.request.mockResolvedValue(
+    response(project({ id: "otro", titulo: "Otro proyecto" })),
+  );
+  showPage("/proyectos/otro");
+  await screen.findByRole("heading", { level: 1, name: "Otro proyecto" });
+  const calls = axios.request.mock.calls.length;
+  await act(async () => resolve(response(project({ titulo: "Mapa nuevo" }))));
+  expect(screen.queryByText("Proyecto actualizado.")).toBeNull();
+  expect(axios.request).toHaveBeenCalledTimes(calls);
+});
+
+test("el servicio de actualización codifica el ID y envía el contexto de colectivo", async () => {
+  await proyectosService.actualizar(
+    "un/id",
+    { titulo: "Otro título" },
+    "colectivo-real",
+  );
+  expect(axios.request).toHaveBeenCalledWith(
+    expect.objectContaining({
+      url: "proyectos/un%2Fid",
+      method: "PATCH",
+      data: { titulo: "Otro título" },
+      headers: expect.objectContaining({ "X-Colectivo-Id": "colectivo-real" }),
+    }),
+  );
+});
 
 test("navega desde el catálogo real al detalle, avance y vuelta sin inventar datos", async () => {
   axios.request.mockImplementation(({ url }) =>

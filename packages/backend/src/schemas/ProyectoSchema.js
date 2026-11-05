@@ -32,3 +32,17 @@ export const proyectoSchema = z.object({
     enlaceCodigoFuente: z.url().openapi({ example: "https://github.com/colectivo/app-solidaria" }),
     perfiles: z.array(perfilSchema).optional(),
 }).strict();
+
+export const actualizarProyectoSchema = z.object({
+    titulo: z.string().trim().min(3).optional(),
+    descripcion: z.string().trim().min(10).optional(),
+    enlaceSistemaEnFuncionamiento: z.string().trim().url().regex(/^https?:\/\//i, "Debe ser una URL HTTP(S)").optional(),
+    enlaceCodigoFuente: z.string().trim().url().regex(/^https?:\/\//i, "Debe ser una URL HTTP(S)").optional(),
+}).strict().refine(datos => Object.values(datos).some(valor => valor !== undefined), {
+    message: "Debe indicar al menos un dato del proyecto",
+});
+
+// Contexto de prueba hasta integrar la identidad autenticada de AUTH.
+export const edicionProyectoHeadersSchema = z.object({
+    "x-colectivo-id": z.uuid(),
+});

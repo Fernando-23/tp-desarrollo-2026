@@ -1,4 +1,4 @@
-import { proyectoSchema } from "../schemas/ProyectoSchema.js";
+import { proyectoSchema, actualizarProyectoSchema, edicionProyectoHeadersSchema } from "../schemas/ProyectoSchema.js";
 import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js"
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js"
@@ -20,6 +20,16 @@ export class ProyectoController {
     cerrar = async (req, res) => {
         const proyecto = await this.proyectoService.cerrarProyecto(req.params.id);
         res.status(200).json(ProyectoMapper.toDto(proyecto));
+    };
+
+    actualizar = async (req, res) => {
+        const headers = edicionProyectoHeadersSchema.safeParse({ "x-colectivo-id": req.headers?.["x-colectivo-id"] });
+        if (!headers.success) throw new ValidationError(headers.error.issues);
+        const validacion = actualizarProyectoSchema.safeParse(req.body);
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
+
+        const proyecto = await this.proyectoService.actualizarProyecto(req.params.id, validacion.data, headers.data["x-colectivo-id"]);
+        res.status(200).json(ProyectoMapper.toDetalleDto(proyecto));
     };
 
     obtenerTodos = async (req, res) => {

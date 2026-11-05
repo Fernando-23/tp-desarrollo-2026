@@ -30,6 +30,11 @@ export class ProyectoRepository {
         return doc ? this._aDominio(doc) : null;
     }
 
+    async actualizarDatosGenerales(id, cambios) {
+        const resultado = await this.model.updateOne({ _id: id }, { $set: cambios });
+        return resultado.matchedCount > 0;
+    }
+
     async findAll() {
         const docs = await this.model.find().lean();
         return Promise.all(docs.map(doc => this._aDominio(doc)));

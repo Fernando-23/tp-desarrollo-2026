@@ -1,11 +1,14 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
 import { useResource } from "../hooks/useResource";
+import { useActor } from "../hooks/useActor";
+import ProjectEditForm from "../components/ProjectEditForm";
 import {
   Badge,
   Empty,
+  Notice,
   ExternalLink,
   PageHeader,
   Resource,
@@ -64,6 +67,9 @@ RoleCard.propTypes = { profile: PropTypes.object.isRequired };
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
+  const { actor, canManageProject } = useActor();
+  const [editing, setEditing] = useState(null);
+  const [savedProjectId, setSavedProjectId] = useState(null);
   const location = useLocation();
   const advance = location.pathname.endsWith("/avance");
   const resource = useResource(
@@ -75,6 +81,9 @@ export default function ProjectDetailPage() {
       <Link to="/proyectos" className="back-link">
         ← Explorar proyectos
       </Link>
+      {savedProjectId === id && (
+        <Notice kind="success">Proyecto actualizado.</Notice>
+      )}
       <Resource resource={resource}>
         {project && (
           <>
@@ -107,6 +116,19 @@ export default function ProjectDetailPage() {
                 Avance y resultados
               </Link>
             </nav>
+            {canManageProject(project) && editing === project.id && (
+              <ProjectEditForm
+                key={`${project.id}:${actor.id}`}
+                project={project}
+                colectivoId={actor.id}
+                onCancel={() => setEditing(null)}
+                onSaved={() => {
+                  setEditing(null);
+                  setSavedProjectId(project.id);
+                  resource.reload();
+                }}
+              />
+            )}
             <div className="detail-grid">
               <div>
                 {advance ? (
@@ -201,6 +223,17 @@ export default function ProjectDetailPage() {
                 <ExternalLink href={project.enlaceSistemaEnFuncionamiento}>
                   Sistema en producción
                 </ExternalLink>
+                {canManageProject(project) && editing !== project.id && (
+                  <button
+                    className="button secondary"
+                    onClick={() => {
+                      setSavedProjectId(null);
+                      setEditing(project.id);
+                    }}
+                  >
+                    Editar proyecto
+                  </button>
+                )}
               </aside>
             </div>
           </>
