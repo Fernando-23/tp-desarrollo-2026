@@ -44,6 +44,13 @@ export class PostulacionService {
         return await this.postulacionRepository.save(postulacion);
     }
 
+    async darDeBajaPostulacion(colectivoId, postulacionId) {
+        const postulacion = await this._obtenerParaRevision(colectivoId, postulacionId);
+        postulacion.darDeBaja(OrigenBaja.COLECTIVO);
+        const [guardada] = await this.postulacionRepository.guardarBajas([postulacion]);
+        return guardada;
+    }
+
     async desanotarDelProyecto(colectivoId, proyectoId, personaId) {
         await this.colectivoService.obtenerColectivoPorId(colectivoId);
         const proyecto = await this.proyectoRepository.findById(proyectoId);

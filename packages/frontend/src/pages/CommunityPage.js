@@ -78,6 +78,10 @@ export default function CommunityPage() {
         .includes(query.toLowerCase()) &&
       (!skill || p.habilidades.some((h) => h.codigo === skill)),
   );
+  const detailParams = new URLSearchParams();
+  if (projectId) detailParams.set("proyecto", projectId);
+  if (profileId) detailParams.set("perfil", profileId);
+  const detailSearch = detailParams.toString();
   return (
     <>
       <PageHeader title="Personas que hacen la diferencia.">
@@ -164,14 +168,6 @@ export default function CommunityPage() {
           </Resource>
         </details>
       )}
-      {isOrganization && (
-        <Notice>
-          <button className="button secondary" disabled>
-            Invitar a colaborar
-          </button>{" "}
-          Las invitaciones a colaborar estarán disponibles próximamente.
-        </Notice>
-      )}
       <Resource resource={listing}>
         <p className="result-count" aria-live="polite">
           {filtered.length} personas{" "}
@@ -187,7 +183,9 @@ export default function CommunityPage() {
                   {personName(person).slice(0, 2).toUpperCase()}
                 </span>
                 <h2>
-                  <Link to={`/comunidad/${encodeURIComponent(person.id)}`}>
+                  <Link
+                    to={`/comunidad/${encodeURIComponent(person.id)}${detailSearch ? `?${detailSearch}` : ""}`}
+                  >
                     {personName(person)}
                   </Link>
                 </h2>

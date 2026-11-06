@@ -1,6 +1,11 @@
 import React, { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { postulacionesService, proyectosService } from "../services/api";
+import {
+  postulacionesService as postulacionesMock,
+  proyectosService as proyectosMock,
+} from "../services/api";
+import { postulacionesService } from "../services/postulaciones";
+import { proyectosService } from "../services/proyectos";
 import { useActor } from "../hooks/useActor";
 import { useAction, useResource } from "../hooks/useResource";
 import {
@@ -24,17 +29,30 @@ export default function ApplicationsPage() {
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState("");
   const action = useAction();
+  const isOrg = actor?.tipo === "colectivo";
   const applications = useResource(
     useCallback(
-      (signal) => (actor ? postulacionesService.listar(actor, signal) : []),
-      [actor],
+      (signal) =>
+        !actor
+          ? []
+          : isOrg
+            ? postulacionesService.listarPorColectivo(actor.id, signal)
+            : postulacionesMock.listar(actor, signal),
+      [actor, isOrg],
     ),
   );
   const projects = useResource(
-    useCallback((signal) => proyectosService.listar(signal), []),
+    useCallback(
+      (signal) =>
+        !actor
+          ? []
+          : isOrg
+            ? proyectosService.listarPorColectivo(actor.id, signal)
+            : proyectosMock.listar(signal),
+      [actor, isOrg],
+    ),
   );
   if (!actor) return <ActorRequired />;
-  const isOrg = actor.tipo === "colectivo";
   const projectId = params.get("proyecto") || "";
   const ownProjects = (projects.data || []).filter(
     (project) => project.colectivoId === actor.id,
@@ -44,38 +62,56 @@ export default function ApplicationsPage() {
       (!status || p.estado === status) &&
       (!projectId || p.proyectoId === projectId),
   );
+  function refresh() {
+    applications.reload();
+    projects.reload();
+  }
+  async function remoteOperation(operation) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (error.status === 409) refresh();
+      throw error;
+    }
+  }
   async function review(application, decision) {
     const result = await action.run(
-      () => postulacionesService.revisar(actor.id, application.id, decision),
+      () =>
+        remoteOperation(() =>
+          postulacionesService.revisar(actor.id, application.id, decision),
+        ),
       decision === "aceptacion"
         ? "Postulación aceptada."
         : "Postulación rechazada.",
     );
-    if (result?.ok) {
-      applications.reload();
-      projects.reload();
-    }
+    if (result?.ok) refresh();
   }
   async function leave(application) {
+    const profile = projects.data
+      ?.find((project) => project.id === application.proyectoId)
+      ?.perfiles.find((item) => item.id === application.perfilId);
     if (
       !window.confirm(
-        "Esta baja es permanente y no se puede deshacer. Se darán de baja todos los roles aceptados de esta persona en el proyecto, incluso los anónimos. ¿Continuar?",
+        isOrg
+          ? `Vas a dar de baja únicamente esta postulación del perfil «${profile?.nombre || application.perfilId}». Sus otras participaciones no cambiarán. Esta baja no se puede deshacer. ¿Continuar?`
+          : "Esta baja es permanente y no se puede deshacer. Se darán de baja todos los roles aceptados de esta persona en el proyecto, incluso los anónimos. ¿Continuar?",
       )
     )
       return;
     const result = await action.run(
       () =>
-        postulacionesService.baja(
-          actor,
-          application.proyectoId,
-          application.personaId,
+        remoteOperation(() =>
+          isOrg
+            ? postulacionesService.darDeBaja(actor.id, application.id)
+            : postulacionesMock.baja(
+                actor,
+                application.proyectoId,
+                application.personaId,
+              ),
         ),
-      "Participaciones dadas de baja.",
+      isOrg ? "Postulación dada de baja." : "Participaciones dadas de baja.",
     );
-    if (result?.ok) {
-      applications.reload();
-      projects.reload();
-    }
+    if (result?.ok) refresh();
   }
   return (
     <>
@@ -354,7 +390,7 @@ export default function ApplicationsPage() {
                         onClick={() => leave(application)}
                       >
                         {isOrg
-                          ? "Desanotar del proyecto"
+                          ? "Dar de baja de este perfil"
                           : "Darme de baja del proyecto"}
                       </button>
                     )}

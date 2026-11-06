@@ -156,16 +156,22 @@ test("el colectivo carga proyectos propios y delega la compatibilidad al backend
   );
   expect(urls()).not.toContain("proyectos");
   expect(
-    screen.getByText(/Las invitaciones a colaborar estarán disponibles/),
-  ).toBeInTheDocument();
+    screen.getByRole("link", { name: person.nombreFantasia }),
+  ).toHaveAttribute(
+    "href",
+    `/comunidad/${person.id}?proyecto=${project.id}&perfil=perfil-react`,
+  );
+  expect(
+    screen.queryByText(/Las invitaciones a colaborar estarán disponibles/),
+  ).toBeNull();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(axios.request.mock.calls.every(([config]) => !config.method)).toBe(
     true,
   );
   expect(mockSend).not.toHaveBeenCalled();
   expect(
-    screen.getByRole("button", { name: "Invitar a colaborar" }),
-  ).toBeDisabled();
+    screen.queryByRole("button", { name: "Invitar a colaborar" }),
+  ).toBeNull();
   userEvent.selectOptions(screen.getByLabelText("Proyecto"), "");
   expect(
     await screen.findByText("2 personas en la comunidad"),

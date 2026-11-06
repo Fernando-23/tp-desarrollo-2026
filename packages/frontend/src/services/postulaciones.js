@@ -1,6 +1,29 @@
 import { request } from "./http";
 
+async function modificar(colectivoId, id, operacion, estado) {
+  const postulacion = await request(
+    `/colectivos/${encodeURIComponent(colectivoId)}/postulaciones/${encodeURIComponent(id)}/${operacion}`,
+    { method: "PATCH" },
+  );
+  if (!postulacion || postulacion.id !== id || postulacion.estado !== estado)
+    throw new Error(
+      "El servidor no confirmó el estado de la postulación. Actualizá el listado antes de repetir la operación.",
+    );
+  return postulacion;
+}
+
 export const postulacionesService = {
+  revisar: (colectivoId, id, decision) => {
+    if (!["aceptacion", "rechazo"].includes(decision))
+      throw new Error("La decisión de revisión no es válida.");
+    return modificar(
+      colectivoId,
+      id,
+      decision,
+      decision === "aceptacion" ? "ACEPTADA" : "RECHAZADA",
+    );
+  },
+  darDeBaja: (colectivoId, id) => modificar(colectivoId, id, "baja", "BAJA"),
   listarPorColectivo: async (colectivoId, signal) => {
     const postulaciones = await request(
       `/colectivos/${encodeURIComponent(colectivoId)}/postulaciones`,

@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import MessageComposer from "../components/MessageComposer";
 import { colaboradoresService } from "../services/colaboradores";
 import { postulacionesService } from "../services/postulaciones";
 import { useActor } from "../hooks/useActor";
@@ -16,6 +17,13 @@ export default function PersonDetailPage() {
   const { id } = useParams();
   const { actor } = useActor();
   const colectivoId = actor?.tipo === "colectivo" ? actor.id : null;
+  const [params] = useSearchParams();
+  const projectId = colectivoId ? params.get("proyecto") || "" : "";
+  const profileId = colectivoId ? params.get("perfil") || "" : "";
+  const backParams = new URLSearchParams();
+  if (projectId) backParams.set("proyecto", projectId);
+  if (profileId) backParams.set("perfil", profileId);
+  const backSearch = backParams.toString();
   const person = useResource(
     useCallback((signal) => colaboradoresService.obtener(id, signal), [id]),
   );
@@ -37,7 +45,10 @@ export default function PersonDetailPage() {
   );
   return (
     <>
-      <Link className="back-link" to="/comunidad">
+      <Link
+        className="back-link"
+        to={`/comunidad${backSearch ? `?${backSearch}` : ""}`}
+      >
         ← Volver a la comunidad
       </Link>
       <Resource resource={person}>
@@ -56,6 +67,15 @@ export default function PersonDetailPage() {
                   : "No tiene habilitada la mensajería interna."}
               </p>
             </section>
+            {colectivoId && person.data.aceptaMensajeriaInterna && (
+              <MessageComposer
+                key={`${colectivoId}:${id}`}
+                colectivoId={colectivoId}
+                person={person.data}
+                initialProjectId={projectId}
+                initialProfileId={profileId}
+              />
+            )}
             <section className="panel">
               <h2>Datos de contacto</h2>
               {actor?.tipo === "colaboradora" && actor.id === id ? (

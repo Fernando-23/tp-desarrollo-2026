@@ -128,6 +128,52 @@ describe('Endpoints de postulaciones', () => {
         if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     });
 
+    test.each([false, true])('PATCH baja solo una postulación y conserva otra aceptación y sus contactos (anónima: %s)', async esAnonima => {
+        const otroPerfil = new Perfil({ ...perfil, id: undefined });
+        perfil.proyecto.agregarPerfil(otroPerfil);
+        primera.esAnonima = esAnonima;
+        const otra = await consultar('POST', rutaPersona(primera.personaColaboradora.id), { ...datosPostulacion(), perfilId: otroPerfil.id, esAnonima: true });
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+        await consultar('PATCH', `${ruta()}/${otra.body.id}/aceptacion`);
+        const fechaRevision = primera.fechaRevision.toISOString();
+        perfil.proyecto.cerrar();
+
+        const baja = await consultar('PATCH', `${ruta()}/${primera.id}/baja`, { origenBaja: 'PERSONA_COLABORADORA' });
+
+        expect(baja.status).toBe(200);
+        expect(baja.body).toMatchObject({ id: primera.id, estado: 'BAJA', origenBaja: 'COLECTIVO', personaId: null, personaColaboradora: null, fechaRevision });
+        expect(postulacionColectivoResponseSchema.safeParse(baja.body).success).toBe(true);
+        expect(repository.guardarBajas).toHaveBeenCalledWith([primera]);
+        const historial = (await consultar('GET', ruta())).body;
+        expect(historial.find(p => p.id === otra.body.id)).toMatchObject({ estado: 'ACEPTADA', personaId: primera.personaColaboradora.id });
+        expect(historial.find(p => p.id === otra.body.id).personaColaboradora.mediosDeContacto[0].valor).toBe('privado@example.com');
+        const perfiles = (await consultar('GET', `/api/proyectos/${perfil.proyecto.id}`)).body.perfiles;
+        expect(perfiles.find(p => p.id === perfil.id).postulacionesAceptadas).toHaveLength(0);
+        expect(perfiles.find(p => p.id === otroPerfil.id).postulacionesAceptadas).toHaveLength(1);
+        expect(segunda.estado).toBe('PENDIENTE');
+        expect((await consultar('PATCH', `${ruta()}/${primera.id}/baja`)).status).toBe(409);
+        expect(primera.fechaBaja.toISOString()).toBe(baja.body.fechaBaja);
+        expect(repository.guardarBajas).toHaveBeenCalledTimes(1);
+    });
+
+    test.each(['PENDIENTE', 'RECHAZADA'])('la baja individual rechaza estado %s sin guardar', async estado => {
+        if (estado === 'RECHAZADA') await consultar('PATCH', `${ruta()}/${primera.id}/rechazo`);
+        expect((await consultar('PATCH', `${ruta()}/${primera.id}/baja`)).status).toBe(409);
+        expect(primera.estado).toBe(estado);
+        expect(repository.guardarBajas).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['invalido', null, 400], [null, 'invalido', 400],
+        ['ausente', null, 404], [null, 'ausente', 404], ['ajeno', null, 409],
+    ])('la baja individual valida colectivo=%s y postulación=%s', async (org, id, status) => {
+        const colectivoId = org === 'ausente' ? randomUUID() : org === 'ajeno' ? otroColectivo.id : org || colectivo.id;
+        const postulacionId = id === 'ausente' ? randomUUID() : id || primera.id;
+        expect((await consultar('PATCH', `${ruta(colectivoId)}/${postulacionId}/baja`)).status).toBe(status);
+        expect(repository.guardarBajas).not.toHaveBeenCalled();
+        expect(primera.estado).toBe('PENDIENTE');
+    });
+
     test.each([['colectivo', 'COLECTIVO'], ['persona', 'PERSONA_COLABORADORA']])('DELETE de %s desasocia todos los perfiles, conserva historial y libera cupos', async (actor, origen) => {
         const otroPerfil = new Perfil({ ...perfil, id: undefined });
         perfil.proyecto.agregarPerfil(otroPerfil);
@@ -402,6 +448,7 @@ describe('Endpoints de postulaciones', () => {
             id: primera.id, personaId: null, proyectoId: perfil.proyecto.id, perfilId: perfil.id,
             fechaPostulacion: primera.fechaPostulacion.toISOString(), fechaRevision: null, estado: 'PENDIENTE', esAnonima: false,
             fechaBaja: null, origenBaja: null, personaColaboradora: null,
+            resumenEvaluacion: { habilidades: [] },
         });
         expect(body[1].personaId).toBeNull();
         for (const dto of body) expect(postulacionColectivoResponseSchema.safeParse(dto).success).toBe(true);
@@ -452,6 +499,12 @@ describe('Endpoints de postulaciones', () => {
         expect(creada.body).not.toHaveProperty('personaColaboradora');
         const pendiente = (await consultar('GET', ruta())).body.find(p => p.id === creada.body.id);
         expect(pendiente).toMatchObject({ personaId: null, personaColaboradora: null });
+        expect(pendiente.resumenEvaluacion).toEqual({ habilidades: [{ codigo: 'react', titulo: 'React' }] });
+        expect(postulacionColectivoResponseSchema.safeParse({
+            ...pendiente, resumenEvaluacion: { habilidades: [{ codigo: 'react', titulo: 'React', nombre: 'Nombre privado' }] },
+        }).success).toBe(false);
+        expect(JSON.stringify(pendiente)).not.toMatch(/Nombre privado|Apellido privado|privado@example.com|nombreUsuario|mediosDeContacto/);
+        expect(creada.body).not.toHaveProperty('resumenEvaluacion');
         expect(postulacionColectivoResponseSchema.safeParse({ ...pendiente, personaId: personaNueva.id }).success).toBe(false);
 
         const aceptacion = await consultar('PATCH', `${ruta()}/${creada.body.id}/aceptacion`);
@@ -477,6 +530,7 @@ describe('Endpoints de postulaciones', () => {
         expect(postulacionResponseSchema.safeParse(publica).success).toBe(true);
         expect(publica.personaId).toBe(esAnonima ? null : personaNueva.id);
         expect(publica).not.toHaveProperty('personaColaboradora');
+        expect(publica).not.toHaveProperty('resumenEvaluacion');
         expect(JSON.stringify(proyecto.body)).not.toMatch(/privado|mediosDeContacto/);
     });
 

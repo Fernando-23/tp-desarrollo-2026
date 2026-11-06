@@ -29,8 +29,8 @@ export class NotificacionService {
         if (proyecto.colectivo.id !== colectivo.id) {
             throw new ConflictError("El proyecto no pertenece al colectivo emisor.");
         }
-        if (proyecto.estaCerrado()) {
-            throw new ConflictError("No se pueden enviar notificaciones sobre un proyecto cerrado.");
+        if (!proyecto.estaBusquedaAbierta()) {
+            throw new ConflictError("No se pueden enviar invitaciones: la búsqueda del proyecto no está abierta.");
         }
 
         const perfil = proyecto.obtenerPerfilPorId(perfilId);
