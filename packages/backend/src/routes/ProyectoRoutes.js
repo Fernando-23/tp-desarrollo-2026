@@ -14,3 +14,10 @@ export const crearProyectoRoutes = (proyectoService) => {
     router.patch("/:id/cierre", controller.cerrar);
     return router;
 };
+
+export const crearProyectosColectivoRoutes = (proyectoService) => {
+    const router = express.Router({ mergeParams: true });
+    const controller = new ProyectoController(proyectoService);
+    router.get("/", controller.listarPorColectivo);
+    return router;
+};

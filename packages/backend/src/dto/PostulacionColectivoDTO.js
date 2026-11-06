@@ -6,6 +6,9 @@ export class PostulacionColectivoDTO extends PostulacionDTO {
         super(postulacion);
         const comparteDatos = postulacion.habilitaCompartirDatos();
         const persona = postulacion.personaColaboradora;
+        this.resumenEvaluacion = {
+            habilidades: persona.habilidades.map(habilidad => ({ codigo: habilidad.codigo, titulo: habilidad.titulo })),
+        };
         this.personaId = comparteDatos ? persona.id : null;
         this.personaColaboradora = comparteDatos ? {
             id: persona.id,

@@ -51,6 +51,14 @@ export class PostulacionController {
         res.status(200).json(PostulacionMapper.toColectivoDto(postulacion));
     };
 
+    darDeBajaPostulacion = async (req, res) => {
+        const parametros = revisionPostulacionParamsSchema.safeParse(req.params);
+        if (!parametros.success) throw new ValidationError(parametros.error.issues);
+
+        const postulacion = await this.postulacionService.darDeBajaPostulacion(parametros.data.colectivoId, parametros.data.id);
+        res.status(200).json(PostulacionMapper.toColectivoDto(postulacion));
+    };
+
     desanotarDelProyecto = async (req, res) => {
         const parametros = participanteProyectoParamsSchema.safeParse(req.params);
         if (!parametros.success) throw new ValidationError(parametros.error.issues);

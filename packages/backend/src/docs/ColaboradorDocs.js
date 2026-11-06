@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { registry } from '../config/swagger.js';
 import { cuentaSchema } from '../schemas/CuentaSchema.js';
-import { personaColaboradoraSchema, actualizarColaboradorSchema } from '../schemas/ColaboradorSchema.js';
+import { personaColaboradoraSchema, actualizarColaboradorSchema, colaboradorResponseSchema } from '../schemas/ColaboradorSchema.js';
 
 const cuentaSchemaDoc = registry.register('Cuenta', cuentaSchema);
 const personaColaboradoraSchemaDoc = registry.register('PersonaColaboradora', personaColaboradoraSchema);
 const actualizarColaboradorSchemaDoc = registry.register('ActualizarColaborador', actualizarColaboradorSchema);
-const personaPublicaSchemaDoc = registry.register('PersonaColaboradoraPublica', personaColaboradoraSchema.omit({ mediosDeContacto: true }));
+const personaPublicaSchemaDoc = registry.register('PersonaColaboradoraPublica', colaboradorResponseSchema);
 
 // Colaborador 
 registry.registerPath({

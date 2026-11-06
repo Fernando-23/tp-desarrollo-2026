@@ -26,3 +26,21 @@ export const actualizarColaboradorSchema = z.object({
 }).strict().refine(datos => Object.values(datos).some(valor => valor !== undefined), {
     message: "Debe indicar al menos un dato de la persona colaboradora",
 });
+
+// Respuesta del directorio público; los contactos se proyectan por separado.
+export const colaboradorResponseSchema = z.object({
+    id: z.string(),
+    nombreFantasia: z.string().nullable(),
+    nombre: z.string().nullable(),
+    apellido: z.string().nullable(),
+    pronombres: z.array(z.string()),
+    presentacion: z.string().nullable(),
+    aceptaMensajeriaInterna: z.boolean(),
+    cuentas: z.array(cuentaSchema),
+    habilidades: z.array(z.object({
+        id: z.string(),
+        codigo: z.string(),
+        titulo: z.string(),
+        descripcion: z.string(),
+    }).strict()),
+}).strict();

@@ -41,7 +41,7 @@ registry.registerPath({
     method: "post",
     path: "/api/colectivos/{colectivoId}/notificaciones",
     summary: "Envía una notificación interna a una persona colaboradora",
-    description: "Requiere proyecto abierto del colectivo, perfil del proyecto, compatibilidad de habilidades y aceptación vigente de mensajería interna. Persiste primero el interno en MongoDB y espera los envíos externos de los canales habilitados y configurados: EMAIL y SMS replican el contenido; WHATSAPP envía solamente la plantilla de prueba configurada, sin el texto libre del interno. Guarda copias históricas de los medios aceptados. No necesita contactos externos; los fallos externos conservan el interno y no impiden intentar otros destinos. El 201 confirma creación interna, no entrega externa. ID y fecha los asigna el servidor.",
+    description: "Requiere búsqueda abierta del proyecto del colectivo: busquedaAbierta true, proyecto no cerrado y busquedaAbiertaHasta no vencida (o null). También exige perfil del proyecto, compatibilidad de habilidades y aceptación vigente de mensajería interna. No crea postulaciones ni ocupa cupo. Persiste primero el interno en MongoDB y espera los envíos externos de los canales habilitados y configurados: EMAIL y SMS replican el contenido; WHATSAPP envía solamente la plantilla de prueba configurada, sin el texto libre del interno. Guarda copias históricas de los medios aceptados. No necesita contactos externos; los fallos externos conservan el interno y no impiden intentar otros destinos. El 201 confirma creación interna, no entrega externa. ID y fecha los asigna el servidor.",
     request: {
         params: colectivoNotificacionParamsSchema,
         body: { content: { "application/json": { schema: crearSchemaDoc } } },
@@ -53,6 +53,6 @@ registry.registerPath({
         },
         400: { description: "Parámetros, identificadores o contenido inválidos" },
         404: { description: "Colectivo, persona, proyecto o perfil del proyecto no encontrado" },
-        409: { description: "Proyecto ajeno o cerrado, persona incompatible o mensajería interna no aceptada" },
+        409: { description: "Proyecto ajeno, búsqueda deshabilitada/vencida o proyecto cerrado, persona incompatible o mensajería interna no aceptada" },
     },
 });

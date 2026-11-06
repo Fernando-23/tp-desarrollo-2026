@@ -10,6 +10,23 @@ const rechazoColectivoSchemaDoc = postulacionSinDatosColectivoResponseSchema.ext
 const crearSchemaDoc = registry.register("CrearPostulacion", crearPostulacionSchema);
 
 registry.registerPath({
+    method: "patch",
+    path: "/api/colectivos/{colectivoId}/postulaciones/{id}/baja",
+    summary: "Da de baja una única postulación aceptada de un perfil",
+    description: "No requiere body. Verifica el colectivo y la pertenencia de la postulación. Cambia únicamente la postulación indicada de ACEPTADA a BAJA, con fechaBaja y origenBaja COLECTIVO fijados por el servidor. Conserva el historial y las fechas de postulación/revisión y libera solo el cupo de esa participación. Otras postulaciones de la misma persona, incluso en el mismo perfil o proyecto, no cambian. Admite proyecto o búsqueda cerrados. La escritura se condiciona al ID y estado ACEPTADA; una repetición o un cambio concurrente devuelve 409 sin sobrescribir la baja anterior. El DTO oculta identidad/contactos de esta postulación; otra aceptación vigente del colectivo sigue habilitando sus propios datos. La identidad de la URL todavía no autentica: AUTH queda pendiente.",
+    request: { params: revisionPostulacionParamsSchema },
+    responses: {
+        200: {
+            description: "Postulación dada de baja, con resumen de habilidades y sin identidad ni contactos",
+            content: { "application/json": { schema: bajaColectivoSchemaDoc } },
+        },
+        400: { description: "Identificadores inválidos" },
+        404: { description: "Colectivo o postulación no encontrado" },
+        409: { description: "Postulación de otro colectivo, no aceptada o modificada durante la baja" },
+    },
+});
+
+registry.registerPath({
     method: "delete",
     path: "/api/colaboradores/{personaId}/proyectos/{proyectoId}/participacion",
     summary: "Da de baja la participación de una persona en todos los perfiles de un proyecto",
@@ -83,7 +100,7 @@ registry.registerPath({
     method: "get",
     path: "/api/colectivos/{colectivoId}/postulaciones",
     summary: "Lista las postulaciones recibidas por un colectivo",
-    description: "Incluye las postulaciones de todos los perfiles de sus proyectos, con sus estados actuales. Devuelve una lista vacía si no hay postulaciones. Solo las ACEPTADAS incluyen personaId y personaColaboradora con datos personales, cuentas, habilidades y contactos vigentes, incluso si esAnonima es true. PENDIENTES, RECHAZADAS y BAJA devuelven ambos campos null. Cada postulación se evalúa por separado: una baja no oculta los datos de otra aceptada vigente. Las vistas públicas conservan su anonimato. La identidad del colectivo todavía se toma de la URL, sin autenticación de sesión.",
+    description: "Incluye las postulaciones de todos los perfiles de sus proyectos, con sus estados actuales. Devuelve una lista vacía si no hay postulaciones. Todos los estados incluyen resumenEvaluacion.habilidades con código y título de las habilidades actuales, sin identidad, contactos ni copias históricas; una lista vacía indica que no hay habilidades declaradas. Solo las ACEPTADAS incluyen personaId y personaColaboradora con datos personales, cuentas, habilidades y contactos vigentes, incluso si esAnonima es true. PENDIENTES, RECHAZADAS y BAJA devuelven ambos campos null. Cada postulación se evalúa por separado: una baja no oculta los datos de otra aceptada vigente. Las vistas públicas conservan su anonimato. La identidad del colectivo todavía se toma de la URL, sin autenticación de sesión.",
     request: { params: colectivoPostulacionParamsSchema },
     responses: {
         200: {

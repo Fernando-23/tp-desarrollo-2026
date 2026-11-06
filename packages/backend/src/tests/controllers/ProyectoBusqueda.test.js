@@ -73,6 +73,51 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         return res;
     };
 
+    test.each([
+        {},
+        { enlaceCodigoFuente: null, enlaceSistemaEnFuncionamiento: null },
+        { enlaceCodigoFuente: 'https://example.org/codigo' },
+        { enlaceSistemaEnFuncionamiento: 'https://example.org/sistema' },
+    ])('crea y persiste sin perfiles con enlaces opcionales, y admite editar solo el título: %p', async enlaces => {
+        const resto = { ...datosProyecto };
+        delete resto.enlaceCodigoFuente;
+        delete resto.enlaceSistemaEnFuncionamiento;
+        const creado = await crear(proyectoController, { ...resto, perfiles: [], ...enlaces });
+        expect(creado.status).toHaveBeenCalledWith(201);
+        expect(creado.body).toMatchObject({
+            colectivoId: datosProyecto.colectivoId, perfiles: [],
+            enlaceCodigoFuente: enlaces.enlaceCodigoFuente ?? null,
+            enlaceSistemaEnFuncionamiento: enlaces.enlaceSistemaEnFuncionamiento ?? null,
+        });
+        expect(documentos.get(creado.body.id)).toMatchObject({
+            colectivoId: datosProyecto.colectivoId,
+            enlaceCodigoFuente: enlaces.enlaceCodigoFuente ?? null,
+            enlaceSistemaEnFuncionamiento: enlaces.enlaceSistemaEnFuncionamiento ?? null,
+        });
+        const consultado = respuesta();
+        await proyectoController.obtenerPorId({ params: { id: creado.body.id } }, consultado);
+        expect(consultado.body).toMatchObject({ hitos: [], porcentajeAvance: null, perfiles: [] });
+        const editado = await editar(proyectoController, creado.body.id, { titulo: 'Título sin completar enlaces' }, datosProyecto.colectivoId);
+        expect(editado.body.enlaceCodigoFuente).toBe(enlaces.enlaceCodigoFuente ?? null);
+        expect(editado.body.enlaceSistemaEnFuncionamiento).toBe(enlaces.enlaceSistemaEnFuncionamiento ?? null);
+        expect(model.updateOne).toHaveBeenLastCalledWith({ _id: creado.body.id }, { $set: { titulo: 'Título sin completar enlaces' } });
+    });
+
+    test.each(['', ' ', 'ftp://example.org', 'javascript:alert(1)', 'enlace inválido'])('el alta rechaza enlaces informados inválidos sin guardar: %p', async enlace => {
+        await expect(crear(proyectoController, { ...datosProyecto, enlaceCodigoFuente: enlace })).rejects.toMatchObject({ statusCode: 400 });
+        expect(model.updateOne).not.toHaveBeenCalled();
+    });
+
+    test('el schema OpenAPI de alta permite omitir enlaces y la respuesta los declara nullable', () => {
+        const doc = generarSwagger();
+        const entrada = doc.components.schemas.Proyecto;
+        expect(entrada.required).not.toContain('enlaceCodigoFuente');
+        expect(entrada.required).not.toContain('enlaceSistemaEnFuncionamiento');
+        expect(doc.components.schemas.ProyectoRespuesta.properties.enlaceCodigoFuente.nullable).toBe(true);
+        expect(doc.paths['/api/proyectos'].post.responses['400']).toBeDefined();
+        expect(doc.paths['/api/proyectos'].post.responses['404']).toBeDefined();
+    });
+
     test('PATCH persiste solo los campos suministrados y conserva hitos, perfiles, propiedad, fechas y cierre', async () => {
         const creado = await crear(proyectoController, datosProyecto);
         const id = creado.body.id;

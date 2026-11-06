@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
-import { proyectoSchema, actualizarProyectoSchema, edicionProyectoHeadersSchema } from "../schemas/ProyectoSchema.js";
+import { proyectoSchema, actualizarProyectoSchema, edicionProyectoHeadersSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
+import { colaboradorResponseSchema } from "../schemas/ColaboradorSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
 import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js";
 import { postulacionAceptadaResponseSchema } from "../schemas/PostulacionSchema.js";
@@ -17,8 +18,8 @@ const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
     fechaCierre: fechaDoc.nullable(),
     busquedaAbierta: z.boolean().openapi({ description: "Configuración de apertura. La búsqueda efectiva requiere además proyecto no cerrado y fecha de vencimiento no alcanzada." }),
     busquedaAbiertaHasta: fechaDoc.nullable().openapi({ description: "Vencimiento de búsqueda; null indica sin vencimiento." }),
-    enlaceSistemaEnFuncionamiento: z.url(),
-    enlaceCodigoFuente: z.url(),
+    enlaceSistemaEnFuncionamiento: z.url().nullable(),
+    enlaceCodigoFuente: z.url().nullable(),
     colectivo: z.string(),
     colectivoId: z.string().openapi({ description: "Identificador del colectivo propietario del proyecto." }),
     perfiles: z.array(perfilSchema.required({ limiteColaboraciones: true }).extend({
@@ -60,11 +61,15 @@ registry.registerPath({
     method: "post",
     path: "/api/proyectos",
     summary: "Crea un nuevo proyecto",
+    description: "Asocia el proyecto al colectivo indicado en el body, que debe existir. Sin AUTH este ID declarado no acredita identidad. Ambos enlaces son opcionales: omitidos o null se guardan como null; si se informan deben ser HTTP(S). Admite perfiles omitidos o []. Proyecto y perfiles se guardan juntos; IDs, estado y fecha de publicación los genera el servidor.",
     request: { body: { content: { "application/json": { schema: proyectoSchemaDoc } } } },
     responses: { 201: {
         description: "Proyecto creado. Si se omiten los campos nuevos, búsqueda abierta sin vencimiento y perfiles sin límite.",
         content: { "application/json": { schema: proyectoRespuestaDoc } },
-    } },
+    },
+        400: { description: "Datos del proyecto, enlaces o perfiles inválidos" },
+        404: { description: "Colectivo o habilidad inexistente" },
+    },
 });
 
 registry.registerPath({
@@ -106,6 +111,19 @@ registry.registerPath({
 
 registry.registerPath({
     method: "get",
+    path: "/api/colectivos/{colectivoId}/proyectos",
+    summary: "Lista los proyectos de un colectivo",
+    description: "Consulta por propietario. El ID selecciona un recurso; no acredita una identidad autenticada. Incluye proyectos cerrados y perfiles con aceptadas públicas, sin historial de hitos.",
+    request: { params: proyectosColectivoParamsSchema },
+    responses: {
+        200: { description: "Proyectos del colectivo, o un array vacío si no tiene proyectos", content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } } },
+        400: { description: "Identificador de colectivo inválido" },
+        404: { description: "Colectivo no encontrado" },
+    },
+});
+
+registry.registerPath({
+    method: "get",
     path: "/api/proyectos/compatibles",
     summary: "Busca proyectos abiertos con algún perfil compatible con las habilidades de un colaborador",
     request: { query: busquedaProyectoSchema },
@@ -125,7 +143,7 @@ registry.registerPath({
     summary: "Busca colaboradores que cumplan todas las habilidades requeridas de un perfil",
     request: { params: z.object({ id: z.string(), perfilId: z.string() }) },
     responses: {
-        200: { description: "Colaboradores compatibles con el perfil" },
+        200: { description: "Personas con todas las habilidades requeridas, independientemente de su aceptación de mensajería o de la apertura del proyecto", content: { "application/json": { schema: z.array(colaboradorResponseSchema) } } },
         404: { description: "Proyecto o perfil no encontrado" },
     },
 });

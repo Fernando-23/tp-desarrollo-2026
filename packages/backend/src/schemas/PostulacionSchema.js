@@ -68,12 +68,18 @@ const personaAceptadaResponseSchema = z.object({
     mediosDeContacto: z.array(medioDeContactoResponseSchema),
 }).strict();
 
+const resumenEvaluacionSchema = z.object({
+    habilidades: z.array(z.object({ codigo: z.string(), titulo: z.string() }).strict()),
+}).strict();
+
 export const postulacionAceptadaColectivoResponseSchema = postulacionAceptadaResponseSchema.extend({
+    resumenEvaluacion: resumenEvaluacionSchema,
     personaId: z.uuid(),
     personaColaboradora: personaAceptadaResponseSchema,
 });
 
 export const postulacionSinDatosColectivoResponseSchema = postulacionResponseSchema.extend({
+    resumenEvaluacion: resumenEvaluacionSchema,
     estado: z.enum([EstadoPostulacion.PENDIENTE, EstadoPostulacion.RECHAZADA, EstadoPostulacion.BAJA]),
     personaId: z.null(),
     personaColaboradora: z.null(),

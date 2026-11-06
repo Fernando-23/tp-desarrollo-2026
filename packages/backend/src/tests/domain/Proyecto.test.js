@@ -68,12 +68,24 @@ describe("Proyecto", () => {
       expect(() => new Proyecto(datosValidos({ colectivo: undefined }))).toThrow(ProyectoMissingFieldError)
     })
 
-    it("lanza DomainError si falta el enlace del sistema en funcionamiento", () => {
-      expect(() => new Proyecto(datosValidos({ enlaceSistemaEnFuncionamiento: undefined }))).toThrow(ProyectoMissingFieldError)
+    it.each([undefined, null])("permite crear sin enlaces y sin perfiles: %p", ausencia => {
+      const proyecto = new Proyecto(datosValidos({ enlaceSistemaEnFuncionamiento: ausencia, enlaceCodigoFuente: ausencia }))
+      expect(proyecto.enlaceSistemaEnFuncionamiento).toBeNull()
+      expect(proyecto.enlaceCodigoFuente).toBeNull()
+      expect(proyecto.perfiles).toEqual([])
+      expect(proyecto.obtenerPorcentajeAvance()).toBeNull()
     })
 
-    it("lanza DomainError si falta el enlace del código fuente", () => {
-      expect(() => new Proyecto(datosValidos({ enlaceCodigoFuente: undefined }))).toThrow(ProyectoMissingFieldError)
+    it.each(["", " ", "no es una URL", "ftp://example.com", "javascript:alert(1)", 42])("rechaza un enlace informado inválido: %p", enlace => {
+      expect(() => new Proyecto(datosValidos({ enlaceCodigoFuente: enlace }))).toThrow(DomainError)
+      expect(() => new Proyecto(datosValidos({ enlaceSistemaEnFuncionamiento: enlace }))).toThrow(DomainError)
+    })
+
+    it("recorta enlaces válidos y permite agregar uno a un proyecto sin enlaces", () => {
+      const proyecto = new Proyecto(datosValidos({ enlaceSistemaEnFuncionamiento: null, enlaceCodigoFuente: ' https://example.com/codigo ' }))
+      expect(proyecto.enlaceCodigoFuente).toBe('https://example.com/codigo')
+      proyecto.actualizarDatosGenerales({ enlaceSistemaEnFuncionamiento: 'https://example.com/sistema' })
+      expect(proyecto.enlaceSistemaEnFuncionamiento).toBe('https://example.com/sistema')
     })
 
     it("lanza DomainError si falta la fecha límite", () => {

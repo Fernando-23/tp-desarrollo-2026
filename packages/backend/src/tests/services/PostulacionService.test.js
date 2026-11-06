@@ -110,6 +110,50 @@ describe('PostulacionService', () => {
         jest.spyOn(postulaciones, 'findById');
     });
 
+    test.each([false, true])('la baja individual preserva otra aceptación de la misma persona (mismo perfil: %s)', async mismoPerfil => {
+        perfil.limiteColaboraciones = 2;
+        const destino = mismoPerfil ? perfil : new Perfil({ ...perfil, id: undefined });
+        if (!mismoPerfil) proyecto.agregarPerfil(destino);
+        await proyectos.save(proyecto);
+        const otra = await service.postular(primera.personaColaboradora.id, proyecto.id, destino.id, { esAnonima: true });
+        await service.aceptar(colectivo.id, primera.id);
+        await service.aceptar(colectivo.id, otra.id);
+        const anterior = copiar(modeloPostulaciones.documentos.get(primera.id));
+        const otraAnterior = copiar(modeloPostulaciones.documentos.get(otra.id));
+
+        const baja = await service.darDeBajaPostulacion(colectivo.id, primera.id);
+
+        expect(baja).toMatchObject({ id: primera.id, estado: 'BAJA', origenBaja: 'COLECTIVO' });
+        const guardada = await postulaciones.findById(primera.id);
+        expect(guardada.fechaRevision).toEqual(anterior.fechaRevision);
+        expect(guardada.fechaPostulacion).toEqual(anterior.fechaPostulacion);
+        expect(guardada.perfil.tieneCupoDisponible()).toBe(true);
+        expect(modeloPostulaciones.documentos.get(otra.id)).toEqual(otraAnterior);
+        expect(modeloPostulaciones.documentos.get(segunda.id).estado).toBe('PENDIENTE');
+        expect(modeloPostulaciones.updateMany.mock.calls[0][0]._id.$in).toEqual([primera.id]);
+        const fecha = guardada.fechaBaja;
+        await expect(service.darDeBajaPostulacion(colectivo.id, primera.id)).rejects.toThrow(ConflictError);
+        expect((await postulaciones.findById(primera.id)).fechaBaja).toEqual(fecha);
+        expect(modeloPostulaciones.updateMany).toHaveBeenCalledTimes(1);
+    });
+
+    test('la baja individual detecta un cambio concurrente sin sobrescribirlo', async () => {
+        await service.aceptar(colectivo.id, primera.id);
+        const actualizar = modeloPostulaciones.updateMany.getMockImplementation();
+        const fecha = new Date('2026-01-01');
+        modeloPostulaciones.updateMany.mockImplementationOnce(async (...args) => {
+            Object.assign(modeloPostulaciones.documentos.get(primera.id), {
+                estado: 'BAJA', fechaBaja: fecha, origenBaja: 'PERSONA_COLABORADORA',
+            });
+            return actualizar(...args);
+        });
+
+        await expect(service.darDeBajaPostulacion(colectivo.id, primera.id)).rejects.toThrow(ConflictError);
+        expect(modeloPostulaciones.documentos.get(primera.id)).toMatchObject({
+            estado: 'BAJA', fechaBaja: fecha, origenBaja: 'PERSONA_COLABORADORA',
+        });
+    });
+
     test.each([undefined, { esAnonima: false }, { esAnonima: true }])('crea y recupera una pendiente sin exigir habilidades con opciones %p', async opciones => {
         modeloProyectos.updateOne.mockClear();
         const nueva = await service.postular(personaNueva.id, proyecto.id, perfil.id, opciones);

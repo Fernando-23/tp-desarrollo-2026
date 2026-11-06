@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import { Link, useSearchParams } from "react-router-dom";
-import { proyectosService as proyectosMock } from "../services/api";
 import { proyectosService } from "../services/proyectos";
 import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
@@ -67,6 +66,7 @@ ProjectCard.propTypes = {
 export default function ProjectsPage({ ownOnly = false }) {
   const { actor, isOrganization, isCollaborator, canManageProject } =
     useActor();
+  const colectivoId = ownOnly && actor?.tipo === "colectivo" ? actor.id : null;
   const [params, setParams] = useSearchParams();
   const query = params.get("q") || "";
   const [onlyOpen, setOnlyOpen] = useState(false);
@@ -74,9 +74,11 @@ export default function ProjectsPage({ ownOnly = false }) {
     useCallback(
       (signal) =>
         ownOnly
-          ? proyectosMock.listar(signal)
+          ? colectivoId
+            ? proyectosService.listarPorColectivo(colectivoId, signal)
+            : []
           : proyectosService.listar(signal),
-      [ownOnly],
+      [ownOnly, colectivoId],
     ),
   );
   const filtered = (projects.data || []).filter(

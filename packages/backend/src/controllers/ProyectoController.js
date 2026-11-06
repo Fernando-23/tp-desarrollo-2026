@@ -1,4 +1,4 @@
-import { proyectoSchema, actualizarProyectoSchema, edicionProyectoHeadersSchema } from "../schemas/ProyectoSchema.js";
+import { proyectoSchema, actualizarProyectoSchema, edicionProyectoHeadersSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
 import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js"
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js"
@@ -34,6 +34,14 @@ export class ProyectoController {
 
     obtenerTodos = async (req, res) => {
         const proyectos = await this.proyectoService.obtenerTodosConPostulaciones();
+        res.status(200).json(ProyectoMapper.toDtoList(proyectos));
+    };
+
+    listarPorColectivo = async (req, res) => {
+        const parametros = proyectosColectivoParamsSchema.safeParse(req.params);
+        if (!parametros.success) throw new ValidationError(parametros.error.issues);
+
+        const proyectos = await this.proyectoService.obtenerPorColectivoConPostulaciones(parametros.data.colectivoId);
         res.status(200).json(ProyectoMapper.toDtoList(proyectos));
     };
 

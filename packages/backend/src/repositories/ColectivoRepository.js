@@ -25,6 +25,13 @@ export class ColectivoRepository {
         return doc ? this._aDominio(doc) : null;
     }
 
+    async actualizarDatosGenerales(id, cambios) {
+        const resultado = await this.model.updateOne(
+            { _id: id }, { $set: cambios }, { runValidators: true }
+        );
+        return resultado.matchedCount > 0;
+    }
+
     _aDocumento(colectivo) {
         return {
             _id: colectivo.id,

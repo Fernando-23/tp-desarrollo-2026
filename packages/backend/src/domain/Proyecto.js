@@ -20,6 +20,18 @@ const validarBusqueda = (busquedaAbierta, busquedaAbiertaHasta) => {
   return fecha;
 };
 
+const validarEnlace = (valor, campo) => {
+  if (valor === null) return null;
+  const enlace = typeof valor === "string" ? valor.trim() : "";
+  try {
+    const url = new URL(enlace);
+    if (!/^https?:\/\//i.test(enlace) || !["http:", "https:"].includes(url.protocol)) throw new Error();
+  } catch {
+    throw new DomainError(`El campo ${campo} debe ser una URL HTTP(S) válida`);
+  }
+  return enlace;
+};
+
 export class Proyecto {
   constructor({
     id,
@@ -29,15 +41,13 @@ export class Proyecto {
     fechaLimite,
     busquedaAbierta = true,
     busquedaAbiertaHasta = null,
-    enlaceSistemaEnFuncionamiento,
-    enlaceCodigoFuente,
+    enlaceSistemaEnFuncionamiento = null,
+    enlaceCodigoFuente = null,
     perfiles = [],
   }) {
     if (!titulo) throw new ProyectoMissingFieldError('título');
     if (!descripcion) throw new ProyectoMissingFieldError('descripción');
     if (!colectivo || !(colectivo instanceof Colectivo)) throw new ProyectoMissingFieldError('colectivo');
-    if (!enlaceSistemaEnFuncionamiento) throw new ProyectoMissingFieldError('enlace del sistema en funcionamiento');
-    if (!enlaceCodigoFuente) throw new ProyectoMissingFieldError('enlace del código fuente');
 
     const fechaLimiteInstancia = fechaLimite instanceof Date ? fechaLimite : new Date(fechaLimite);
     if (!fechaLimite || isNaN(fechaLimiteInstancia.getTime())) {
@@ -64,8 +74,8 @@ export class Proyecto {
 
     // Si es NULL es porque no tiene limite de fecha
     this.busquedaAbiertaHasta = fechaFinBusqueda;
-    this.enlaceSistemaEnFuncionamiento = enlaceSistemaEnFuncionamiento;
-    this.enlaceCodigoFuente = enlaceCodigoFuente;
+    this.enlaceSistemaEnFuncionamiento = validarEnlace(enlaceSistemaEnFuncionamiento, "enlaceSistemaEnFuncionamiento");
+    this.enlaceCodigoFuente = validarEnlace(enlaceCodigoFuente, "enlaceCodigoFuente");
     this.colectivo = colectivo;
     this.perfiles = perfiles.map(p => (p instanceof Perfil ? p : new Perfil(p)));
     this.hitos = [];
@@ -86,14 +96,8 @@ export class Proyecto {
     }
     for (const campo of ["enlaceCodigoFuente", "enlaceSistemaEnFuncionamiento"]) {
       if (datos[campo] === undefined) continue;
-      const valor = typeof datos[campo] === "string" ? datos[campo].trim() : "";
-      try {
-        const url = new URL(valor);
-        if (!/^https?:\/\//i.test(valor) || !["http:", "https:"].includes(url.protocol)) throw new Error();
-      } catch {
-        throw new DomainError(`El campo ${campo} debe ser una URL HTTP(S) válida`);
-      }
-      cambios[campo] = valor;
+      if (datos[campo] === null) throw new DomainError(`El campo ${campo} debe ser una URL HTTP(S) válida`);
+      cambios[campo] = validarEnlace(datos[campo], campo);
     }
     if (!Object.keys(cambios).length) throw new DomainError("Debe indicar al menos un dato del proyecto");
     Object.assign(this, cambios);
@@ -140,7 +144,7 @@ export class Proyecto {
   }
 
   static reconstruir({ id, titulo, descripcion, colectivo, estado, fechaAlta, fechaLimite,
-                      fechaCierre, enlaceSistemaEnFuncionamiento, enlaceCodigoFuente,
+                      fechaCierre, enlaceSistemaEnFuncionamiento = null, enlaceCodigoFuente = null,
                       busquedaAbierta, busquedaAbiertaHasta }) {
     const fechaFinBusqueda = validarBusqueda(busquedaAbierta, busquedaAbiertaHasta);
     const proyecto = Object.create(Proyecto.prototype);

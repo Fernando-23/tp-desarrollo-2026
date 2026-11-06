@@ -1,10 +1,12 @@
 import React, { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  colaboradoresService,
-  mensajesService,
-  proyectosService,
+  mensajesService as mensajesMock,
+  proyectosService as proyectosMock,
 } from "../services/api";
+import { colaboradoresService } from "../services/colaboradores";
+import { proyectosService } from "../services/proyectos";
+import { notificacionesService } from "../services/notificaciones";
 import { useActor } from "../hooks/useActor";
 import { useResource } from "../hooks/useResource";
 import {
@@ -21,24 +23,36 @@ import {
 export default function MessagesPage() {
   const { actor } = useActor();
   const [query, setQuery] = useState("");
+  const sent = actor?.tipo === "colectivo";
   const messages = useResource(
     useCallback(
-      (signal) => (actor ? mensajesService.listar(actor, signal) : []),
-      [actor],
+      (signal) =>
+        !actor
+          ? []
+          : sent
+            ? notificacionesService.listarEnviadas(actor.id, signal)
+            : mensajesMock.listar(actor, signal),
+      [actor, sent],
     ),
   );
   const projects = useResource(
-    useCallback((signal) => proyectosService.listar(signal), []),
+    useCallback(
+      (signal) =>
+        !actor
+          ? []
+          : sent
+            ? proyectosService.listarPorColectivo(actor.id, signal)
+            : proyectosMock.listar(signal),
+      [actor, sent],
+    ),
   );
   const people = useResource(
     useCallback(
-      (signal) =>
-        actor?.tipo === "colectivo" ? colaboradoresService.listar(signal) : [],
-      [actor],
+      (signal) => (sent ? colaboradoresService.listar(signal) : []),
+      [sent],
     ),
   );
   if (!actor) return <ActorRequired />;
-  const sent = actor.tipo === "colectivo";
   const filtered = (messages.data || []).filter((m) =>
     m.contenido.toLowerCase().includes(query.toLowerCase()),
   );
@@ -50,7 +64,7 @@ export default function MessagesPage() {
         action={
           sent ? (
             <Link className="button" to="/comunidad">
-              Invitar a colaborar ↗
+              Buscar personas ↗
             </Link>
           ) : undefined
         }
@@ -61,7 +75,14 @@ export default function MessagesPage() {
       </PageHeader>
       <div className="section-heading">
         <h2>{sent ? "Enviados" : "Recibidos"}</h2>
-        <button className="button secondary" onClick={messages.reload}>
+        <button
+          className="button secondary"
+          onClick={() => {
+            messages.reload();
+            projects.reload();
+            people.reload();
+          }}
+        >
           Actualizar bandeja
         </button>
       </div>
@@ -80,6 +101,12 @@ export default function MessagesPage() {
           de sus proyectos.
         </Notice>
       )}
+      {people.error && (
+        <Notice>
+          No se pudieron cargar los nombres de las personas; se muestran sus
+          referencias.
+        </Notice>
+      )}
       <Resource resource={messages}>
         {filtered.length ? (
           <div className="message-list">
@@ -89,6 +116,9 @@ export default function MessagesPage() {
               );
               const role = project?.perfiles.find(
                 (p) => p.id === message.perfilId,
+              );
+              const person = people.data?.find(
+                (p) => p.id === message.personaId,
               );
               return (
                 <article className="panel message" key={message.id}>
@@ -107,9 +137,10 @@ export default function MessagesPage() {
                     </div>
                     <p className="muted">
                       {sent
-                        ? `Para ${personName(people.data?.find((p) => p.id === message.personaId) || {})}`
+                        ? `Para ${person ? personName(person) : `persona ${message.personaId.slice(0, 8)}`}`
                         : `De ${project?.colectivo || `colectivo ${message.colectivoId.slice(0, 8)}`}`}{" "}
-                      · {role?.nombre || "Perfil del proyecto"}
+                      ·{" "}
+                      {role?.nombre || `Perfil ${message.perfilId.slice(0, 8)}`}
                     </p>
                     <p className="message-content">{message.contenido}</p>
                     <Link to={`/proyectos/${message.proyectoId}`}>

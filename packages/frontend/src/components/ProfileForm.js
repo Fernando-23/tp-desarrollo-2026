@@ -1,8 +1,6 @@
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import PropTypes from "prop-types";
-import { habilidadesService } from "../services/api";
-import { useResource } from "../hooks/useResource";
-import { Check, Field, Resource, SkillPicker } from "./UI";
+import { Check, Field, SkillPicker } from "./UI";
 
 export const emptyProfile = {
   nombre: "",
@@ -29,10 +27,7 @@ export function profilePayload(form) {
     habilidadesOpcionales: form.habilidadesOpcionales,
   };
 }
-export default function ProfileForm({ value, onChange }) {
-  const skills = useResource(
-    useCallback((signal) => habilidadesService.listar(signal), []),
-  );
+export default function ProfileForm({ value, onChange, skills }) {
   const [showOptional, setShowOptional] = useState(
     value.habilidadesOpcionales.length > 0,
   );
@@ -111,35 +106,34 @@ export default function ProfileForm({ value, onChange }) {
           />
         ))}
       </fieldset>
-      <Resource resource={skills}>
+      <SkillPicker
+        label="Habilidades requeridas (al menos una)"
+        skills={skills}
+        value={value.habilidadesRequeridas}
+        onChange={(habilidadesRequeridas) =>
+          onChange({ ...value, habilidadesRequeridas })
+        }
+      />
+      <Check
+        label="Agregar habilidades opcionales"
+        checked={showOptional}
+        onChange={(e) => setShowOptional(e.target.checked)}
+      />
+      {showOptional && (
         <SkillPicker
-          label="Habilidades requeridas (al menos una)"
-          skills={skills.data || []}
-          value={value.habilidadesRequeridas}
-          onChange={(habilidadesRequeridas) =>
-            onChange({ ...value, habilidadesRequeridas })
+          label="Habilidades opcionales"
+          skills={skills}
+          value={value.habilidadesOpcionales}
+          onChange={(habilidadesOpcionales) =>
+            onChange({ ...value, habilidadesOpcionales })
           }
         />
-        <Check
-          label="Agregar habilidades opcionales"
-          checked={showOptional}
-          onChange={(e) => setShowOptional(e.target.checked)}
-        />
-        {showOptional && (
-          <SkillPicker
-            label="Habilidades opcionales"
-            skills={skills.data || []}
-            value={value.habilidadesOpcionales}
-            onChange={(habilidadesOpcionales) =>
-              onChange({ ...value, habilidadesOpcionales })
-            }
-          />
-        )}
-      </Resource>
+      )}
     </div>
   );
 }
 ProfileForm.propTypes = {
   value: PropTypes.object.isRequired,
   onChange: PropTypes.func.isRequired,
+  skills: PropTypes.array.isRequired,
 };

@@ -8,6 +8,7 @@ export const crearPostulacionRoutes = (postulacionService) => {
     router.get("/", controller.listarPorColectivo);
     router.patch("/:id/aceptacion", controller.aceptar);
     router.patch("/:id/rechazo", controller.rechazar);
+    router.patch("/:id/baja", controller.darDeBajaPostulacion);
 
     return router;
 };

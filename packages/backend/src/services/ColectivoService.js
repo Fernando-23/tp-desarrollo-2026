@@ -1,4 +1,5 @@
 import { Colectivo } from '../domain/Colectivo.js';
+import { DomainError } from '../domain/errors/DomainError.js';
 import { ColectivoNotFoundError, TipoColectivoNotFoundError, UbicacionNotFoundError, ColectivoMissingFieldError } from '../domain/errors/ColectivoErrors.js';
 
 
@@ -34,6 +35,15 @@ export class ColectivoService {
         if (!colectivo) 
             throw new ColectivoNotFoundError(id);
         
+        return colectivo;
+    }
+
+    async actualizarColectivo(id, datos, actorId) {
+        if (id !== actorId) throw new DomainError("Solo podés actualizar los datos de tu colectivo.", 403);
+        const colectivo = await this.obtenerColectivoPorId(id);
+        const cambios = colectivo.actualizarDatosGenerales(datos);
+        const actualizado = await this.colectivoRepository.actualizarDatosGenerales(id, cambios);
+        if (!actualizado) throw new ColectivoNotFoundError(id);
         return colectivo;
     }
 

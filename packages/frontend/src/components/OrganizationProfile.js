@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
-import { colectivosService } from "../services/api";
+import { colectivosService } from "../services/colectivos";
 import { useAction } from "../hooks/useResource";
 import { Feedback, Field, capitalize, humanize } from "./UI";
 
@@ -13,6 +13,29 @@ export default function OrganizationProfile({ organization, onSaved, onEdit }) {
   const [form, setForm] = useState(null);
   const [showFeedback, setShowFeedback] = useState(false);
   const action = useAction();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const payload = form
+    ? Object.fromEntries(
+        Object.entries(form)
+          .map(([key, value]) => [
+            key,
+            key === "ciudad" ? value.trim() || null : value.trim(),
+          ])
+          .filter(
+            ([key, value]) =>
+              value !==
+              (key === "ciudad"
+                ? organization[key]?.trim() || null
+                : organization[key].trim()),
+          ),
+      )
+    : {};
   const update = (key) => (event) =>
     setForm({ ...form, [key]: event.target.value });
 
@@ -29,11 +52,20 @@ export default function OrganizationProfile({ organization, onSaved, onEdit }) {
 
   async function save(event) {
     event.preventDefault();
+    if (!Object.keys(payload).length) return;
     setShowFeedback(true);
-    const result = await action.run(() =>
-      colectivosService.actualizar(organization.id, form),
-    );
-    if (result?.ok) {
+    const result = await action.run(() => {
+      if (payload.nombre !== undefined && payload.nombre.length < 3)
+        throw new Error("El nombre debe tener al menos 3 caracteres.");
+      if (payload.descripcion !== undefined && payload.descripcion.length < 10)
+        throw new Error("La descripción debe tener al menos 10 caracteres.");
+      if (payload.ciudad && payload.ciudad.length < 3)
+        throw new Error(
+          "La ciudad debe tener al menos 3 caracteres o quedar vacía.",
+        );
+      return colectivosService.actualizar(organization.id, payload);
+    });
+    if (result?.ok && mounted.current) {
       setEditing(false);
       onSaved(result.data);
     }
@@ -108,7 +140,10 @@ export default function OrganizationProfile({ organization, onSaved, onEdit }) {
             />
             {showFeedback && <Feedback action={action} />}
             <div className="actions">
-              <button className="button" disabled={action.pending}>
+              <button
+                className="button"
+                disabled={action.pending || !Object.keys(payload).length}
+              >
                 {action.pending ? "Guardando…" : "Guardar cambios"}
               </button>
               <button

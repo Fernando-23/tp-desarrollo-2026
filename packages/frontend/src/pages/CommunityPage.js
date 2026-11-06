@@ -1,80 +1,23 @@
 import React, { useCallback, useState } from "react";
-import PropTypes from "prop-types";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import {
-  colaboradoresService,
-  mensajesService,
-  postulacionesService,
-  proyectosService,
-} from "../services/api";
+import { Link, useSearchParams } from "react-router-dom";
+import { colaboradoresService } from "../services/colaboradores";
+import { proyectosService } from "../services/proyectos";
 import { useActor } from "../hooks/useActor";
-import { useAction, useResource } from "../hooks/useResource";
+import { useResource } from "../hooks/useResource";
 import {
   Badge,
   Empty,
-  Feedback,
   Field,
   Notice,
   PageHeader,
   Resource,
   Skills,
   personName,
-  isSearchOpen,
 } from "../components/UI";
 
-function MessageComposer({ person, projectId, profileId }) {
-  const { actor } = useActor();
-  const [content, setContent] = useState("");
-  const action = useAction();
-  async function send(e) {
-    e.preventDefault();
-    const result = await action.run(
-      () =>
-        mensajesService.enviar(actor.id, {
-          personaId: person.id,
-          proyectoId: projectId,
-          perfilId: profileId,
-          contenido: content.trim(),
-        }),
-      "Mensaje interno enviado. Podés consultarlo en tu bandeja.",
-    );
-    if (result?.ok) setContent("");
-  }
-  return (
-    <details className="composer">
-      <summary>Invitar a colaborar ↗</summary>
-      <form className="form-stack" onSubmit={send}>
-        <Field
-          label={`Mensaje para ${personName(person)}`}
-          required
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-        >
-          <textarea
-            rows={4}
-            placeholder="Presentá tu proyecto y contale por qué te gustaría que se sume."
-          />
-        </Field>
-        <p className="muted">
-          Se enviará desde {actor.nombre}. Podés consultarlo en tus mensajes
-          enviados.
-        </p>
-        <Feedback action={action} />
-        <button className="button" disabled={action.pending || !content.trim()}>
-          {action.pending ? "Enviando…" : "Enviar mensaje"}
-        </button>
-      </form>
-    </details>
-  );
-}
-MessageComposer.propTypes = {
-  person: PropTypes.object.isRequired,
-  projectId: PropTypes.string.isRequired,
-  profileId: PropTypes.string.isRequired,
-};
-
 export default function CommunityPage() {
-  const { isOrganization, canManageProject } = useActor();
+  const { actor, isOrganization, canManageProject } = useActor();
+  const colectivoId = isOrganization ? actor?.id : null;
   const [params, setParams] = useSearchParams();
   const projectId = isOrganization ? params.get("proyecto") || "" : "";
   const profileId = isOrganization ? params.get("perfil") || "" : "";
@@ -82,20 +25,45 @@ export default function CommunityPage() {
   const [skill, setSkill] = useState("");
   const projects = useResource(
     useCallback(
-      (signal) => (isOrganization ? proyectosService.listar(signal) : []),
-      [isOrganization],
+      (signal) =>
+        colectivoId
+          ? proyectosService.listarPorColectivo(colectivoId, signal)
+          : [],
+      [colectivoId],
     ),
   );
+  const ownProjects = projects.data?.filter(canManageProject) || [];
+  const project = ownProjects.find((p) => p.id === projectId);
+  const profile = project?.perfiles.find((p) => p.id === profileId);
+  const hasSelection = !!(projectId || profileId);
+  const selectionPending = hasSelection && projects.loading;
+  const selectionError =
+    hasSelection && !projects.loading
+      ? projects.error ||
+        (!project
+          ? "El proyecto seleccionado no está disponible entre los proyectos de tu colectivo."
+          : profileId && !profile
+            ? "El perfil seleccionado no pertenece a este proyecto."
+            : "")
+      : "";
+  const canLoadPeople = !selectionPending && !selectionError;
   const people = useResource(
     useCallback(
-      (signal) =>
-        projectId && profileId
+      (signal) => {
+        if (!canLoadPeople) return [];
+        return projectId && profileId
           ? proyectosService.personasCompatibles(projectId, profileId, signal)
-          : colaboradoresService.listar(signal),
-      [projectId, profileId],
+          : colaboradoresService.listar(signal);
+      },
+      [projectId, profileId, canLoadPeople],
     ),
   );
-  const project = projects.data?.find((p) => p.id === projectId);
+  const listing = {
+    ...people,
+    loading: selectionPending || people.loading,
+    error: selectionError || people.error,
+    reload: selectionError ? projects.reload : people.reload,
+  };
   const skills = [
     ...new Map(
       (people.data || [])
@@ -110,6 +78,10 @@ export default function CommunityPage() {
         .includes(query.toLowerCase()) &&
       (!skill || p.habilidades.some((h) => h.codigo === skill)),
   );
+  const detailParams = new URLSearchParams();
+  if (projectId) detailParams.set("proyecto", projectId);
+  if (profileId) detailParams.set("perfil", profileId);
+  const detailSearch = detailParams.toString();
   return (
     <>
       <PageHeader title="Personas que hacen la diferencia.">
@@ -142,6 +114,17 @@ export default function CommunityPage() {
         <details className="panel" open={!!projectId}>
           <summary>Buscar personas compatibles con un perfil</summary>
           <Resource resource={projects}>
+            {!projects.loading && !projects.error && !ownProjects.length && (
+              <Notice>
+                Tu colectivo todavía no tiene proyectos para buscar personas
+                compatibles.
+              </Notice>
+            )}
+            {project && !project.perfiles.length && (
+              <Notice>
+                Este proyecto todavía no tiene perfiles definidos.
+              </Notice>
+            )}
             <div className="form-grid">
               <Field
                 label="Proyecto"
@@ -153,7 +136,7 @@ export default function CommunityPage() {
               >
                 <select>
                   <option value="">Elegir proyecto</option>
-                  {projects.data?.filter(canManageProject).map((p) => (
+                  {ownProjects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.titulo}
                     </option>
@@ -185,7 +168,7 @@ export default function CommunityPage() {
           </Resource>
         </details>
       )}
-      <Resource resource={people}>
+      <Resource resource={listing}>
         <p className="result-count" aria-live="polite">
           {filtered.length} personas{" "}
           {projectId && profileId
@@ -200,7 +183,9 @@ export default function CommunityPage() {
                   {personName(person).slice(0, 2).toUpperCase()}
                 </span>
                 <h2>
-                  <Link to={`/comunidad/${person.id}`}>
+                  <Link
+                    to={`/comunidad/${encodeURIComponent(person.id)}${detailSearch ? `?${detailSearch}` : ""}`}
+                  >
                     {personName(person)}
                   </Link>
                 </h2>
@@ -212,111 +197,21 @@ export default function CommunityPage() {
                     ? "Acepta mensajes internos"
                     : "Mensajería no habilitada"}
                 </Badge>
-                {canManageProject(project) &&
-                  isSearchOpen(project) &&
-                  projectId &&
-                  profileId &&
-                  person.aceptaMensajeriaInterna && (
-                    <MessageComposer
-                      person={person}
-                      projectId={projectId}
-                      profileId={profileId}
-                    />
-                  )}
               </article>
             ))}
           </div>
         ) : (
-          <Empty title="No encontramos coincidencias">
-            Probá con otra búsqueda o con un perfil diferente.
+          <Empty
+            title={
+              people.data?.length || (projectId && profileId)
+                ? "No encontramos coincidencias"
+                : "Todavía no hay personas en la comunidad"
+            }
+          >
+            {query || skill || (projectId && profileId)
+              ? "Probá con otra búsqueda o con un perfil diferente."
+              : "Los perfiles aparecerán cuando haya personas registradas."}
           </Empty>
-        )}
-      </Resource>
-    </>
-  );
-}
-
-export function PersonDetailPage() {
-  const { id } = useParams();
-  const { actor } = useActor();
-  const person = useResource(
-    useCallback((signal) => colaboradoresService.obtener(id, signal), [id]),
-  );
-  // Other people's contacts are only consumed from the acceptance-scoped DTO.
-  const permission = useResource(
-    useCallback(
-      (signal) =>
-        actor?.tipo === "colectivo"
-          ? postulacionesService.listar(actor, signal)
-          : [],
-      [actor],
-    ),
-  );
-  const accepted = permission.data?.find(
-    (p) =>
-      p.estado === "ACEPTADA" && p.personaId === id && p.personaColaboradora,
-  );
-  return (
-    <>
-      <Link className="back-link" to="/comunidad">
-        ← Volver a la comunidad
-      </Link>
-      <Resource resource={person}>
-        {person.data && (
-          <>
-            <PageHeader title={personName(person.data)}>
-              {person.data.presentacion}
-            </PageHeader>
-            <section className="panel">
-              <h2>Habilidades para compartir</h2>
-              <Skills skills={person.data.habilidades} />
-              <p>{person.data.pronombres?.join(" / ")}</p>
-              <p>
-                {person.data.aceptaMensajeriaInterna
-                  ? "Acepta mensajes de colectivos con perfiles compatibles."
-                  : "No tiene habilitada la mensajería interna."}
-              </p>
-            </section>
-            <section className="panel">
-              <h2>Datos de contacto</h2>
-              {actor?.tipo === "colaboradora" && actor.id === id ? (
-                <Link className="button secondary" to="/mi-perfil">
-                  Administrar mis contactos
-                </Link>
-              ) : (
-                <Resource resource={permission}>
-                  {accepted ? (
-                    <>
-                      <Notice kind="success">
-                        Acceso habilitado por una postulación aceptada en tu
-                        colectivo.
-                      </Notice>
-                      <ul className="record-list">
-                        {accepted.personaColaboradora.mediosDeContacto.map(
-                          (m) => (
-                            <li key={m.id}>
-                              <strong>{m.tipo}</strong>
-                              <span>{m.valor}</span>
-                            </li>
-                          ),
-                        )}
-                      </ul>
-                      {!accepted.personaColaboradora.mediosDeContacto
-                        .length && (
-                        <p>Esta persona no agregó medios de contacto.</p>
-                      )}
-                    </>
-                  ) : (
-                    <Notice>
-                      No tenés acceso a los contactos de este perfil. Solo se
-                      comparten con un colectivo que tenga una postulación
-                      aceptada vigente.
-                    </Notice>
-                  )}
-                </Resource>
-              )}
-            </section>
-          </>
         )}
       </Resource>
     </>

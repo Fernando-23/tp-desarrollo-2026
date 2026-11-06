@@ -27,6 +27,34 @@ export class Colectivo {
     this.notificacionesEnviadas = [];
   }
 
+  actualizarDatosGenerales(datos) {
+    if (!datos || typeof datos !== "object" || Array.isArray(datos) ||
+        Object.keys(datos).some(campo => !["nombre", "descripcion", "ciudad"].includes(campo))) {
+      throw new DomainError("Solo se pueden editar nombre, descripción y ciudad.");
+    }
+    const cambios = {};
+    for (const [campo, minimo] of [["nombre", 3], ["descripcion", 10]]) {
+      if (datos[campo] === undefined) continue;
+      if (typeof datos[campo] !== "string" || datos[campo].trim().length < minimo) {
+        throw new DomainError(`El campo ${campo} debe tener al menos ${minimo} caracteres`);
+      }
+      cambios[campo] = datos[campo].trim();
+    }
+    if (datos.ciudad !== undefined) {
+      if (datos.ciudad !== null && typeof datos.ciudad !== "string") {
+        throw new DomainError("La ciudad debe ser texto o null.");
+      }
+      const ciudad = datos.ciudad?.trim() || null;
+      if (ciudad !== null && ciudad.length < 3) {
+        throw new DomainError("La ciudad debe tener al menos 3 caracteres o quedar vacía.");
+      }
+      cambios.ciudad = ciudad;
+    }
+    if (!Object.keys(cambios).length) throw new DomainError("Debe indicar al menos un dato del colectivo.");
+    Object.assign(this, cambios);
+    return cambios;
+  }
+
   agregarProyecto (proyecto) {
     if (this.proyectos.some(p => p.id === proyecto.id)) {
       throw new ConflictError("El proyecto ya pertenece al colectivo");
