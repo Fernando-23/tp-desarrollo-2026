@@ -7,6 +7,7 @@ export const crearColectivoRoutes = (colectivoService) => {
 
     router.post('/', controller.cargarColectivo.bind(controller));
     router.get('/:colectivoId', controller.obtenerColectivoPorId.bind(controller));
+    router.patch('/:colectivoId', controller.actualizarColectivo.bind(controller));
 
     return router;
 }

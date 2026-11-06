@@ -139,3 +139,27 @@ describe("Colectivo", () => {
     })
   })
 })
+
+describe("actualizar datos generales del colectivo", () => {
+  it("valida todos los campos antes de modificar el objeto", () => {
+    const colectivo = new Colectivo(datosValidos())
+    expect(() => colectivo.actualizarDatosGenerales({ nombre: "Nuevo nombre", ciudad: "ab" })).toThrow(DomainError)
+    expect(colectivo.nombre).toBe("Ayuda Escolar")
+    expect(colectivo.ciudad).toBeNull()
+  })
+
+  it("normaliza cambios parciales, quita ciudad y conserva relaciones y listas", () => {
+    const colectivo = new Colectivo({ ...datosValidos(), ciudad: "Avellaneda" })
+    const tipo = colectivo.tipo
+    const proyectos = colectivo.proyectos
+    expect(colectivo.actualizarDatosGenerales({ nombre: "  Nuevo nombre  ", ciudad: "  " })).toEqual({ nombre: "Nuevo nombre", ciudad: null })
+    expect(colectivo.descripcion).toBe(datosValidos().descripcion)
+    expect(colectivo.tipo).toBe(tipo)
+    expect(colectivo.proyectos).toBe(proyectos)
+  })
+
+  it.each([{}, { tipo: "ong" }, { nombre: null }, { nombre: "a" }, { descripcion: "corta" }, { ciudad: 123 }])("rechaza una actualización inválida %p", datos => {
+    const colectivo = new Colectivo(datosValidos())
+    expect(() => colectivo.actualizarDatosGenerales(datos)).toThrow(DomainError)
+  })
+})

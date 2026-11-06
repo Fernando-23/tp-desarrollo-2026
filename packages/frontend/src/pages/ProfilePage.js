@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useNavigate } from "react-router-dom";
 import {
@@ -10,6 +10,7 @@ import {
 import { useActor } from "../hooks/useActor";
 import { useAction, useResource } from "../hooks/useResource";
 import OrganizationProfile from "../components/OrganizationProfile";
+import { colectivosService as colectivosHttp } from "../services/colectivos";
 import {
   ActorRequired,
   Check,
@@ -516,22 +517,37 @@ AccountsEditor.propTypes = {
 
 export default function ProfilePage() {
   const { actor, selectActor } = useActor();
+  const actorId = actor?.id;
+  const actorTipo = actor?.tipo;
+  const account = useRef({ actor, selectActor });
+  account.current = { actor, selectActor };
   const [organizationUpdated, setOrganizationUpdated] = useState(false);
   const profile = useResource(
     useCallback(
       (signal) =>
-        !actor
+        !actorId
           ? null
-          : actor.tipo === "colectivo"
-            ? colectivosService.obtener(actor.id, signal)
-            : colaboradoresService.obtener(actor.id, signal),
-      [actor],
+          : actorTipo === "colectivo"
+            ? colectivosHttp.obtener(actorId, signal)
+            : colaboradoresService.obtener(actorId, signal),
+      [actorId, actorTipo],
     ),
   );
+  useEffect(() => {
+    const { actor: currentActor, selectActor: updateActor } = account.current;
+    if (
+      currentActor?.tipo === "colectivo" &&
+      profile.data?.id === currentActor.id &&
+      profile.data.nombre !== currentActor.nombre
+    ) {
+      updateActor({ ...currentActor, nombre: profile.data.nombre });
+    }
+  }, [profile.data]);
   if (!actor) return <ActorRequired />;
   const saved = (person) => {
     if (actor.tipo === "colectivo") setOrganizationUpdated(true);
     selectActor({ ...actor, nombre: personName(person) });
+    profile.reload();
   };
   return (
     <>
