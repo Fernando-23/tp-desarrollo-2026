@@ -26,7 +26,7 @@ export class AuthController {
         res.status(200).json(new SesionDTO(usuario));
     };
 
-    // El JWT es stateless: cerrar sesión borra la cookie del navegador, el token en sí vence solo.
+    // cerrar sesión borra la cookie del navegador, el token en sí vence solo.
     cerrarSesion = (req, res) => {
         res.clearCookie(this.configuracion.cookie.nombre, this._opcionesCookie());
         res.status(204).end();

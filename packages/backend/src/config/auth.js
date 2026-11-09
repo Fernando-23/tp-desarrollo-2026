@@ -1,5 +1,6 @@
-// Configuración de autenticación leída del entorno. Falla al arrancar si falta el secreto,
-// para no levantar nunca un servidor que firme tokens con un valor por defecto.
+/* Falla al arrancar si falta el secreto,
+para no levantar nunca un servidor que firme tokens con un valor por defecto.
+*/
 export const NOMBRE_COOKIE_AUTH = "cav_token";
 
 export function cargarConfiguracionAuth(env = process.env) {
@@ -19,8 +20,8 @@ export function cargarConfiguracionAuth(env = process.env) {
         rondasHash: 10,
         cookie: {
             nombre: NOMBRE_COOKIE_AUTH,
-            // En producción (HTTPS) la cookie solo viaja cifrada.
-            secure: env.COOKIE_SECURE === "true" || env.NODE_ENV === "production",
+            // COOKIE_SECURE=true cuando el backend se sirve por HTTPS: la cookie solo viaja cifrada.
+            secure: env.COOKIE_SECURE === "true",
         },
     };
 }

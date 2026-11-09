@@ -17,7 +17,8 @@ const enlaceProyectoSchema = z.string().trim().url().regex(/^https?:\/\//i, "Deb
 export const proyectoSchema = z.object({
     titulo: z.string().min(3).openapi({ example: "Desarrollo App Solidaria" }),
     descripcion: z.string().min(10).openapi({ example: "Necesitamos una app para gestionar donaciones." }),
-    colectivoId: z.string().openapi({ example: "col_123" }),
+    // Opcional: el dueño sale de la sesión. Si se envía debe coincidir con el colectivo logueado.
+    colectivoId: z.string().optional().openapi({ description: "Opcional; si se envía debe ser el colectivo de la sesión.", example: "col_123" }),
     busquedaAbierta: z.boolean().optional().openapi({
         description: "Habilita la búsqueda de colaboraciones. Si se omite, se crea abierta.", example: true,
     }),
@@ -42,11 +43,6 @@ export const actualizarProyectoSchema = z.object({
     enlaceCodigoFuente: enlaceProyectoSchema.optional(),
 }).strict().refine(datos => Object.values(datos).some(valor => valor !== undefined), {
     message: "Debe indicar al menos un dato del proyecto",
-});
-
-// Contexto de prueba hasta integrar la identidad autenticada de AUTH.
-export const edicionProyectoHeadersSchema = z.object({
-    "x-colectivo-id": z.uuid(),
 });
 
 export const proyectosColectivoParamsSchema = z.object({

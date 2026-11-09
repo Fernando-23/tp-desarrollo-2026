@@ -1,4 +1,5 @@
-import { proyectoSchema, actualizarProyectoSchema, edicionProyectoHeadersSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
+import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
+import { AccesoDenegadoError } from "../domain/errors/AuthErrors.js";
 import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js"
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js"
@@ -13,7 +14,12 @@ export class ProyectoController {
         const validacion = proyectoSchema.safeParse(req.body);
         if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
-        const proyecto = await this.proyectoService.crearProyecto(validacion.data);
+        // El dueño es el colectivo logueado. Si el body trae otro colectivoId, se rechaza.
+        const { actorId } = req.usuario;
+        if (validacion.data.colectivoId !== undefined && validacion.data.colectivoId !== actorId) {
+            throw new AccesoDenegadoError("Solo podés crear proyectos para tu colectivo.");
+        }
+        const proyecto = await this.proyectoService.crearProyecto({ ...validacion.data, colectivoId: actorId });
         res.status(201).json(ProyectoMapper.toDto(proyecto));
     };
 
@@ -23,12 +29,10 @@ export class ProyectoController {
     };
 
     actualizar = async (req, res) => {
-        const headers = edicionProyectoHeadersSchema.safeParse({ "x-colectivo-id": req.headers?.["x-colectivo-id"] });
-        if (!headers.success) throw new ValidationError(headers.error.issues);
         const validacion = actualizarProyectoSchema.safeParse(req.body);
         if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
-        const proyecto = await this.proyectoService.actualizarProyecto(req.params.id, validacion.data, headers.data["x-colectivo-id"]);
+        const proyecto = await this.proyectoService.actualizarProyecto(req.params.id, validacion.data, req.usuario.actorId);
         res.status(200).json(ProyectoMapper.toDetalleDto(proyecto));
     };
 

@@ -63,13 +63,18 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
 
     const crear = async (controller, datos) => {
         const res = respuesta();
-        await controller.crear({ body: datos }, res);
+        await controller.crear({ body: datos, usuario: sesionDe(colectivoSesion) }, res);
         return res;
     };
 
+    // req.usuario lo completa el middleware de autenticación a partir del JWT.
+    const sesionDe = actorId => ({ id: 'usuario-test', rol: 'COLECTIVO', actorId });
+    let colectivoSesion;
+    beforeEach(() => { colectivoSesion = datosProyecto.colectivoId; });
+
     const editar = async (controller, id, body, colectivoId) => {
         const res = respuesta();
-        await controller.actualizar({ params: { id }, headers: { 'x-colectivo-id': colectivoId }, body }, res);
+        await controller.actualizar({ params: { id }, usuario: sesionDe(colectivoId), body }, res);
         return res;
     };
 
@@ -158,11 +163,20 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         expect(documentos.get(creado.body.id)).toEqual(anterior);
     });
 
-    test('PATCH comprueba el contexto de colectivo y la existencia del proyecto', async () => {
+    test('POST toma el colectivo de la sesión y rechaza un colectivoId ajeno en el body', async () => {
+        const sinColectivo = { ...datosProyecto };
+        delete sinColectivo.colectivoId;
+        const creado = await crear(proyectoController, sinColectivo);
+        expect(creado.status).toHaveBeenCalledWith(201);
+        expect(creado.body.colectivoId).toBe(datosProyecto.colectivoId);
+
+        await expect(crear(proyectoController, { ...datosProyecto, colectivoId: '00000000-0000-4000-8000-000000000000' }))
+            .rejects.toMatchObject({ statusCode: 403 });
+    });
+
+    test('PATCH solo lo permite al colectivo de la sesión y comprueba que exista el proyecto', async () => {
         const creado = await crear(proyectoController, datosProyecto);
         model.updateOne.mockClear();
-        await expect(editar(proyectoController, creado.body.id, { titulo: 'Otro título' }, undefined)).rejects.toMatchObject({ statusCode: 400 });
-        await expect(editar(proyectoController, creado.body.id, { titulo: 'Otro título' }, 'no-uuid')).rejects.toMatchObject({ statusCode: 400 });
         await expect(editar(proyectoController, creado.body.id, { titulo: 'Otro título' }, '00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({ statusCode: 403 });
         await expect(editar(proyectoController, 'inexistente', { titulo: 'Otro título' }, datosProyecto.colectivoId)).rejects.toMatchObject({ statusCode: 404 });
         expect(model.updateOne).not.toHaveBeenCalled();
@@ -360,7 +374,8 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         expect(schemas.ProyectoActualizacion.additionalProperties).toBe(false);
         const patch = swagger.paths['/api/proyectos/{id}'].patch;
         expect(patch.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/ProyectoDetalleRespuesta');
-        expect(patch.parameters).toContainEqual(expect.objectContaining({ in: 'header', name: 'x-colectivo-id', required: true }));
+        expect(patch.security).toEqual([{ cookieAuth: [] }]);
+        expect(patch.parameters ?? []).not.toContainEqual(expect.objectContaining({ in: 'header' }));
         expect(schemas.Perfil.required).toContain('limiteColaboraciones');
         expect(schemas.PerfilActualizacion.required ?? []).not.toContain('limiteColaboraciones');
     });

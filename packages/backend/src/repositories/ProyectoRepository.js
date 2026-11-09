@@ -101,10 +101,12 @@ export class ProyectoRepository {
             fechaAlta: doc.fechaAlta,
             fechaLimite: doc.fechaLimite,
             fechaCierre: doc.fechaCierre,
-            busquedaAbierta: doc.busquedaAbierta,
-            busquedaAbiertaHasta: doc.busquedaAbiertaHasta,
-            enlaceSistemaEnFuncionamiento: doc.enlaceSistemaEnFuncionamiento,
-            enlaceCodigoFuente: doc.enlaceCodigoFuente,
+            // Proyectos guardados antes de existir la búsqueda no tienen estos campos (lean() no aplica defaults):
+            // se leen con los mismos valores por defecto que usa el dominio al crear.
+            busquedaAbierta: doc.busquedaAbierta ?? true,
+            busquedaAbiertaHasta: doc.busquedaAbiertaHasta ?? null,
+            enlaceSistemaEnFuncionamiento: doc.enlaceSistemaEnFuncionamiento ?? null,
+            enlaceCodigoFuente: doc.enlaceCodigoFuente ?? null,
         });
 
         for (const perfil of doc.perfiles) {

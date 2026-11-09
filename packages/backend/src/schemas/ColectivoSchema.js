@@ -12,9 +12,6 @@ export const ColectivoSchema = z.object({
 
 export const edicionColectivoParamsSchema = z.object({ colectivoId: z.uuid() }).strict();
 
-// Contexto declarativo de prueba; AUTH deberá aportar una identidad verificada.
-export const edicionColectivoHeadersSchema = z.object({ "x-colectivo-id": z.uuid() });
-
 export const actualizarColectivoSchema = z.object({
     nombre: z.string().trim().min(3).optional(),
     descripcion: z.string().trim().min(10).optional(),

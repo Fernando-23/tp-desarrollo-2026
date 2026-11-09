@@ -46,8 +46,8 @@ registry.registerPath({
     method: "post",
     path: "/api/auth/logout",
     tags: ["Auth"],
-    summary: "Cierra la sesión borrando la cookie",
-    responses: { 204: { description: "Cookie eliminada" } },
+    summary: "Cierra la sesión",
+    responses: { 204: { description: "Sesión cerrada" } },
 });
 
 registry.registerPath({

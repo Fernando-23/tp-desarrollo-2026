@@ -111,7 +111,7 @@ const autenticar = crearAutenticacion(authService, configuracionAuth.cookie.nomb
 const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colectivoService, habilidadService, perfilService, postulacionService };
 
 app.use("/api/auth", crearAuthRoutes(authService, configuracionAuth, autenticar));
-app.use("/api", crearRoutes(services));
+app.use("/api", crearRoutes(services, autenticar));
 app.use(errorHandler);
 
 export default app;

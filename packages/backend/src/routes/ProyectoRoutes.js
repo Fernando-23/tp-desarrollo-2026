@@ -1,17 +1,23 @@
 import express from "express";
 import { ProyectoController } from "../controllers/ProyectoController.js";
+import { requerirRol, soloProyectoPropio } from "../middlewares/Autenticacion.js";
+import { RolUsuario } from "../domain/enums/RolUsuario.js";
 
-export const crearProyectoRoutes = (proyectoService) => {
+export const crearProyectoRoutes = (proyectoService, autenticar) => {
     const router = express.Router();
     const controller = new ProyectoController(proyectoService);
+    const soloColectivo = [autenticar, requerirRol(RolUsuario.COLECTIVO)];
+    const propio = soloProyectoPropio(autenticar, proyectoService, "id");
 
-    router.post("/", controller.crear);
+    // El colectivo dueño sale de la sesión, no del body.
+    router.post("/", soloColectivo, controller.crear);
     router.get("/", controller.obtenerTodos);
     router.get("/compatibles", controller.buscarPorHabilidadesDeColaborador);
     router.get("/:id", controller.obtenerPorId);
-    router.patch("/:id", controller.actualizar);
-    router.get("/:id/perfiles/:perfilId/colaboradores-compatibles",controller.buscarPorPerfilDeProyecto);
-    router.patch("/:id/cierre", controller.cerrar);
+    // ProyectoService.actualizarProyecto vuelve a comprobar la pertenencia con el actor de la sesión.
+    router.patch("/:id", propio, controller.actualizar);
+    router.get("/:id/perfiles/:perfilId/colaboradores-compatibles", propio, controller.buscarPorPerfilDeProyecto);
+    router.patch("/:id/cierre", propio, controller.cerrar);
     return router;
 };
 
