@@ -1,8 +1,11 @@
 import express from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import swaggerUi from "swagger-ui-express";
 import { crearRoutes } from "./routes/index.js";
+import { crearAuthRoutes } from "./routes/AuthRoutes.js";
 import { generarSwagger } from "./config/swagger.js";
+import { cargarConfiguracionAuth, cargarOrigenesPermitidos } from "./config/auth.js";
 
 // Importa y ejecuta el registro de cada entidad en el registry compartido
 import "./docs/ProyectoDocs.js";
@@ -14,6 +17,7 @@ import "./docs/PerfilDocs.js";
 import "./docs/ColectivoDocs.js";
 import "./docs/HabilidadDocs.js";
 import "./docs/HealthDocs.js";
+import "./docs/AuthDocs.js";
 
 // Repositories
 import { ProyectoRepository } from "./repositories/ProyectoRepository.js";
@@ -23,6 +27,7 @@ import { TipoColectivoRepository } from "./repositories/TipoColectivoRepository.
 import { HabilidadRepository } from "./repositories/HabilidadRepository.js";
 import { NotificacionRepository } from "./repositories/NotificacionRepository.js";
 import { PostulacionRepository } from "./repositories/PostulacionRepository.js";
+import { UsuarioRepository } from "./repositories/UsuarioRepository.js";
 
 
 // Services
@@ -43,13 +48,20 @@ import { ProvinciaRepository } from "./repositories/ProvinciaRepository.js";
 import { PerfilRepository } from "./repositories/PerfilRepository.js";
 import { PerfilService } from "./services/PerfilService.js";
 import { PostulacionService } from "./services/PostulacionService.js";
+import { AuthService } from "./services/AuthService.js";
 
 import { errorHandler } from "./middlewares/ErrorHandler.js";
+import { crearAutenticacion } from "./middlewares/Autenticacion.js";
+
+// Lanza un error si falta JWT_SECRET: el servidor no arranca sin secreto.
+const configuracionAuth = cargarConfiguracionAuth();
 
 const app = express();
 
 app.use(express.json());
-app.use(cors());
+// Con cookies el origen debe ser explícito: "*" no se admite junto con credentials.
+app.use(cors({ origin: cargarOrigenesPermitidos(), credentials: true }));
+app.use(cookieParser());
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
 
@@ -64,6 +76,7 @@ const paisRepository = new PaisRepository();
 const provinciaRepository = new ProvinciaRepository();
 const perfilRepository = new PerfilRepository(proyectoRepository);
 const notificacionRepository = new NotificacionRepository();
+const usuarioRepository = new UsuarioRepository();
 
 const colectivoService = new ColectivoService(colectivoRepository, tipoColectivoRepository,paisRepository,provinciaRepository);
 
@@ -92,8 +105,12 @@ const perfilService = new PerfilService(perfilRepository, proyectoService, habil
 const postulacionService = new PostulacionService(postulacionRepository, proyectoRepository, colectivoService, colaboradorService);
 
 
+const authService = new AuthService(usuarioRepository, colectivoService, colaboradorService, configuracionAuth);
+const autenticar = crearAutenticacion(authService, configuracionAuth.cookie.nombre);
+
 const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colectivoService, habilidadService, perfilService, postulacionService };
 
+app.use("/api/auth", crearAuthRoutes(authService, configuracionAuth, autenticar));
 app.use("/api", crearRoutes(services));
 app.use(errorHandler);
 

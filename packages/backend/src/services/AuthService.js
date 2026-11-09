@@ -1,0 +1,83 @@
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { Usuario } from "../domain/Usuario.js";
+import { RolUsuario } from "../domain/enums/RolUsuario.js";
+import { ConflictError } from "../domain/errors/ConflictError.js";
+import { CredencialesInvalidasError, NoAutenticadoError } from "../domain/errors/AuthErrors.js";
+
+const ALGORITMO = "HS256";
+
+export class AuthService {
+    constructor(usuarioRepository, colectivoService, colaboradorService, configuracion) {
+        this.usuarioRepository = usuarioRepository;
+        this.colectivoService = colectivoService;
+        this.colaboradorService = colaboradorService;
+        this.configuracion = configuracion;
+        this._hashFicticio = null;
+    }
+
+    // Por ahora vincula credenciales a un colectivo o persona que ya existe.
+    // Pendiente: que el registro cree el actor y el usuario en el mismo paso.
+    async registrar({ email, password, rol, actorId }) {
+        if (await this.usuarioRepository.findByEmail(email)) {
+            throw new ConflictError("Ya existe un usuario registrado con ese email.");
+        }
+        await this._verificarActor(rol, actorId);
+        if (await this.usuarioRepository.existePorActorId(actorId)) {
+            throw new ConflictError("Ese colectivo o persona ya tiene un usuario.");
+        }
+
+        const passwordHash = await bcrypt.hash(password, this.configuracion.rondasHash);
+        const usuario = new Usuario({ email, passwordHash, rol, actorId });
+        await this.usuarioRepository.save(usuario);
+        return { usuario, token: this._firmar(usuario) };
+    }
+
+    async iniciarSesion({ email, password }) {
+        const usuario = await this.usuarioRepository.findByEmail(email);
+        // Si el email no existe se compara igual contra un hash ficticio,
+        // así la respuesta tarda lo mismo y no revela qué emails están registrados.
+        const hash = usuario?.passwordHash ?? await this._obtenerHashFicticio();
+        const coincide = await bcrypt.compare(password, hash);
+        if (!usuario || !coincide) throw new CredencialesInvalidasError();
+
+        return { usuario, token: this._firmar(usuario) };
+    }
+
+    // Devuelve la identidad contenida en un token válido; lanza 401 si falta, venció o fue alterado.
+    verificarToken(token) {
+        if (!token) throw new NoAutenticadoError();
+        try {
+            const payload = jwt.verify(token, this.configuracion.secreto, { algorithms: [ALGORITMO] });
+            return { id: payload.sub, rol: payload.rol, actorId: payload.actorId };
+        } catch {
+            throw new NoAutenticadoError("La sesión es inválida o expiró. Iniciá sesión nuevamente.");
+        }
+    }
+
+    async obtenerUsuario(id) {
+        const usuario = await this.usuarioRepository.findById(id);
+        if (!usuario) throw new NoAutenticadoError("El usuario de la sesión ya no existe.");
+        return usuario;
+    }
+
+    _firmar(usuario) {
+        // Solo identificadores en el payload: el JWT se puede leer, nunca poner datos sensibles.
+        return jwt.sign(
+            { sub: usuario.id, rol: usuario.rol, actorId: usuario.actorId },
+            this.configuracion.secreto,
+            { algorithm: ALGORITMO, expiresIn: this.configuracion.expiracionSegundos },
+        );
+    }
+
+    async _verificarActor(rol, actorId) {
+        // Los services lanzan 404 si el colectivo o la persona no existen.
+        if (rol === RolUsuario.COLECTIVO) await this.colectivoService.obtenerColectivoPorId(actorId);
+        else await this.colaboradorService.obtenerColaboradorPorId(actorId);
+    }
+
+    async _obtenerHashFicticio() {
+        this._hashFicticio ??= await bcrypt.hash("password-ficticia", this.configuracion.rondasHash);
+        return this._hashFicticio;
+    }
+}
