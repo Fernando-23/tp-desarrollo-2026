@@ -156,7 +156,7 @@ test("guarda los tres campos por HTTP, quita ciudad y actualiza encabezado y sid
   expect(screen.getByText("No informada")).toBeInTheDocument();
   expect(patches()[0][0]).toMatchObject({
     url: path,
-    headers: { "X-Colectivo-Id": "colectivo-real" },
+    headers: { "Content-Type": "application/json" },
     data: {
       nombre: "Nuevo nombre",
       descripcion: "Una descripción actualizada.",

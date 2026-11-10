@@ -11,12 +11,7 @@ const labels = {
   enlaceSistemaEnFuncionamiento: "Enlace al sistema",
 };
 
-export default function ProjectEditForm({
-  project,
-  colectivoId,
-  onSaved,
-  onCancel,
-}) {
+export default function ProjectEditForm({ project, onSaved, onCancel }) {
   const [form, setForm] = useState(() =>
     Object.fromEntries(
       Object.keys(labels).map((campo) => [campo, project[campo] || ""]),
@@ -45,11 +40,7 @@ export default function ProjectEditForm({
     setFieldErrors([]);
     const result = await action.run(async () => {
       try {
-        return await proyectosService.actualizar(
-          project.id,
-          changes,
-          colectivoId,
-        );
+        return await proyectosService.actualizar(project.id, changes);
       } catch (error) {
         if (active.current) setFieldErrors(error.errores || []);
         throw error;
@@ -137,7 +128,6 @@ export default function ProjectEditForm({
 
 ProjectEditForm.propTypes = {
   project: PropTypes.object.isRequired,
-  colectivoId: PropTypes.string.isRequired,
   onSaved: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };

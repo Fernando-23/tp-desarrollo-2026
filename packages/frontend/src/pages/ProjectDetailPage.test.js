@@ -258,10 +258,7 @@ test("guarda solo los campos cambiados por HTTP y recarga el detalle conservando
       titulo: "Mapa actualizado",
       enlaceCodigoFuente: "https://example.org/nuevo",
     },
-    headers: {
-      "Content-Type": "application/json",
-      "X-Colectivo-Id": "colectivo-real",
-    },
+    headers: { "Content-Type": "application/json" },
   });
   expect(axios.request).toHaveBeenCalledTimes(3);
   expect(
@@ -363,20 +360,14 @@ test("evita doble envío y no actualiza otra vista si el guardado termina despu�
   expect(axios.request).toHaveBeenCalledTimes(calls);
 });
 
-test("el servicio de actualización codifica el ID y envía el contexto de colectivo", async () => {
-  await proyectosService.actualizar(
-    "un/id",
-    { titulo: "Otro título" },
-    "colectivo-real",
-  );
-  expect(axios.request).toHaveBeenCalledWith(
-    expect.objectContaining({
-      url: "proyectos/un%2Fid",
-      method: "PATCH",
-      data: { titulo: "Otro título" },
-      headers: expect.objectContaining({ "X-Colectivo-Id": "colectivo-real" }),
-    }),
-  );
+test("el servicio de actualización codifica el ID y no envía la identidad en headers", async () => {
+  await proyectosService.actualizar("un/id", { titulo: "Otro título" });
+  expect(axios.request).toHaveBeenCalledWith({
+    url: "proyectos/un%2Fid",
+    method: "PATCH",
+    data: { titulo: "Otro título" },
+    headers: { "Content-Type": "application/json" },
+  });
 });
 
 test("navega desde el catálogo real al detalle, avance y vuelta sin inventar datos", async () => {
