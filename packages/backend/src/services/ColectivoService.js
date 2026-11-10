@@ -30,6 +30,11 @@ export class ColectivoService {
         return await this.colectivoRepository.save(colectivo);
     }
 
+    // Solo para deshacer un registro que no pudo crear el usuario.
+    async eliminarColectivo(id) {
+        await this.colectivoRepository.delete(id);
+    }
+
     async obtenerColectivoPorId(id) {
         const colectivo = await this.colectivoRepository.findById(id);
         if (!colectivo) 

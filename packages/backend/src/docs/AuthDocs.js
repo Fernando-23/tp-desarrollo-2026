@@ -19,13 +19,15 @@ registry.registerPath({
     method: "post",
     path: "/api/auth/registro",
     tags: ["Auth"],
-    summary: "Registra credenciales para un colectivo o persona existente e inicia sesión",
+    summary: "Crea un colectivo o una persona colaboradora junto con su usuario e inicia sesión",
+    description: "Según el rol, el body lleva `colectivo` o `persona` con los mismos datos que el alta de cada uno. "
+        + "El id del actor lo genera el servidor: no se puede registrar un usuario para un actor existente.",
     request: { body: { content: json(registroDoc) } },
     responses: {
-        201: { description: "Usuario creado; la cookie de sesión queda guardada", headers: setCookie, content: json(sesionDoc) },
+        201: { description: "Actor y usuario creados; la cookie de sesión queda guardada", headers: setCookie, content: json(sesionDoc) },
         400: { description: "Datos inválidos" },
-        404: { description: "El colectivo o la persona no existe" },
-        409: { description: "El email o el actor ya tienen usuario" },
+        404: { description: "No existe el tipo de colectivo, el país, la provincia o alguna habilidad indicada" },
+        409: { description: "Ya existe un usuario con ese email" },
     },
 });
 

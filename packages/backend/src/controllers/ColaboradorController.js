@@ -1,4 +1,4 @@
-import { personaColaboradoraSchema, actualizarColaboradorSchema} from "../schemas/ColaboradorSchema.js";
+import { actualizarColaboradorSchema } from "../schemas/ColaboradorSchema.js";
 import { cuentaRequestSchema} from "../schemas/CuentaSchema.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js";
 import { ValidationError } from "../domain/errors/ValidationError.js";
@@ -9,14 +9,6 @@ export class ColaboradorController {
     }
 
     // Colaborador
-    crear = async (req, res) => {
-        const validacion = personaColaboradoraSchema.safeParse(req.body);
-        if (!validacion.success) throw new ValidationError(validacion.error.issues);
-
-        const colaborador = await this.colaboradorService.crearColaborador(validacion.data);
-        res.status(201).json(ColaboradorMapper.toDto(colaborador));
-    };
-
     obtenerPorId = async (req, res) => {
         const colaborador = await this.colaboradorService.obtenerColaboradorPorId(req.params.id);
         res.status(200).json(ColaboradorMapper.toDto(colaborador));

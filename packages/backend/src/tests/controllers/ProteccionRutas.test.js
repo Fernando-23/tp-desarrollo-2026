@@ -55,10 +55,8 @@ const PUBLICAS = [
     ['GET', `/api/proyectos/${proyectoId}/perfiles/${otroId}`],
     ['GET', `/api/colectivos/${colectivoId}`],
     ['GET', `/api/colectivos/${colectivoId}/proyectos`],
-    ['POST', '/api/colectivos'],
     ['GET', '/api/colaboradores'],
     ['GET', `/api/colaboradores/${personaId}`],
-    ['POST', '/api/colaboradores'],
     ['GET', '/api/habilidades'],
     ['GET', '/api/habilidades/react'],
 ];
@@ -100,6 +98,12 @@ describe('Protección de rutas', () => {
 
     test.each(PUBLICAS)('%s %s es pública', async (method, path) => {
         expect(await estado(method, path)).not.toBe(401);
+    });
+
+    // Las altas sueltas se reemplazaron por POST /api/auth/registro, que crea actor y usuario juntos.
+    test.each([['POST', '/api/colectivos'], ['POST', '/api/colaboradores']])('%s %s ya no existe (404)', async (method, path) => {
+        expect(await estado(method, path)).toBe(404);
+        expect(await estado(method, path, cookieDeColectivo(colectivoId))).toBe(404);
     });
 
     test('POST /api/habilidades pide sesión, de cualquier rol', async () => {

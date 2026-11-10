@@ -17,58 +17,87 @@ const crearRepoEnMemoria = () => {
         save: jest.fn(async usuario => { usuarios.push(usuario); return usuario; }),
         findById: jest.fn(async id => usuarios.find(u => u.id === id) ?? null),
         findByEmail: jest.fn(async email => usuarios.find(u => u.email === Usuario.normalizarEmail(email)) ?? null),
-        existePorActorId: jest.fn(async actorId => usuarios.some(u => u.actorId === actorId)),
     };
 };
 
 describe('AuthService', () => {
-    let repo, colectivoService, colaboradorService, service, colectivoId;
+    let repo, colectivoService, colaboradorService, service, colectivoId, personaId;
+    const datosColectivo = { nombre: 'Comedor Los Pibes', descripcion: 'Cocinamos para el barrio', tipo: 'comedor' };
+    const datosPersona = { nombre: 'Ada', habilidades: ['react'] };
 
     beforeEach(() => {
         colectivoId = randomUUID();
+        personaId = randomUUID();
         repo = crearRepoEnMemoria();
-        colectivoService = { obtenerColectivoPorId: jest.fn(async id => ({ id })) };
-        colaboradorService = { obtenerColaboradorPorId: jest.fn(async id => ({ id })) };
+        // El id lo genera el alta del actor, nunca el cliente.
+        colectivoService = {
+            cargarColectivo: jest.fn(async datos => ({ id: colectivoId, ...datos })),
+            eliminarColectivo: jest.fn(async () => {}),
+        };
+        colaboradorService = {
+            crearColaborador: jest.fn(async datos => ({ id: personaId, ...datos })),
+            eliminarColaborador: jest.fn(async () => {}),
+        };
         service = new AuthService(repo, colectivoService, colaboradorService, configuracion);
     });
 
     const registrarColectivo = (datos = {}) => service.registrar({
-        email: 'Colectivo@Ejemplo.org', password: 'clave-segura', rol: RolUsuario.COLECTIVO, actorId: colectivoId, ...datos,
+        email: 'Colectivo@Ejemplo.org', password: 'clave-segura', rol: RolUsuario.COLECTIVO, colectivo: datosColectivo, ...datos,
+    });
+    const registrarPersona = () => service.registrar({
+        email: 'ada@ejemplo.org', password: 'clave-segura', rol: RolUsuario.COLABORADORA, persona: datosPersona,
     });
 
     describe('registrar', () => {
-        test('guarda el hash (no la contraseña) y devuelve un token del actor', async () => {
+        test('crea el colectivo y su usuario, guarda el hash y devuelve un token del colectivo nuevo', async () => {
             const { usuario, token } = await registrarColectivo();
 
-            expect(usuario.email).toBe('colectivo@ejemplo.org');
+            expect(colectivoService.cargarColectivo).toHaveBeenCalledWith(datosColectivo);
+            expect(usuario).toMatchObject({ email: 'colectivo@ejemplo.org', rol: 'COLECTIVO', actorId: colectivoId });
             expect(usuario.passwordHash).not.toBe('clave-segura');
-            expect(colectivoService.obtenerColectivoPorId).toHaveBeenCalledWith(colectivoId);
+            expect(repo.usuarios).toEqual([usuario]);
             expect(jwt.verify(token, configuracion.secreto)).toMatchObject({ sub: usuario.id, rol: 'COLECTIVO', actorId: colectivoId });
         });
 
-        test('verifica la persona colaboradora cuando el rol es COLABORADORA', async () => {
-            const personaId = randomUUID();
-            await service.registrar({ email: 'ada@ejemplo.org', password: 'clave-segura', rol: RolUsuario.COLABORADORA, actorId: personaId });
+        test('con rol COLABORADORA crea la persona y no un colectivo', async () => {
+            const { usuario } = await registrarPersona();
 
-            expect(colaboradorService.obtenerColaboradorPorId).toHaveBeenCalledWith(personaId);
-            expect(colectivoService.obtenerColectivoPorId).not.toHaveBeenCalled();
+            expect(colaboradorService.crearColaborador).toHaveBeenCalledWith(datosPersona);
+            expect(colectivoService.cargarColectivo).not.toHaveBeenCalled();
+            expect(usuario).toMatchObject({ rol: 'COLABORADORA', actorId: personaId });
         });
 
-        test('rechaza un email ya registrado', async () => {
+        test('rechaza un email ya registrado sin crear otro actor', async () => {
             await registrarColectivo();
-            await expect(registrarColectivo({ actorId: randomUUID() })).rejects.toThrow(ConflictError);
+            colectivoService.cargarColectivo.mockClear();
+
+            await expect(registrarColectivo({ email: 'COLECTIVO@ejemplo.org' })).rejects.toThrow(ConflictError);
+            expect(colectivoService.cargarColectivo).not.toHaveBeenCalled();
         });
 
-        test('rechaza un actor que ya tiene usuario', async () => {
-            await registrarColectivo();
-            await expect(registrarColectivo({ email: 'otro@ejemplo.org' })).rejects.toThrow(ConflictError);
-        });
-
-        test('propaga el 404 si el actor no existe y no guarda nada', async () => {
-            colectivoService.obtenerColectivoPorId.mockRejectedValue(new NotFoundError('Colectivo no encontrado'));
+        test('si los datos del actor son inválidos propaga el error y no guarda el usuario', async () => {
+            colectivoService.cargarColectivo.mockRejectedValue(new NotFoundError('No se encontró el tipo de colectivo'));
 
             await expect(registrarColectivo()).rejects.toThrow(NotFoundError);
             expect(repo.save).not.toHaveBeenCalled();
+        });
+
+        test('si no se puede guardar el usuario borra el actor recién creado', async () => {
+            repo.save.mockRejectedValue(new ConflictError('Ya existe un usuario con esos datos.'));
+
+            await expect(registrarColectivo()).rejects.toThrow(ConflictError);
+            expect(colectivoService.eliminarColectivo).toHaveBeenCalledWith(colectivoId);
+        });
+
+        test('si además falla el borrado del actor informa el error original del registro', async () => {
+            const consola = jest.spyOn(console, 'error').mockImplementation(() => {});
+            repo.save.mockRejectedValue(new ConflictError('Ya existe un usuario con esos datos.'));
+            colaboradorService.eliminarColaborador.mockRejectedValue(new Error('Mongo no responde'));
+
+            await expect(registrarPersona()).rejects.toThrow(ConflictError);
+            expect(colaboradorService.eliminarColaborador).toHaveBeenCalledWith(personaId);
+            expect(consola).toHaveBeenCalled();
+            consola.mockRestore();
         });
     });
 

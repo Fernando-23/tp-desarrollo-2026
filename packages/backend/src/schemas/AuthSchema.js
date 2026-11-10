@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import { RolUsuario } from "../domain/enums/RolUsuario.js";
+import { ColectivoSchema } from "./ColectivoSchema.js";
+import { personaColaboradoraSchema } from "./ColaboradorSchema.js";
 
 extendZodWithOpenApi(z);
 
@@ -14,13 +16,27 @@ export const loginSchema = z.object({
     password: z.string().min(1, "La contraseña es obligatoria").openapi({ example: "una-clave-segura" }),
 }).strict();
 
-export const registroSchema = z.object({
+const credencialesRegistro = {
     email: emailSchema,
     // Tope de 72: bcrypt ignora los bytes siguientes.
     password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres").max(72).openapi({ example: "una-clave-segura" }),
-    rol: z.enum(Object.values(RolUsuario)).openapi({ example: RolUsuario.COLECTIVO }),
-    actorId: z.uuid("El actorId debe ser un UUID").openapi({ description: "ID del colectivo o persona colaboradora existente" }),
+};
+
+// El registro crea el actor y el usuario juntos: no se recibe un actorId,
+// así nadie puede quedarse con un colectivo o persona que ya existe.
+export const registroColectivoSchema = z.object({
+    ...credencialesRegistro,
+    rol: z.literal(RolUsuario.COLECTIVO),
+    colectivo: ColectivoSchema,
 }).strict();
+
+export const registroColaboradoraSchema = z.object({
+    ...credencialesRegistro,
+    rol: z.literal(RolUsuario.COLABORADORA),
+    persona: personaColaboradoraSchema,
+}).strict();
+
+export const registroSchema = z.discriminatedUnion("rol", [registroColectivoSchema, registroColaboradoraSchema]);
 
 export const sesionResponseSchema = z.object({
     id: z.uuid(),

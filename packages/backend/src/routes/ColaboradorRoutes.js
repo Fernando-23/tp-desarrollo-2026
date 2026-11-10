@@ -9,8 +9,7 @@ export const crearColaboradorRoutes = (services, autenticar) => {
     const propia = soloColaboradoraPropia(autenticar, "id");
 
     const controller = new ColaboradorController(services.colaboradorService);
-    // Alta pública por ahora: el registro todavía crea el actor y después el usuario por separado.
-    router.post("/", controller.crear);
+    // No hay alta suelta: la persona se crea junto con su usuario en POST /api/auth/registro.
     // Perfil público (el DTO no incluye medios de contacto).
     router.get("/:id", controller.obtenerPorId);
     router.get("/", controller.listarTodos);

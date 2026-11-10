@@ -16,20 +16,29 @@ export class AuthService {
         this._hashFicticio = null;
     }
 
-    // Por ahora vincula credenciales a un colectivo o persona que ya existe.
-    // Pendiente: que el registro cree el actor y el usuario en el mismo paso.
-    async registrar({ email, password, rol, actorId }) {
+    // Crea el colectivo o la persona y su usuario en el mismo paso. El id del actor lo
+    // genera el servidor, así nadie puede registrarse sobre un actor que ya existe.
+    async registrar({ email, password, rol, colectivo, persona }) {
         if (await this.usuarioRepository.findByEmail(email)) {
             throw new ConflictError("Ya existe un usuario registrado con ese email.");
         }
-        await this._verificarActor(rol, actorId);
-        if (await this.usuarioRepository.existePorActorId(actorId)) {
-            throw new ConflictError("Ese colectivo o persona ya tiene un usuario.");
-        }
-
         const passwordHash = await bcrypt.hash(password, this.configuracion.rondasHash);
-        const usuario = new Usuario({ email, passwordHash, rol, actorId });
-        await this.usuarioRepository.save(usuario);
+
+        // Si los datos del actor son inválidos falla acá, antes de guardar el usuario.
+        const actor = rol === RolUsuario.COLECTIVO
+            ? await this.colectivoService.cargarColectivo(colectivo)
+            : await this.colaboradorService.crearColaborador(persona);
+
+        let usuario;
+        try {
+            usuario = new Usuario({ email, passwordHash, rol, actorId: actor.id });
+            await this.usuarioRepository.save(usuario);
+        } catch (error) {
+            // Sin transacción: se borra el actor para no dejarlo creado y sin dueño
+            // (por ejemplo, si otro registro tomó el mismo email al mismo tiempo).
+            await this._eliminarActor(rol, actor.id);
+            throw error;
+        }
         return { usuario, token: this._firmar(usuario) };
     }
 
@@ -70,10 +79,14 @@ export class AuthService {
         );
     }
 
-    async _verificarActor(rol, actorId) {
-        // Los services lanzan 404 si el colectivo o la persona no existen.
-        if (rol === RolUsuario.COLECTIVO) await this.colectivoService.obtenerColectivoPorId(actorId);
-        else await this.colaboradorService.obtenerColaboradorPorId(actorId);
+    async _eliminarActor(rol, actorId) {
+        try {
+            if (rol === RolUsuario.COLECTIVO) await this.colectivoService.eliminarColectivo(actorId);
+            else await this.colaboradorService.eliminarColaborador(actorId);
+        } catch (error) {
+            // Se informa el error original del registro; este queda en el log.
+            console.error(`No se pudo borrar el actor ${actorId} de un registro fallido:`, error);
+        }
     }
 
     async _obtenerHashFicticio() {

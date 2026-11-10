@@ -4,23 +4,12 @@ import { cuentaSchema } from '../schemas/CuentaSchema.js';
 import { personaColaboradoraSchema, actualizarColaboradorSchema, colaboradorResponseSchema } from '../schemas/ColaboradorSchema.js';
 
 const cuentaSchemaDoc = registry.register('Cuenta', cuentaSchema);
-const personaColaboradoraSchemaDoc = registry.register('PersonaColaboradora', personaColaboradoraSchema);
+// Se usa dentro del body de POST /api/auth/registro.
+registry.register('PersonaColaboradora', personaColaboradoraSchema);
 const actualizarColaboradorSchemaDoc = registry.register('ActualizarColaborador', actualizarColaboradorSchema);
 const personaPublicaSchemaDoc = registry.register('PersonaColaboradoraPublica', colaboradorResponseSchema);
 
-// Colaborador 
-registry.registerPath({
-    method: 'post',
-    path: '/api/colaboradores',
-    summary: 'Registra una nueva persona colaboradora',
-    request: { body: { content: { 'application/json': { schema: personaColaboradoraSchemaDoc } } } },
-    responses: { 
-        201: { description: 'Persona colaboradora creada exitosamente' },
-        400: { description: 'Datos de identificación o contacto inválidos' },
-        409: { description: 'Medio de contacto duplicado' }
-    }
-});
-
+// Colaborador (el alta se hace en POST /api/auth/registro)
 registry.registerPath({
     method: 'get',
     path: '/api/colaboradores/{id}',

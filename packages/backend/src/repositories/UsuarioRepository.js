@@ -28,10 +28,6 @@ export class UsuarioRepository {
         return doc ? this._aDominio(doc) : null;
     }
 
-    async existePorActorId(actorId) {
-        return (await this.model.exists({ actorId })) !== null;
-    }
-
     _aDocumento(usuario) {
         return {
             _id: usuario.id,

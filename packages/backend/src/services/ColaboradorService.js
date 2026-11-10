@@ -21,6 +21,11 @@ export class ColaboradorService {
         return await this.colaboradorRepository.save(nuevoColaborador);
     }
 
+    // Solo para deshacer un registro que no pudo crear el usuario.
+    async eliminarColaborador(id) {
+        await this.colaboradorRepository.delete(id);
+    }
+
     async obtenerColaboradorPorId(id) {
         const colaborador = await this.colaboradorRepository.findById(id);
         if (!colaborador) {

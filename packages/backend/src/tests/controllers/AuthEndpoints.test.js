@@ -18,18 +18,21 @@ const configuracion = {
 };
 
 describe('Endpoints de autenticación con cookie httpOnly', () => {
-    let server, colectivoId;
+    let server, colectivoId, personaId, colectivoService, colaboradorService;
 
     beforeEach(async () => {
         colectivoId = randomUUID();
+        personaId = randomUUID();
         const usuarios = [];
         const repo = {
             save: jest.fn(async u => { usuarios.push(u); return u; }),
             findById: jest.fn(async id => usuarios.find(u => u.id === id) ?? null),
             findByEmail: jest.fn(async email => usuarios.find(u => u.email === Usuario.normalizarEmail(email)) ?? null),
-            existePorActorId: jest.fn(async actorId => usuarios.some(u => u.actorId === actorId)),
         };
-        const authService = new AuthService(repo, { obtenerColectivoPorId: async id => ({ id }) }, { obtenerColaboradorPorId: async id => ({ id }) }, configuracion);
+        // El alta del actor genera su id; acá se fija para poder comprobarlo.
+        colectivoService = { cargarColectivo: jest.fn(async () => ({ id: colectivoId })), eliminarColectivo: jest.fn() };
+        colaboradorService = { crearColaborador: jest.fn(async () => ({ id: personaId })), eliminarColaborador: jest.fn() };
+        const authService = new AuthService(repo, colectivoService, colaboradorService, configuracion);
         const autenticar = crearAutenticacion(authService, configuracion.cookie.nombre);
 
         const app = express();
@@ -68,8 +71,54 @@ describe('Endpoints de autenticación con cookie httpOnly', () => {
     });
 
     const cookieDe = res => res.headers['set-cookie']?.[0]?.split(';')[0];
+    const colectivo = { nombre: 'Comedor Los Pibes', descripcion: 'Cocinamos para el barrio', tipo: 'comedor' };
     const registrar = () => consultar('POST', '/api/auth/registro', {
-        body: { email: 'colectivo@ejemplo.org', password: 'clave-segura', rol: 'COLECTIVO', actorId: colectivoId },
+        body: { email: 'colectivo@ejemplo.org', password: 'clave-segura', rol: 'COLECTIVO', colectivo },
+    });
+
+    test('registro crea el colectivo con su usuario y deja la sesión iniciada', async () => {
+        const res = await registrar();
+
+        expect(res.status).toBe(201);
+        expect(res.body).toEqual({ id: expect.any(String), email: 'colectivo@ejemplo.org', rol: 'COLECTIVO', actorId: colectivoId });
+        expect(colectivoService.cargarColectivo).toHaveBeenCalledWith(colectivo);
+        const sesion = await consultar('GET', '/api/auth/sesion', { cookie: cookieDe(res) });
+        expect(sesion.body.actorId).toBe(colectivoId);
+    });
+
+    test('registro de una persona colaboradora crea la persona', async () => {
+        const res = await consultar('POST', '/api/auth/registro', {
+            body: { email: 'ada@ejemplo.org', password: 'clave-segura', rol: 'COLABORADORA', persona: { nombre: 'Ada' } },
+        });
+
+        expect(res.status).toBe(201);
+        expect(res.body).toMatchObject({ rol: 'COLABORADORA', actorId: personaId });
+        expect(colaboradorService.crearColaborador).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'Ada' }));
+    });
+
+    test.each([
+        ['datos del colectivo más un actorId', { rol: 'COLECTIVO', colectivo, actorId: randomUUID() }],
+        ['solo un actorId, como el registro anterior', { rol: 'COLECTIVO', actorId: randomUUID() }],
+        ['datos de persona con rol COLECTIVO', { rol: 'COLECTIVO', persona: { nombre: 'Ada' } }],
+        ['un rol inexistente', { rol: 'ADMIN', colectivo }],
+        ['un colectivo sin descripción', { rol: 'COLECTIVO', colectivo: { nombre: 'Comedor', tipo: 'comedor' } }],
+    ])('registro con %s responde 400 sin crear nada', async (_, datos) => {
+        const res = await consultar('POST', '/api/auth/registro', {
+            body: { email: 'colectivo@ejemplo.org', password: 'clave-segura', ...datos },
+        });
+
+        expect(res.status).toBe(400);
+        expect(res.headers['set-cookie']).toBeUndefined();
+        expect(colectivoService.cargarColectivo).not.toHaveBeenCalled();
+        expect(colaboradorService.crearColaborador).not.toHaveBeenCalled();
+    });
+
+    test('registro con un email ya usado responde 409 sin crear otro colectivo', async () => {
+        await registrar();
+        const res = await registrar();
+
+        expect(res.status).toBe(409);
+        expect(colectivoService.cargarColectivo).toHaveBeenCalledTimes(1);
     });
 
     test('login guarda el JWT en una cookie httpOnly y no lo expone en el body', async () => {

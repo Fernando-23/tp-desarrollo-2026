@@ -6,8 +6,7 @@ export const crearColectivoRoutes = (colectivoService, autenticar) => {
     const router = express.Router();
     const controller = new ColectivoController(colectivoService);
 
-    // Alta pública por ahora: el registro todavía crea el actor y después el usuario por separado.
-    router.post('/', controller.cargarColectivo.bind(controller));
+    // No hay alta suelta: el colectivo se crea junto con su usuario en POST /api/auth/registro.
     router.get('/:colectivoId', controller.obtenerColectivoPorId.bind(controller));
     router.patch('/:colectivoId', soloColectivoPropio(autenticar), controller.actualizarColectivo.bind(controller));
 
