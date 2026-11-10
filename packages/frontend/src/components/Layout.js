@@ -7,27 +7,19 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
-import { useAction } from "../hooks/useResource";
-import { Feedback } from "./UI";
 
 export default function Layout() {
-  const { actor, selectActor, ingresar, isOrganization } = useActor();
-  const action = useAction();
+  const { actor, selectActor, isOrganization } = useActor();
   const navigate = useNavigate();
-  const { pathname, state } = useLocation();
+  const { pathname, search, state } = useLocation();
+  // Al ingresar se vuelve a la página actual (o a la que ya estaba pendiente).
+  const returnTo =
+    pathname === "/espacio" ? state?.returnTo : pathname + search;
   const main = useRef(null);
   useEffect(() => {
     main.current?.focus();
     window.scrollTo?.(0, 0);
   }, [pathname]);
-  async function enter() {
-    const result = await action.run(ingresar, "");
-    if (result?.ok)
-      navigate(
-        state?.returnTo ||
-          (result.data.tipo === "colectivo" ? "/mis-proyectos" : "/proyectos"),
-      );
-  }
   return (
     <div className="app-shell">
       <a className="skip-link" href="#contenido">
@@ -128,20 +120,19 @@ export default function Layout() {
               </>
             ) : (
               <>
-                <button
+                <Link
                   className="button small secondary"
-                  onClick={enter}
-                  disabled={action.pending}
+                  to="/espacio"
+                  state={returnTo ? { returnTo } : undefined}
                 >
-                  {action.pending ? "Ingresando…" : "Ingresar"}
-                </button>
+                  Ingresar
+                </Link>
                 <Link to="/registro" className="button small">
                   Registrarme ↗
                 </Link>
               </>
             )}
           </div>
-          <Feedback action={action} />
         </div>
         <main
           id="contenido"
