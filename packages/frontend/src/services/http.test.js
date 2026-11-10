@@ -41,6 +41,7 @@ test("usa la base predeterminada, recibe JSON y propaga la señal de cancelació
     headers: { Accept: "application/json" },
     responseType: "json",
     transitional: { silentJSONParsing: false },
+    withCredentials: true,
   });
 });
 
@@ -152,4 +153,43 @@ test("normaliza la cancelación de Axios como AbortError", async () => {
   await expect(request("/proyectos")).rejects.toMatchObject({
     name: "AbortError",
   });
+});
+
+test("avisa un 401 para pedir ingresar y propaga el error", async () => {
+  const { request, onUnauthorized } = require("./http");
+  const handler = jest.fn();
+  onUnauthorized(handler);
+  axios.request.mockRejectedValue({
+    response: response({ message: "Necesitás iniciar sesión" }, 401),
+  });
+
+  await expect(request("/postulaciones")).rejects.toMatchObject({
+    status: 401,
+  });
+  expect(handler).toHaveBeenCalledTimes(1);
+});
+
+test("no redirige por un 401 de las rutas de auth", async () => {
+  const { request, onUnauthorized } = require("./http");
+  const handler = jest.fn();
+  onUnauthorized(handler);
+  axios.request.mockRejectedValue({ response: response({}, 401) });
+
+  await expect(request("/auth/sesion")).rejects.toMatchObject({ status: 401 });
+  await expect(
+    request("/auth/login", { method: "POST", body: {} }),
+  ).rejects.toMatchObject({ status: 401 });
+  expect(handler).not.toHaveBeenCalled();
+});
+
+test("deja de avisar cuando se da de baja el manejador", async () => {
+  const { request, onUnauthorized } = require("./http");
+  const handler = jest.fn();
+  onUnauthorized(handler)();
+  axios.request.mockRejectedValue({ response: response({}, 401) });
+
+  await expect(request("/postulaciones")).rejects.toMatchObject({
+    status: 401,
+  });
+  expect(handler).not.toHaveBeenCalled();
 });

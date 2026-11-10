@@ -9,14 +9,29 @@ const client = axios.create({
   headers: { Accept: "application/json" },
   responseType: "json",
   transitional: { silentJSONParsing: false },
+  // La sesión viaja en una cookie httpOnly que el navegador manda solo.
+  withCredentials: true,
 });
 
+// Lo registra ActorProvider para mandar a /espacio cuando la sesión no es válida.
+let unauthorizedHandler = null;
+export function onUnauthorized(handler) {
+  unauthorizedHandler = handler;
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null;
+  };
+}
+
+// Las rutas de auth resuelven su propio 401 (sin sesión, credenciales inválidas).
+const isAuthPath = (url) => /^auth(\/|$)/.test(url);
+
 export async function request(path, { body, headers, ...options } = {}) {
+  const url = path.replace(/^\/+/, "");
   let response;
   try {
     response = await client.request({
       ...options,
-      url: path.replace(/^\/+/, ""),
+      url,
       headers: {
         ...(body !== undefined && { "Content-Type": "application/json" }),
         ...headers,
@@ -48,6 +63,7 @@ export async function request(path, { body, headers, ...options } = {}) {
     );
     error.status = response.status;
     error.errores = data?.errores || [];
+    if (response.status === 401 && !isAuthPath(url)) unauthorizedHandler?.();
     throw error;
   }
 

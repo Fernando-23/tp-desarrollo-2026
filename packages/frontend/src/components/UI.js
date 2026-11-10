@@ -41,14 +41,16 @@ export function Feedback({ action }) {
   );
 }
 Feedback.propTypes = { action: PropTypes.object.isRequired };
+export function Loading() {
+  return (
+    <div className="loading" role="status">
+      <span className="spinner" />
+      Cargando información…
+    </div>
+  );
+}
 export function Resource({ resource, children }) {
-  if (resource.loading)
-    return (
-      <div className="loading" role="status">
-        <span className="spinner" />
-        Cargando información…
-      </div>
-    );
+  if (resource.loading) return <Loading />;
   if (resource.error)
     return (
       <Notice kind="error">

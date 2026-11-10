@@ -10,7 +10,7 @@ import {
 } from "react-router-dom";
 import { ActorProvider, useActor } from "./hooks/useActor";
 import Layout from "./components/Layout";
-import { Empty } from "./components/UI";
+import { Empty, Loading } from "./components/UI";
 import ProjectsPage from "./pages/ProjectsPage";
 import ProjectCreatePage from "./pages/ProjectCreatePage";
 import ProjectDetailPage from "./pages/ProjectDetailPage";
@@ -27,8 +27,10 @@ function ProfileRoute({
   guestOnly = false,
   children,
 }) {
-  const { actor, isOrganization } = useActor();
+  const { actor, cargando, isOrganization } = useActor();
   const location = useLocation();
+  // Hasta saber si hay sesión no se decide ninguna redirección.
+  if (cargando) return <Loading />;
   if (guestOnly) return actor ? <Navigate to="/mi-perfil" replace /> : children;
   if (!actor)
     return (

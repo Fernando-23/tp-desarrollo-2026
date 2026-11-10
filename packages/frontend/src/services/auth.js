@@ -1,28 +1,18 @@
-import { colectivos, personas } from "./mockData";
-import { colaboradoresService, colectivosService } from "./api";
+import { request } from "./http";
 
-// Cambiá solo este valor y recargá: "colectivo" o "colaboradora".
-export const TIPO_CUENTA_MOCK = "colectivo";
-
-const perfil = TIPO_CUENTA_MOCK === "colectivo" ? colectivos[0] : personas[0];
-
-// Identidad inicial de la única cuenta que devuelve el ingreso mockeado.
-export const cuentaMock = {
-  id: perfil.id,
-  tipo: TIPO_CUENTA_MOCK,
-  nombre: perfil.nombreFantasia || perfil.nombre,
-};
-
+// La sesión vive en la cookie httpOnly "cav_token": el front nunca ve el token.
+// Las respuestas traen { id, email, rol, actorId }.
 export const authService = {
-  ingresar: async () => {
-    const cuenta =
-      TIPO_CUENTA_MOCK === "colectivo"
-        ? await colectivosService.obtener(cuentaMock.id)
-        : await colaboradoresService.obtener(cuentaMock.id);
-    return {
-      id: cuenta.id,
-      tipo: TIPO_CUENTA_MOCK,
-      nombre: cuenta.nombreFantasia || cuenta.nombre || cuentaMock.nombre,
-    };
+  // Devuelve null cuando no hay una sesión iniciada.
+  sesion: async (signal) => {
+    try {
+      return await request("/auth/sesion", { signal });
+    } catch (error) {
+      if (error.status === 401) return null;
+      throw error;
+    }
   },
+  ingresar: (email, password) =>
+    request("/auth/login", { method: "POST", body: { email, password } }),
+  salir: () => request("/auth/logout", { method: "POST" }),
 };

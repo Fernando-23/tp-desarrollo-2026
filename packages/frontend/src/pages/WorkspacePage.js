@@ -2,13 +2,14 @@ import React from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
 import { useAction } from "../hooks/useResource";
-import { Feedback, PageHeader } from "../components/UI";
+import { Feedback, Loading, PageHeader } from "../components/UI";
 
 export default function WorkspacePage() {
-  const { actor, ingresar } = useActor();
+  const { actor, cargando, ingresar } = useActor();
   const location = useLocation();
   const navigate = useNavigate();
   const action = useAction();
+  if (cargando) return <Loading />;
   if (actor)
     return <Navigate to={location.state?.returnTo || "/mi-perfil"} replace />;
 

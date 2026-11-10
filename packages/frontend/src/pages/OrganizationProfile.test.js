@@ -20,6 +20,11 @@ const response = (data, status = 200) => ({
   data: JSON.parse(JSON.stringify(data)),
 });
 function defaultRequest({ url, method, data }) {
+  // La sesión se elige con AccountSelector; el backend no tiene una iniciada.
+  if (url === "auth/sesion")
+    return Promise.reject({
+      response: response({ message: "Sin sesión" }, 401),
+    });
   const target =
     url === path ? organization : url === "colectivos/otro-real" ? other : null;
   if (!target) throw new Error(`Petición inesperada: ${url}`);
@@ -78,10 +83,11 @@ async function setup() {
   await screen.findByRole("heading", { name: organization.nombre });
   return view;
 }
+const apiCalls = () =>
+  axios.request.mock.calls.filter(([config]) => config.url !== "auth/sesion");
 const patches = () =>
   axios.request.mock.calls.filter(([config]) => config.method === "PATCH");
 beforeEach(() => {
-  sessionStorage.clear();
   jest.clearAllMocks();
   jest.spyOn(window, "scrollTo").mockImplementation(() => {});
   organization = {
@@ -107,7 +113,7 @@ test("carga el colectivo real y sincroniza el nombre sin generar un bucle de GET
   ).toBeInTheDocument();
   expect(screen.getByText("Argentina")).toBeInTheDocument();
   expect(screen.getByText("Buenos Aires")).toBeInTheDocument();
-  expect(axios.request).toHaveBeenCalledTimes(1);
+  expect(apiCalls()).toHaveLength(1);
   expect(axios.request).toHaveBeenCalledWith(
     expect.objectContaining({ url: path, signal: expect.any(AbortSignal) }),
   );
@@ -164,9 +170,7 @@ test("guarda los tres campos por HTTP, quita ciudad y actualiza encabezado y sid
     provincia: "buenos_aires",
   });
   expect(other.nombre).toBe("Otra organización");
-  expect(
-    axios.request.mock.calls.filter(([config]) => !config.method),
-  ).toHaveLength(2);
+  expect(apiCalls().filter(([config]) => !config.method)).toHaveLength(2);
   expect(saveMock).not.toHaveBeenCalled();
   userEvent.click(screen.getByRole("button", { name: "Editar datos" }));
   expect(screen.getByLabelText("Ciudad (opcional)")).toHaveValue("");
@@ -310,7 +314,6 @@ test("el nombre persistido reaparece al volver a montar la vista", async () => {
     name: "Organización original actualizado",
   });
   view.unmount();
-  sessionStorage.clear();
   await setup();
   expect(
     await screen.findByText("Hola, Organización original actualizado."),
