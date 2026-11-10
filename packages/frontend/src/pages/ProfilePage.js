@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { colaboradoresService, contactosService } from "../services/api";
+import {
+  colaboradoresService,
+  contactosService,
+} from "../services/colaboradores";
 import { useActor } from "../hooks/useActor";
 import { useAction, useResource } from "../hooks/useResource";
 import OrganizationProfile from "../components/OrganizationProfile";
