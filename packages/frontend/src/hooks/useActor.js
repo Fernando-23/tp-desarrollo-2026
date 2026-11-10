@@ -1,5 +1,6 @@
 import React, {
   createContext,
+  startTransition,
   useContext,
   useEffect,
   useRef,
@@ -82,9 +83,15 @@ export function ActorProvider({ children }) {
     selectActor(cuenta);
     return cuenta;
   };
+  // La cookie se borra en el backend; recién ahí se descarta la sesión local.
+  // Se sale junto con la navegación para que ninguna ruta privada alcance a
+  // redirigir a /espacio en el medio.
   const salir = async () => {
     await authService.salir();
-    selectActor(null);
+    startTransition(() => {
+      selectActor(null);
+      navigate("/proyectos");
+    });
   };
   return (
     <ActorContext.Provider

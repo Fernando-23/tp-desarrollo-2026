@@ -109,9 +109,9 @@ test("con credenciales inválidas muestra el error y se queda en el formulario",
   expect(screen.getByLabelText(/Email/)).toHaveValue("comedor@mail.com");
 });
 
-test("el botón Ingresar de la barra guarda la página actual para volver", async () => {
+test("Iniciar sesión en la barra guarda la página actual para volver", async () => {
   showApp("/proyectos/proyecto-1");
-  userEvent.click(await screen.findByRole("link", { name: "Ingresar" }));
+  userEvent.click(await screen.findByRole("link", { name: "Iniciar sesión" }));
   await login("comedor@mail.com", "clave-correcta");
   expect(
     await screen.findByText("Ruta actual: /proyectos/proyecto-1"),
