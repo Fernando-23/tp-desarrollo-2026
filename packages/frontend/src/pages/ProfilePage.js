@@ -1,16 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { useNavigate } from "react-router-dom";
-import {
-  colaboradoresService,
-  colectivosService,
-  contactosService,
-  habilidadesService,
-} from "../services/api";
+import { colaboradoresService, contactosService } from "../services/api";
 import { useActor } from "../hooks/useActor";
 import { useAction, useResource } from "../hooks/useResource";
 import OrganizationProfile from "../components/OrganizationProfile";
 import { colectivosService as colectivosHttp } from "../services/colectivos";
+import { habilidadesService } from "../services/habilidades";
 import {
   ActorRequired,
   Check,
@@ -24,7 +19,45 @@ import {
   personName,
 } from "../components/UI";
 
-function PersonForm({ person, onSaved }) {
+// Email y contraseña de la cuenta nueva; van dentro del formulario de alta.
+function AccessFields({ value, onChange }) {
+  return (
+    <>
+      <h3>Tus datos para ingresar</h3>
+      <div className="form-grid">
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          required
+          value={value.email}
+          onChange={onChange("email")}
+        />
+        <Field
+          label="Contraseña"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          maxLength={72}
+          hint="Al menos 8 caracteres."
+          value={value.password}
+          onChange={onChange("password")}
+        />
+      </div>
+    </>
+  );
+}
+AccessFields.propTypes = {
+  value: PropTypes.shape({
+    email: PropTypes.string,
+    password: PropTypes.string,
+  }).isRequired,
+  onChange: PropTypes.func.isRequired,
+};
+
+// Sin `person` es el alta: arma el body y lo entrega a onCreate.
+function PersonForm({ person, onSaved, onCreate, children }) {
   const [form, setForm] = useState({
     nombreFantasia: person?.nombreFantasia || "",
     nombre: person?.nombre || "",
@@ -60,10 +93,17 @@ function PersonForm({ person, onSaved }) {
       () =>
         person
           ? colaboradoresService.actualizar(person.id, body)
-          : colaboradoresService.crear(body),
+          : // En el alta no se mandan los textos vacíos.
+            onCreate(
+              Object.fromEntries(
+                Object.entries(body).filter(
+                  ([, value]) => typeof value !== "string" || value.trim(),
+                ),
+              ),
+            ),
       person ? "Tu perfil se actualizó." : "Tu perfil está listo.",
     );
-    if (result?.ok) onSaved(result.data);
+    if (result?.ok) onSaved?.(result.data);
   }
   return (
     <form className="form-stack" onSubmit={submit}>
@@ -139,6 +179,7 @@ function PersonForm({ person, onSaved }) {
           setForm({ ...form, aceptaMensajeriaInterna: e.target.checked })
         }
       />
+      {children}
       <Feedback action={action} />
       <div>
         <button
@@ -160,10 +201,12 @@ function PersonForm({ person, onSaved }) {
 }
 PersonForm.propTypes = {
   person: PropTypes.object,
-  onSaved: PropTypes.func.isRequired,
+  onSaved: PropTypes.func,
+  onCreate: PropTypes.func,
+  children: PropTypes.node,
 };
 
-function OrganizationForm({ onSaved }) {
+function OrganizationForm({ onCreate, children }) {
   const [form, setForm] = useState({
     nombre: "",
     descripcion: "",
@@ -179,8 +222,7 @@ function OrganizationForm({ onSaved }) {
     const body = Object.fromEntries(
       Object.entries(form).filter(([, value]) => value.trim()),
     );
-    const result = await action.run(() => colectivosService.crear(body));
-    if (result?.ok) onSaved(result.data);
+    await action.run(() => onCreate(body), "");
   }
   return (
     <form className="form-stack" onSubmit={submit}>
@@ -239,6 +281,7 @@ function OrganizationForm({ onSaved }) {
       <p className="muted">
         País y provincia deben existir en el catálogo de ubicaciones.
       </p>
+      {children}
       <Feedback action={action} />
       <div>
         <button className="button" disabled={action.pending}>
@@ -248,20 +291,24 @@ function OrganizationForm({ onSaved }) {
     </form>
   );
 }
-OrganizationForm.propTypes = { onSaved: PropTypes.func.isRequired };
+OrganizationForm.propTypes = {
+  onCreate: PropTypes.func.isRequired,
+  children: PropTypes.node,
+};
 
+// El registro crea el actor y su usuario en una sola request (POST /auth/registro).
+// Con la sesión iniciada, la ruta (solo para visitantes) lleva a /mi-perfil.
 export function RegistrationPage() {
   const [tipo, setTipo] = useState("colaboradora");
-  const { selectActor } = useActor();
-  const navigate = useNavigate();
-  const saved = (data) => {
-    selectActor({
-      id: data.id,
-      tipo,
-      nombre: tipo === "colectivo" ? data.nombre : personName(data),
-    });
-    navigate("/mi-perfil", { state: { created: true } });
+  const [acceso, setAcceso] = useState({ email: "", password: "" });
+  const { registrar } = useActor();
+  const updateAcceso = (key) => (e) =>
+    setAcceso({ ...acceso, [key]: e.target.value });
+  const credenciales = {
+    email: acceso.email.trim(),
+    password: acceso.password,
   };
+  const accessFields = <AccessFields value={acceso} onChange={updateAcceso} />;
   return (
     <>
       <PageHeader title="Las buenas ideas crecen en comunidad.">
@@ -292,9 +339,21 @@ export function RegistrationPage() {
           {tipo === "colectivo" ? "Presentá tu colectivo" : "Creá tu perfil"}
         </h2>
         {tipo === "colectivo" ? (
-          <OrganizationForm onSaved={saved} />
+          <OrganizationForm
+            onCreate={(colectivo) =>
+              registrar({ ...credenciales, rol: "COLECTIVO", colectivo })
+            }
+          >
+            {accessFields}
+          </OrganizationForm>
         ) : (
-          <PersonForm onSaved={saved} />
+          <PersonForm
+            onCreate={(persona) =>
+              registrar({ ...credenciales, rol: "COLABORADORA", persona })
+            }
+          >
+            {accessFields}
+          </PersonForm>
         )}
       </section>
     </>

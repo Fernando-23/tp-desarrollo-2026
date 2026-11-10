@@ -83,6 +83,12 @@ export function ActorProvider({ children }) {
     selectActor(cuenta);
     return cuenta;
   };
+  // Con la sesión nueva, la ruta de registro (solo para visitantes) lleva a /mi-perfil.
+  const registrar = async (datos) => {
+    const cuenta = await actorDesde(await authService.registrar(datos));
+    selectActor(cuenta);
+    return cuenta;
+  };
   // La cookie se borra en el backend; recién ahí se descarta la sesión local.
   // Se sale junto con la navegación para que ninguna ruta privada alcance a
   // redirigir a /espacio en el medio.
@@ -100,6 +106,7 @@ export function ActorProvider({ children }) {
         cargando,
         selectActor,
         ingresar,
+        registrar,
         salir,
         isOrganization: actor?.tipo === "colectivo",
         isCollaborator: actor?.tipo === "colaboradora",

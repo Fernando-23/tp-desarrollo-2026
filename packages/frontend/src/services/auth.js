@@ -14,5 +14,10 @@ export const authService = {
   },
   ingresar: (email, password) =>
     request("/auth/login", { method: "POST", body: { email, password } }),
+  // Crea el colectivo o la persona junto con su usuario y deja la sesión iniciada.
+  // datos: { email, password, rol: "COLECTIVO", colectivo }
+  //     o  { email, password, rol: "COLABORADORA", persona }
+  registrar: (datos) =>
+    request("/auth/registro", { method: "POST", body: datos }),
   salir: () => request("/auth/logout", { method: "POST" }),
 };
