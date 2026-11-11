@@ -120,7 +120,6 @@ export default function ProjectDetailPage() {
               <ProjectEditForm
                 key={`${project.id}:${actor.id}`}
                 project={project}
-                colectivoId={actor.id}
                 onCancel={() => setEditing(null)}
                 onSaved={() => {
                   setEditing(null);

@@ -28,7 +28,6 @@ export const colectivosService = {
     validarColectivo(
       await request(`/colectivos/${encodeURIComponent(id)}`, {
         method: "PATCH",
-        headers: { "X-Colectivo-Id": id },
         body,
       }),
       id,

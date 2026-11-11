@@ -3,6 +3,8 @@ import { createServer, request } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { serialize, deserialize } from 'node:v8';
 import express from 'express';
+import cookieParser from 'cookie-parser';
+import { autenticarDePrueba, cookieDeColectivo, cookieDeColaboradora } from '../helpers/auth.js';
 import { crearRoutes } from '../../routes/index.js';
 import { errorHandler } from '../../middlewares/ErrorHandler.js';
 import { ColectivoService } from '../../services/ColectivoService.js';
@@ -20,10 +22,11 @@ const copiar = value => deserialize(serialize(value));
 describe('Lectura y edición de Mi colectivo', () => {
     let server, id, otroId, proyectoId, documentos, modelo;
     const ruta = (value = id) => `/api/colectivos/${value}`;
-    const consultar = (method, path, body, actor = id) => new Promise((resolve, reject) => {
+    // `sesion` es el header Cookie: por defecto, la del colectivo `id`; null = sin sesión.
+    const consultar = (method, path, body, sesion = cookieDeColectivo(id)) => new Promise((resolve, reject) => {
         const content = body === undefined ? undefined : JSON.stringify(body);
         const req = request({ hostname: '127.0.0.1', port: server.address().port, method, path,
-            headers: { ...(actor === null ? {} : { 'X-Colectivo-Id': actor }),
+            headers: { ...(sesion === null ? {} : { Cookie: sesion }),
                 ...(content === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(content) }),
             },
         }, res => {
@@ -71,7 +74,8 @@ describe('Lectura y edición de Mi colectivo', () => {
         const proyectoService = new ProyectoService(proyectoRepository, colectivoService, null, null, { cargarEnProyectos: async () => {} });
         const app = express();
         app.use(express.json());
-        app.use('/api', crearRoutes({ colectivoService, proyectoService }));
+        app.use(cookieParser());
+        app.use('/api', crearRoutes({ colectivoService, proyectoService }, autenticarDePrueba));
         app.use(errorHandler);
         server = createServer(app);
         await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
@@ -130,20 +134,37 @@ describe('Lectura y edición de Mi colectivo', () => {
         expect(modelo.updateOne).not.toHaveBeenCalled();
     });
 
-    test.each([null, 'invalido'])('rechaza header ausente/inválido %p', async actor => {
-        expect((await consultar('PATCH', ruta(), { nombre: 'Nuevo nombre' }, actor)).status).toBe(400);
+    test.each([
+        ['sin cookie', null],
+        ['token alterado', `${cookieDeColectivo(id).slice(0, -2)}xx`],
+    ])('PATCH %s responde 401 sin guardar', async (_, sesion) => {
+        expect((await consultar('PATCH', ruta(), { nombre: 'Nuevo nombre' }, sesion)).status).toBe(401);
         expect(modelo.updateOne).not.toHaveBeenCalled();
     });
 
-    test('rechaza otro colectivo y UUID inválido sin guardar', async () => {
-        expect((await consultar('PATCH', ruta(), { nombre: 'Nuevo nombre' }, otroId)).status).toBe(403);
-        expect((await consultar('PATCH', ruta('invalido'), { nombre: 'Nuevo nombre' })).status).toBe(400);
+    test('el X-Colectivo-Id anterior ya no autentica', async () => {
+        const req = await new Promise((resolve, reject) => {
+            const content = JSON.stringify({ nombre: 'Nuevo nombre' });
+            const r = request({ hostname: '127.0.0.1', port: server.address().port, method: 'PATCH', path: ruta(),
+                headers: { 'X-Colectivo-Id': id, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(content) } },
+            res => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+            r.on('error', reject);
+            r.end(content);
+        });
+        expect(req).toBe(401);
+        expect(modelo.updateOne).not.toHaveBeenCalled();
+    });
+
+    test('rechaza otro colectivo, una persona colaboradora y UUID inválido sin guardar', async () => {
+        expect((await consultar('PATCH', ruta(), { nombre: 'Nuevo nombre' }, cookieDeColectivo(otroId))).status).toBe(403);
+        expect((await consultar('PATCH', ruta(), { nombre: 'Nuevo nombre' }, cookieDeColaboradora(id))).status).toBe(403);
+        expect((await consultar('PATCH', ruta('invalido'), { nombre: 'Nuevo nombre' }, cookieDeColectivo('invalido'))).status).toBe(400);
         expect(modelo.updateOne).not.toHaveBeenCalled();
     });
 
     test('colectivo inexistente devuelve 404 sin crearlo', async () => {
         const ausente = randomUUID();
-        expect((await consultar('PATCH', ruta(ausente), { nombre: 'Nuevo nombre' }, ausente)).status).toBe(404);
+        expect((await consultar('PATCH', ruta(ausente), { nombre: 'Nuevo nombre' }, cookieDeColectivo(ausente))).status).toBe(404);
         expect((await consultar('GET', ruta(ausente))).status).toBe(404);
         expect(modelo.updateOne).not.toHaveBeenCalled();
         expect(documentos.size).toBe(2);
@@ -165,7 +186,8 @@ describe('Lectura y edición de Mi colectivo', () => {
         const operations = schema.paths['/api/colectivos/{colectivoId}'];
         expect(operations.get.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/ColectivoRespuesta');
         expect(operations.patch.responses['403']).toBeDefined();
-        expect(operations.patch.description).toMatch(/no autenticación/);
+        expect(operations.patch.security).toEqual([{ cookieAuth: [] }]);
+        expect(operations.patch.responses['401']).toBeDefined();
         expect(schema.components.schemas.ColectivoRespuesta.properties.tipo.type).toBe('object');
         expect(schema.components.schemas.ColectivoRespuesta.properties.pais.nullable).toBe(true);
     });

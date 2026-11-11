@@ -3,6 +3,8 @@ import { createServer, request } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { serialize, deserialize } from 'node:v8';
 import express from 'express';
+import cookieParser from 'cookie-parser';
+import { autenticarDePrueba, cookieDelDuenioDeRuta, cookieDeColectivo } from '../helpers/auth.js';
 import { crearRoutes } from '../../routes/index.js';
 import { errorHandler } from '../../middlewares/ErrorHandler.js';
 import { ProyectoService } from '../../services/ProyectoService.js';
@@ -39,8 +41,9 @@ function modeloControlado(esPersona = false) {
 describe('Comunidad: contratos HTTP y proyectos por colectivo', () => {
     let server, colectivo, vacio, propio, ajeno, perfil, compatible, incompatible;
     let colectivos, proyectos, personas, modeloPersonas, proyectoRepository, cargarEnProyectos;
-    const consultar = path => new Promise((resolve, reject) => {
-        const req = request({ hostname: '127.0.0.1', port: server.address().port, path, method: 'GET' }, res => {
+    const consultar = (path, cookie = cookieDelDuenioDeRuta(path)) => new Promise((resolve, reject) => {
+        const req = request({ hostname: '127.0.0.1', port: server.address().port, path, method: 'GET',
+            headers: cookie ? { Cookie: cookie } : {} }, res => {
             let contenido = '';
             res.setEncoding('utf8');
             res.on('data', parte => { contenido += parte; });
@@ -99,8 +102,9 @@ describe('Comunidad: contratos HTTP y proyectos por colectivo', () => {
         const proyectoService = new ProyectoService(proyectoRepository, colectivoService, habilidadRepository, colaboradorService, postulacionRepository);
         const app = express();
         app.use(express.json());
+        app.use(cookieParser());
         app.use('/api', crearRoutes({ proyectoService, colectivoService, colaboradorService,
-            postulacionService: new PostulacionService(postulacionRepository, proyectoRepository, colectivoService, colaboradorService) }));
+            postulacionService: new PostulacionService(postulacionRepository, proyectoRepository, colectivoService, colaboradorService) }, autenticarDePrueba));
         app.use(errorHandler);
         server = createServer(app);
         await new Promise((resolve, reject) => {
@@ -159,7 +163,7 @@ describe('Comunidad: contratos HTTP y proyectos por colectivo', () => {
     });
 
     test('compatibilidad exige todas las requeridas; no exige mensajería ni proyecto abierto', async () => {
-        const resultado = await consultar(`/api/proyectos/${propio.id}/perfiles/${perfil.id}/colaboradores-compatibles`);
+        const resultado = await consultar(`/api/proyectos/${propio.id}/perfiles/${perfil.id}/colaboradores-compatibles`, cookieDeColectivo(colectivo.id));
         expect(resultado.status).toBe(200);
         expect(resultado.body.map(p => p.id)).toEqual([compatible.id]);
         expect(resultado.body[0].aceptaMensajeriaInterna).toBe(false);
@@ -170,7 +174,21 @@ describe('Comunidad: contratos HTTP y proyectos por colectivo', () => {
 
     test.each(['proyecto', 'perfil'])('compatibilidad responde 404 si no existe el %s seleccionado', async faltante => {
         const path = `/api/proyectos/${faltante === 'proyecto' ? randomUUID() : propio.id}/perfiles/${faltante === 'perfil' ? randomUUID() : perfil.id}/colaboradores-compatibles`;
-        expect((await consultar(path)).status).toBe(404);
+        expect((await consultar(path, cookieDeColectivo(colectivo.id))).status).toBe(404);
+    });
+
+    test('la búsqueda de compatibles es solo para el colectivo dueño del proyecto', async () => {
+        const path = `/api/proyectos/${propio.id}/perfiles/${perfil.id}/colaboradores-compatibles`;
+        expect((await consultar(path, null)).status).toBe(401);
+        expect((await consultar(path, cookieDeColectivo(vacio.id))).status).toBe(403);
+    });
+
+    test('los contactos de las aceptadas solo los ve el propio colectivo', async () => {
+        const path = `/api/colectivos/${colectivo.id}/postulaciones`;
+        expect((await consultar(path, null)).status).toBe(401);
+        const ajeno = await consultar(path, cookieDeColectivo(vacio.id));
+        expect(ajeno.status).toBe(403);
+        expect(JSON.stringify(ajeno.body)).not.toContain('privado@example.com');
     });
 
     test('los contactos se obtienen de una aceptación del colectivo, incluida anónima', async () => {

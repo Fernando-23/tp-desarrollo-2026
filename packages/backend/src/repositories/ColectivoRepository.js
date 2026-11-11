@@ -25,6 +25,10 @@ export class ColectivoRepository {
         return doc ? this._aDominio(doc) : null;
     }
 
+    async delete(id) {
+        await this.model.deleteOne({ _id: id });
+    }
+
     async actualizarDatosGenerales(id, cambios) {
         const resultado = await this.model.updateOne(
             { _id: id }, { $set: cambios }, { runValidators: true }

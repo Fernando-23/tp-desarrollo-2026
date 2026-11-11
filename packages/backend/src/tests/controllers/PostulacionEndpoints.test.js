@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globa
 import { createServer, request } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
+import cookieParser from 'cookie-parser';
+import { autenticarDePrueba, cookieDelDuenioDeRuta, cookieDeColectivo, cookieDeColaboradora } from '../helpers/auth.js';
 import { crearRoutes } from '../../routes/index.js';
 import { errorHandler } from '../../middlewares/ErrorHandler.js';
 import { PostulacionService } from '../../services/PostulacionService.js';
@@ -22,11 +24,13 @@ describe('Endpoints de postulaciones', () => {
     let colectivoService;
     let personaNueva, colaboradorService;
 
-    const consultar = (method, path, body) => new Promise((resolve, reject) => {
+    // Por defecto actúa como dueño del recurso de la URL; cookie null = sin sesión.
+    const consultar = (method, path, body, cookie = cookieDelDuenioDeRuta(path)) => new Promise((resolve, reject) => {
         const contenidoBody = body === undefined ? undefined : JSON.stringify(body);
         const req = request({
             hostname: '127.0.0.1', port: server.address().port, method, path,
-            headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(contenidoBody) },
+            headers: { ...(cookie ? { Cookie: cookie } : {}),
+                ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(contenidoBody) }) },
         }, res => {
             let contenido = '';
             res.setEncoding('utf8');
@@ -115,7 +119,8 @@ describe('Endpoints de postulaciones', () => {
         const perfilService = new PerfilService(new PerfilRepository(proyectoRepository), proyectoService);
         const app = express();
         app.use(express.json());
-        app.use('/api', crearRoutes({ postulacionService, proyectoService, perfilService }));
+        app.use(cookieParser());
+        app.use('/api', crearRoutes({ postulacionService, proyectoService, perfilService }, autenticarDePrueba));
         app.use(errorHandler);
         server = createServer(app);
         await new Promise((resolve, reject) => {
@@ -347,7 +352,7 @@ describe('Endpoints de postulaciones', () => {
         const buscados = await consultar('GET', `/api/proyectos/compatibles?colaboradorId=${personaNueva.id}`);
         expect(buscados.body.find(p => p.id === perfil.proyecto.id).perfiles[0].postulacionesAceptadas[0].id).toBe(primera.id);
 
-        const cerrado = await consultar('PATCH', `/api/proyectos/${perfil.proyecto.id}/cierre`);
+        const cerrado = await consultar('PATCH', `/api/proyectos/${perfil.proyecto.id}/cierre`, undefined, cookieDeColectivo(colectivo.id));
         expect(cerrado.status).toBe(200);
         expect(cerrado.body.estado).toBe('CERRADO');
         expect(cerrado.body.perfiles[0].postulacionesAceptadas[0].id).toBe(primera.id);
@@ -625,5 +630,34 @@ describe('Endpoints de postulaciones', () => {
     test.each(['aceptacion', 'rechazo'])('valida el UUID de la postulación para %s', async accion => {
         expect((await consultar('PATCH', `${ruta()}/invalido/${accion}`)).status).toBe(400);
         expect(repository.findById).not.toHaveBeenCalled();
+    });
+
+    describe('permisos', () => {
+        test('la bandeja del colectivo exige sesión (401) y que sea la del mismo colectivo (403)', async () => {
+            expect((await consultar('GET', ruta(), undefined, null)).status).toBe(401);
+            expect((await consultar('GET', ruta(), undefined, cookieDeColectivo(otroColectivo.id))).status).toBe(403);
+            expect((await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`, undefined, cookieDeColaboradora(colectivo.id))).status).toBe(403);
+            expect(primera.estado).toBe('PENDIENTE');
+            expect(repository.save).not.toHaveBeenCalled();
+        });
+
+        test('una persona solo puede postularse por sí misma', async () => {
+            expect((await consultar('POST', rutaPersona(), datosPostulacion(), null)).status).toBe(401);
+            expect((await consultar('POST', rutaPersona(), datosPostulacion(), cookieDeColaboradora(randomUUID()))).status).toBe(403);
+            expect((await consultar('POST', rutaPersona(), datosPostulacion(), cookieDeColectivo(personaNueva.id))).status).toBe(403);
+            expect(repository.save).not.toHaveBeenCalled();
+        });
+
+        test('solo el colectivo dueño puede cerrar el proyecto', async () => {
+            const path = `/api/proyectos/${perfil.proyecto.id}/cierre`;
+            expect((await consultar('PATCH', path, undefined, null)).status).toBe(401);
+            expect((await consultar('PATCH', path, undefined, cookieDeColectivo(otroColectivo.id))).status).toBe(403);
+            expect(perfil.proyecto.estaCerrado()).toBe(false);
+        });
+
+        test('los GET públicos de proyectos no piden sesión', async () => {
+            expect((await consultar('GET', `/api/proyectos/${perfil.proyecto.id}`, undefined, null)).status).toBe(200);
+            expect((await consultar('GET', `/api/proyectos/${perfil.proyecto.id}/perfiles`, undefined, null)).status).toBe(200);
+        });
     });
 });

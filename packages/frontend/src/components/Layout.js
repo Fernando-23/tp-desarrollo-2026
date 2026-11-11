@@ -1,33 +1,21 @@
-import React, { startTransition, useEffect, useRef } from "react";
-import {
-  Link,
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
+import React, { useEffect, useRef } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
 import { useAction } from "../hooks/useResource";
 import { Feedback } from "./UI";
 
 export default function Layout() {
-  const { actor, selectActor, ingresar, isOrganization } = useActor();
-  const action = useAction();
-  const navigate = useNavigate();
-  const { pathname, state } = useLocation();
+  const { actor, salir, isOrganization } = useActor();
+  const logout = useAction();
+  const { pathname, search, state } = useLocation();
+  // Al ingresar se vuelve a la página actual (o a la que ya estaba pendiente).
+  const returnTo =
+    pathname === "/espacio" ? state?.returnTo : pathname + search;
   const main = useRef(null);
   useEffect(() => {
     main.current?.focus();
     window.scrollTo?.(0, 0);
   }, [pathname]);
-  async function enter() {
-    const result = await action.run(ingresar, "");
-    if (result?.ok)
-      navigate(
-        state?.returnTo ||
-          (result.data.tipo === "colectivo" ? "/mis-proyectos" : "/proyectos"),
-      );
-  }
   return (
     <div className="app-shell">
       <a className="skip-link" href="#contenido">
@@ -99,7 +87,7 @@ export default function Layout() {
                 ? isOrganization
                   ? "Mi colectivo"
                   : "Mi perfil"
-                : "Ingresar"}
+                : "Iniciar sesión"}
             </small>
           </span>
         </NavLink>
@@ -116,32 +104,28 @@ export default function Layout() {
               <>
                 <button
                   className="text-button"
-                  onClick={() => {
-                    startTransition(() => {
-                      selectActor(null);
-                      navigate("/proyectos");
-                    });
-                  }}
+                  onClick={() => logout.run(salir, "")}
+                  disabled={logout.pending}
                 >
-                  Cerrar sesión
+                  {logout.pending ? "Cerrando sesión…" : "Cerrar sesión"}
                 </button>
               </>
             ) : (
               <>
-                <button
+                <Link
                   className="button small secondary"
-                  onClick={enter}
-                  disabled={action.pending}
+                  to="/espacio"
+                  state={returnTo ? { returnTo } : undefined}
                 >
-                  {action.pending ? "Ingresando…" : "Ingresar"}
-                </button>
+                  Iniciar sesión
+                </Link>
                 <Link to="/registro" className="button small">
                   Registrarme ↗
                 </Link>
               </>
             )}
           </div>
-          <Feedback action={action} />
+          <Feedback action={logout} />
         </div>
         <main
           id="contenido"

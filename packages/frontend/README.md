@@ -117,14 +117,14 @@ CI=true npm test --workspace=frontend -- --watchAll=false --runInBand
 
 Las pruebas del cliente HTTP y catálogo controlan las respuestas de Axios y verifican errores, cancelación, tarjetas, filtros, detalle, historial y reintentos; no requieren MongoDB ni envían a proveedores. Las otras suites conservan sus recorridos mock. App.test.js verifica la redirección inicial y navegación actuales.
 
-El cliente conserva la interfaz `request(path, { body, headers, signal, ...options })`: Axios serializa el body y recibe la señal de AbortController. Las cancelaciones se normalizan como AbortError. No incorpora autenticación, timeout ni reintentos automáticos. La vista de avance consume los objetos `hitos` del backend. Los datos mock de otras pantallas conservan ejemplos en memoria y no se usan como respaldo del detalle.
+El cliente conserva la interfaz `request(path, { body, headers, signal, ...options })`: Axios serializa el body y recibe la señal de AbortController. Las cancelaciones se normalizan como AbortError. Envía la cookie de sesión (`withCredentials: true`) y, ante un 401 fuera de las rutas `/auth`, descarta la sesión y lleva a `/espacio` guardando `returnTo`. No incorpora timeout ni reintentos automáticos. La vista de avance consume los objetos `hitos` del backend. Los datos mock de otras pantallas conservan ejemplos en memoria y no se usan como respaldo del detalle.
 
 
 ## Edición básica del proyecto
 
 El botón **Editar proyecto** aparece cuando el actor es colectivo y su ID coincide con `project.colectivoId`, independientemente de entrar desde Explorar o Mis proyectos. Se editan título (mínimo 3 caracteres), descripción (mínimo 10) y enlaces HTTP(S) al código y sistema. Los valores se recortan y los campos omitidos conservan su valor. El servidor rechaza body vacío o campos fuera de alcance, como propietario, estado, fechas, búsqueda, perfiles e hitos. La escritura Mongo usa $set solo sobre los campos suministrados, sin upsert ni reemplazo del agregado. Los proyectos cerrados admiten estas correcciones de texto/enlaces sin reabrirse.
 
-Para pruebas, el servicio envía `X-Colectivo-Id` con el UUID del actor mock; el backend valida el formato y la pertenencia (400 si falta/es inválido, 403 si es ajeno, 404 si no existe el proyecto). **Este header es declarativo y no autentica al solicitante**: al incorporar AUTH, la identidad deberá obtenerse de la sesión/token verificados en el servidor. No se implementaron credenciales ni un mecanismo de autenticación adicional.
+La identidad no viaja en headers: el backend toma el colectivo de la sesión (cookie httpOnly `cav_token`) y valida la pertenencia (401 sin sesión, 403 si el proyecto es ajeno, 404 si no existe).
 
 El formulario permite cancelar sin guardar, conserva el borrador ante errores, muestra mensajes por campo y bloquea envíos simultáneos. El éxito recarga el detalle real. Mis proyectos obtiene el listado del colectivo desde Mongo mediante el GET existente; al abrir una tarjeta se consulta el detalle real y al regresar se vuelve a leer el listado. El catálogo público se obtiene nuevamente desde la API al volver a esa vista. Hitos y edición de perfiles quedan fuera de este incremento.
 

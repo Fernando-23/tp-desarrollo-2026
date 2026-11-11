@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
-import { proyectoSchema, actualizarProyectoSchema, edicionProyectoHeadersSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
+import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
 import { colaboradorResponseSchema } from "../schemas/ColaboradorSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
 import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js";
@@ -43,16 +43,17 @@ registry.registerPath({
     method: "patch",
     path: "/api/proyectos/{id}",
     summary: "Actualiza título, descripción y enlaces de un proyecto",
-    description: "Actualización parcial. x-colectivo-id identifica el colectivo indicado para pruebas; se comprueba pertenencia, pero el header NO autentica al solicitante. Debe reemplazarse por identidad verificada al integrar AUTH.",
+    description: "Actualización parcial. Requiere sesión de colectivo (cookie cav_token); solo el colectivo dueño puede editar.",
+    security: [{ cookieAuth: [] }],
     request: {
         params: z.object({ id: z.string() }),
-        headers: edicionProyectoHeadersSchema,
         body: { content: { "application/json": { schema: proyectoActualizacionDoc } } },
     },
     responses: {
         200: { description: "Datos actualizados; se conservan identidad, fechas, búsqueda, perfiles e hitos.", content: { "application/json": { schema: proyectoDetalleRespuestaDoc } } },
-        400: { description: "Body vacío, campos no editables, datos inválidos o contexto de colectivo inválido/ausente." },
-        403: { description: "El proyecto no pertenece al colectivo indicado." },
+        400: { description: "Body vacío, campos no editables o datos inválidos." },
+        401: { description: "Sin sesión o sesión vencida." },
+        403: { description: "La sesión no es de un colectivo o el proyecto es de otro colectivo." },
         404: { description: "Proyecto no encontrado." },
     },
 });
@@ -61,13 +62,16 @@ registry.registerPath({
     method: "post",
     path: "/api/proyectos",
     summary: "Crea un nuevo proyecto",
-    description: "Asocia el proyecto al colectivo indicado en el body, que debe existir. Sin AUTH este ID declarado no acredita identidad. Ambos enlaces son opcionales: omitidos o null se guardan como null; si se informan deben ser HTTP(S). Admite perfiles omitidos o []. Proyecto y perfiles se guardan juntos; IDs, estado y fecha de publicación los genera el servidor.",
+    description: "Requiere sesión de colectivo (cookie cav_token): el proyecto queda asociado al colectivo logueado. Ambos enlaces son opcionales: omitidos o null se guardan como null; si se informan deben ser HTTP(S). Admite perfiles omitidos o []. Proyecto y perfiles se guardan juntos; IDs, estado y fecha de publicación los genera el servidor.",
+    security: [{ cookieAuth: [] }],
     request: { body: { content: { "application/json": { schema: proyectoSchemaDoc } } } },
     responses: { 201: {
         description: "Proyecto creado. Si se omiten los campos nuevos, búsqueda abierta sin vencimiento y perfiles sin límite.",
         content: { "application/json": { schema: proyectoRespuestaDoc } },
     },
         400: { description: "Datos del proyecto, enlaces o perfiles inválidos" },
+        401: { description: "Sin sesión o sesión vencida" },
+        403: { description: "La sesión no es de un colectivo, o el colectivoId del body es de otro" },
         404: { description: "Colectivo o habilidad inexistente" },
     },
 });

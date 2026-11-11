@@ -7,25 +7,34 @@ import { crearHabilidadRoutes } from "./HabilidadRoutes.js";
 import { crearNotificacionRoutes, crearNotificacionesRecibidasRoutes } from "./NotificacionRoutes.js";
 import { crearPerfilRoutes } from "./PerfilRoutes.js";
 import { crearPostulacionRoutes, crearPostulacionesColaboradorRoutes, crearParticipantesProyectoRoutes, crearParticipacionPersonaRoutes } from "./PostulacionRoutes.js";
+import { soloColaboradoraPropia, soloColectivoPropio } from "../middlewares/Autenticacion.js";
 
-// Resto de archivos Routes 
-
-export const crearRoutes = (services) => {
+// `autenticar` es obligatorio: sin él no se arma el router, así ninguna ruta privada queda abierta por olvido.
+// Las bandejas y gestiones de un actor se protegen enteras acá; los routers mixtos
+// (públicos para leer, privados para escribir) se protegen ruta por ruta en su archivo.
+export const crearRoutes = (services, autenticar) => {
+    if (typeof autenticar !== "function") throw new Error("crearRoutes necesita el middleware de autenticación.");
     const router = express.Router({ mergeParams: true });
 
-    router.use("/proyectos", crearProyectoRoutes(services.proyectoService));
-    router.use("/colaboradores", crearColaboradorRoutes(services));
-    router.use("/colaboradores/:id/notificaciones", crearNotificacionesRecibidasRoutes(services.notificacionService));
-    router.use("/colaboradores/:personaId/postulaciones", crearPostulacionesColaboradorRoutes(services.postulacionService));
-    router.use("/colaboradores/:personaId/proyectos/:proyectoId/participacion", crearParticipacionPersonaRoutes(services.postulacionService));
+    router.use("/proyectos", crearProyectoRoutes(services.proyectoService, autenticar));
+    router.use("/colaboradores", crearColaboradorRoutes(services, autenticar));
+    router.use("/colaboradores/:id/notificaciones", soloColaboradoraPropia(autenticar, "id"),
+        crearNotificacionesRecibidasRoutes(services.notificacionService));
+    router.use("/colaboradores/:personaId/postulaciones", soloColaboradoraPropia(autenticar, "personaId"),
+        crearPostulacionesColaboradorRoutes(services.postulacionService));
+    router.use("/colaboradores/:personaId/proyectos/:proyectoId/participacion", soloColaboradoraPropia(autenticar, "personaId"),
+        crearParticipacionPersonaRoutes(services.postulacionService));
     router.use("/health", crearHealthRoutes());
-    router.use("/colectivos", crearColectivoRoutes(services.colectivoService));
+    router.use("/colectivos", crearColectivoRoutes(services.colectivoService, autenticar));
     router.use("/colectivos/:colectivoId/proyectos", crearProyectosColectivoRoutes(services.proyectoService));
-    router.use("/colectivos/:colectivoId/notificaciones", crearNotificacionRoutes(services.notificacionService));
-    router.use("/colectivos/:colectivoId/postulaciones", crearPostulacionRoutes(services.postulacionService));
-    router.use("/colectivos/:colectivoId/proyectos/:proyectoId/participantes", crearParticipantesProyectoRoutes(services.postulacionService));
-    router.use("/habilidades", crearHabilidadRoutes(services.habilidadService));
-    router.use("/proyectos/:proyectoId/perfiles", crearPerfilRoutes(services.perfilService));
-    
+    router.use("/colectivos/:colectivoId/notificaciones", soloColectivoPropio(autenticar),
+        crearNotificacionRoutes(services.notificacionService));
+    router.use("/colectivos/:colectivoId/postulaciones", soloColectivoPropio(autenticar),
+        crearPostulacionRoutes(services.postulacionService));
+    router.use("/colectivos/:colectivoId/proyectos/:proyectoId/participantes", soloColectivoPropio(autenticar),
+        crearParticipantesProyectoRoutes(services.postulacionService));
+    router.use("/habilidades", crearHabilidadRoutes(services.habilidadService, autenticar));
+    router.use("/proyectos/:proyectoId/perfiles", crearPerfilRoutes(services.perfilService, services.proyectoService, autenticar));
+
     return router;
 };

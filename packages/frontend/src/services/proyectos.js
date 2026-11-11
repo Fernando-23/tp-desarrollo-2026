@@ -43,10 +43,10 @@ export const proyectosService = {
         { signal },
       ),
     ),
-  actualizar: (id, body, colectivoId) =>
+  // El backend toma el colectivo de la sesión y responde 403 si no es el dueño.
+  actualizar: (id, body) =>
     request(`/proyectos/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      headers: { "X-Colectivo-Id": colectivoId },
       body,
     }),
   obtener: async (id, signal) => {

@@ -12,7 +12,6 @@ jest.mock("axios", () => ({
 test("abre el catálogo público desde la raíz y conserva la navegación", async () => {
   axios.request.mockResolvedValue({ status: 200, data: [] });
   const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
-  sessionStorage.clear();
   window.history.replaceState({}, "", "/");
   try {
     render(<App />);
@@ -35,10 +34,36 @@ test("abre el catálogo público desde la raíz y conserva la navegación", asyn
   }
 });
 
+const colectivo = {
+  id: "colectivo-real",
+  nombre: "Comedor de prueba",
+  descripcion: "Un colectivo que cocina para su barrio.",
+  tipo: { nombre: "comedor" },
+  pais: null,
+  provincia: null,
+  ciudad: null,
+};
+
+// Responde como el backend con una sesión de colectivo en la cookie.
+function conSesionDeColectivo({ url }) {
+  if (url === "auth/sesion")
+    return Promise.resolve({
+      status: 200,
+      data: {
+        id: "usuario-1",
+        email: "colectivo@mail.com",
+        rol: "COLECTIVO",
+        actorId: colectivo.id,
+      },
+    });
+  if (url === `colectivos/${colectivo.id}`)
+    return Promise.resolve({ status: 200, data: colectivo });
+  return Promise.resolve({ status: 200, data: [] });
+}
+
 test("el colectivo abre Mis proyectos con su consulta HTTP por propietario", async () => {
-  axios.request.mockClear().mockResolvedValue({ status: 200, data: [] });
+  axios.request.mockClear().mockImplementation(conSesionDeColectivo);
   const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
-  sessionStorage.setItem("cav.session", "iniciada");
   window.history.replaceState({}, "", "/mis-proyectos");
   try {
     render(<App />);
@@ -46,9 +71,10 @@ test("el colectivo abre Mis proyectos con su consulta HTTP por propietario", asy
       await screen.findByText("0 proyectos de tu colectivo"),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe("/mis-proyectos");
+    expect(screen.getByText("Hola, Comedor de prueba.")).toBeInTheDocument();
     expect(axios.request).toHaveBeenCalledWith(
       expect.objectContaining({
-        url: expect.stringMatching(/^colectivos\/[^/]+\/proyectos$/),
+        url: "colectivos/colectivo-real/proyectos",
         signal: expect.any(AbortSignal),
       }),
     );
@@ -56,7 +82,28 @@ test("el colectivo abre Mis proyectos con su consulta HTTP por propietario", asy
       axios.request.mock.calls.some(([config]) => config.url === "proyectos"),
     ).toBe(false);
   } finally {
-    sessionStorage.clear();
+    scroll.mockRestore();
+  }
+});
+
+test("sin sesión, una ruta privada espera la consulta y pide ingresar", async () => {
+  axios.request
+    .mockClear()
+    .mockImplementation(({ url }) =>
+      url === "auth/sesion"
+        ? Promise.reject({ response: { status: 401, data: {} } })
+        : Promise.resolve({ status: 200, data: [] }),
+    );
+  const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
+  window.history.replaceState({}, "", "/mensajes");
+  try {
+    render(<App />);
+    expect(
+      await screen.findByRole("heading", { name: "Ingresá a tu espacio" }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/espacio");
+    expect(window.history.state.usr).toEqual({ returnTo: "/mensajes" });
+  } finally {
     scroll.mockRestore();
   }
 });

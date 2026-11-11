@@ -3,6 +3,9 @@ import { createServer, request } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { serialize, deserialize } from 'node:v8';
 import express from 'express';
+import cookieParser from 'cookie-parser';
+import { autenticarDePrueba, cookieDelDuenioDeRuta, cookieDeColectivo, cookieDeColaboradora } from '../helpers/auth.js';
+import { soloColaboradoraPropia, soloColectivoPropio } from '../../middlewares/Autenticacion.js';
 import { crearNotificacionRoutes, crearNotificacionesRecibidasRoutes } from '../../routes/NotificacionRoutes.js';
 import { errorHandler } from '../../middlewares/ErrorHandler.js';
 import { NotificacionService } from '../../services/NotificacionService.js';
@@ -28,10 +31,11 @@ describe('Invitaciones y bandejas de notificaciones', () => {
     let server, colectivo, otroColectivo, persona, proyecto, perfil, documentos, model, externo;
     const ruta = (id = colectivo.id) => `/api/colectivos/${id}/notificaciones`;
     const body = () => ({ personaId: persona.id, proyectoId: proyecto.id, perfilId: perfil.id, contenido: '  Te invitamos a colaborar.  ' });
-    const consultar = (method, path, datos) => new Promise((resolve, reject) => {
+    const consultar = (method, path, datos, cookie = cookieDelDuenioDeRuta(path)) => new Promise((resolve, reject) => {
         const contenido = datos === undefined ? undefined : JSON.stringify(datos);
         const req = request({ hostname: '127.0.0.1', port: server.address().port, path, method,
-            headers: contenido === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(contenido) },
+            headers: { ...(cookie ? { Cookie: cookie } : {}),
+                ...(contenido === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(contenido) }) },
         }, res => {
             let text = '';
             res.setEncoding('utf8');
@@ -80,8 +84,10 @@ describe('Invitaciones y bandejas de notificaciones', () => {
         const service = new NotificacionService(new NotificacionRepository(model), colectivoService, colaboradorService, proyectoService, replicacion);
         const app = express();
         app.use(express.json());
-        app.use('/api/colectivos/:colectivoId/notificaciones', crearNotificacionRoutes(service));
-        app.use('/api/colaboradores/:id/notificaciones', crearNotificacionesRecibidasRoutes(service));
+        app.use(cookieParser());
+        // Misma protección que monta routes/index.js.
+        app.use('/api/colectivos/:colectivoId/notificaciones', soloColectivoPropio(autenticarDePrueba), crearNotificacionRoutes(service));
+        app.use('/api/colaboradores/:id/notificaciones', soloColaboradoraPropia(autenticarDePrueba, 'id'), crearNotificacionesRecibidasRoutes(service));
         app.use(errorHandler);
         server = createServer(app);
         await new Promise((resolve, reject) => {
