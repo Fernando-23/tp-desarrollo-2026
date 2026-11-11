@@ -76,4 +76,9 @@ export const proyectosService = {
       );
     return proyectos;
   },
+  buscar: async (query, signal) => {
+    const proyectos = await request(`/proyectos/buscador?q=${encodeURIComponent(query)}`, { signal });
+    if (!Array.isArray(proyectos)) throw new Error("El servidor no devolvió resultados de búsqueda válidos.");
+    return proyectos;
+  },
 };

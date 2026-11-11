@@ -147,3 +147,22 @@ registry.registerPath({
         404: { description: "Proyecto o perfil no encontrado" },
     },
 });
+registry.registerPath({
+  method: "get",
+  path: "/api/proyectos/buscador",
+  summary: "Busca proyectos por texto en título, descripción y habilidades de sus perfiles",
+  request: {
+    query: z.object({
+      q: z.string().openapi({
+        description: "Texto a buscar (coincidencia parcial, sin distinguir mayúsculas)",
+        example: "node",
+      }),
+    }),
+  },
+  responses: {
+    200: {
+      description: "Proyectos que coinciden con el texto",
+      content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
+    },
+  },
+});
