@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import { proyectosService as proyectosMock } from "../services/api";
 import { colaboradoresService } from "../services/colaboradores";
 import { proyectosService } from "../services/proyectos";
 import { notificacionesService } from "../services/notificaciones";
@@ -13,7 +12,7 @@ export default function MessagesPage() {
   const [query, setQuery] = useState("");
   const sent = actor?.tipo === "colectivo";
   const messages = useResource(useCallback(signal => (!actor ? [] : sent ? notificacionesService.listarEnviadas(actor.id, signal) : notificacionesService.listarRecibidas(actor.id, signal)), [actor, sent]));
-  const projects = useResource(useCallback(signal => (!actor ? [] : sent ? proyectosService.listarPorColectivo(actor.id, signal) : proyectosMock.listar(signal)), [actor, sent]));
+  const projects = useResource(useCallback(signal => (!actor ? [] : sent ? proyectosService.listarPorColectivo(actor.id, signal) : proyectosService.listar(signal)), [actor, sent]));
   const people = useResource(useCallback(signal => (sent ? colaboradoresService.listar(signal) : []), [sent]));
   if (!actor) return <ActorRequired />;
   const filtered = (messages.data || []).filter(m => m.contenido.toLowerCase().includes(query.toLowerCase()));
@@ -54,7 +53,7 @@ export default function MessagesPage() {
         {filtered.length ? (
           <div className="message-list">
             {filtered.map(message => {
-              const project = projects.data?.find(p => p.perfiles?.some(r => r.id === message.perfilId));
+              const project = projects.data?.find(p => p.id === message.proyectoId);
               const role = project?.perfiles.find(r => r.id === message.perfilId);
               const person = people.data?.find(p => p.id === message.personaId);
               return (
@@ -64,14 +63,14 @@ export default function MessagesPage() {
                   </span>
                   <div>
                     <div className="section-heading">
-                      <h2>{project?.titulo || "Proyecto no disponible"}</h2>
+                      <h2>{project?.titulo || `Proyecto ${message.proyectoId.slice(0, 8)}`}</h2>
                       <time dateTime={message.fecha}>{dateLabel(message.fecha)}</time>
                     </div>
                     <p className="muted">
                       {sent ? `Para ${person ? personName(person) : `persona ${message.personaId.slice(0, 8)}`}` : `De ${project?.colectivo || `colectivo ${message.colectivoId.slice(0, 8)}`}`} · {role?.nombre || `Perfil ${message.perfilId.slice(0, 8)}`}
                     </p>
                     <p className="message-content">{message.contenido}</p>
-                    {project && <Link to={`/proyectos/${project.id}`}>Ver proyecto ↗</Link>}
+                    <Link to={`/proyectos/${message.proyectoId}`}>Ver proyecto ↗</Link>
                   </div>
                 </article>
               );

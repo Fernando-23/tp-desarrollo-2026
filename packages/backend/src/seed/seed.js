@@ -284,7 +284,8 @@ async function seed() {
 
 export const ejecutarSeed = () => seed().finally(() => mongoose.disconnect());
 
-ejecutarSeed().catch(error => {
-  console.error("Error en el seed:", error);
-  process.exitCode = 1;
-});
+// ejecutarSeed()
+//     .catch((error) => {
+//         console.error("Error en el seed:", error);
+//         process.exitCode = 1;
+//     });

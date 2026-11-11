@@ -28,6 +28,7 @@ export class NotificacionRepository {
             contenido: notificacion.contenido,
             colectivoId: notificacion.colectivo.id,
             personaColaboradoraId: notificacion.personaColaboradora.id,
+            proyectoId: notificacion.perfil.proyecto.id,
             perfilId: notificacion.perfil.id,
             mediosExternosUtilizados: notificacion.mediosExternosUtilizados.map(medio => ({
                 _id: medio.id, tipo: medio.tipo, valor: medio.valor,
@@ -42,6 +43,7 @@ export class NotificacionRepository {
             contenido: doc.contenido,
             colectivoId: doc.colectivoId,
             personaColaboradoraId: doc.personaColaboradoraId,
+            proyectoId: doc.proyectoId,
             perfilId: doc.perfilId,
             mediosExternosUtilizados: (doc.mediosExternosUtilizados ?? []).map(medio => ({
                 id: medio._id, tipo: medio.tipo, valor: medio.valor,
