@@ -111,6 +111,7 @@ async function seed() {
         titulo: "Plataforma de turnos",
         descripcion: "Sistema web para que los vecinos saquen turno en los talleres",
         colectivoId: fundacion.id,
+        busquedaAbierta: true,
         fechaLimite: diasDesdeHoy(60),
         enlaceSistemaEnFuncionamiento: "https://turnos.manosunidas.org",
         enlaceCodigoFuente: "https://github.com/manosunidas/turnos",
@@ -127,6 +128,7 @@ async function seed() {
         titulo: "Sistema de inventario de donaciones",
         descripcion: "Registro de alimentos donados y control de vencimientos",
         colectivoId: comedor.id,
+        busquedaAbierta: true,
         fechaLimite: diasDesdeHoy(90),
         enlaceSistemaEnFuncionamiento: "https://inventario.lospibes.org",
         enlaceCodigoFuente: "https://github.com/lospibes/inventario",
@@ -142,6 +144,7 @@ async function seed() {
         titulo: "Sitio institucional",
         descripcion: "Página web con la información y las actividades de la fundación",
         colectivoId: fundacion.id,
+        busquedaAbierta: true,
         fechaLimite: diasDesdeHoy(30),
         enlaceSistemaEnFuncionamiento: "https://manosunidas.org",
         enlaceCodigoFuente: "https://github.com/manosunidas/sitio",
@@ -159,6 +162,7 @@ async function seed() {
         titulo: "Plataforma integral",
         descripcion: "Aplicación completa con frontend y backend para gestionar voluntarios",
         colectivoId: comedor.id,
+        busquedaAbierta: true, 
         fechaLimite: diasDesdeHoy(45),
         enlaceSistemaEnFuncionamiento: "https://integral.lospibes.org",
         enlaceCodigoFuente: "https://github.com/lospibes/integral",
@@ -175,6 +179,7 @@ async function seed() {
         titulo: "Relevamiento inicial",
         descripcion: "Proyecto abierto a cualquier persona, todavía sin perfiles definidos",
         colectivoId: fundacion.id,
+        busquedaAbierta: true,
         fechaLimite: diasDesdeHoy(20),
         enlaceSistemaEnFuncionamiento: "https://relevamiento.manosunidas.org",
         enlaceCodigoFuente: "https://github.com/manosunidas/relevamiento",
@@ -279,8 +284,7 @@ async function seed() {
 
 export const ejecutarSeed = () => seed().finally(() => mongoose.disconnect());
 
-// ejecutarSeed()
-//     .catch((error) => {
-//         console.error("Error en el seed:", error);
-//         process.exitCode = 1;
-//     });
+ejecutarSeed().catch(error => {
+  console.error("Error en el seed:", error);
+  process.exitCode = 1;
+});

@@ -1,7 +1,6 @@
 import { PostulacionNotFoundError } from "../domain/errors/PostulacionErrors.js";
 import { ConflictError } from "../domain/errors/ConflictError.js";
 import { ProyectoNotFoundError } from "../domain/errors/ProyectoErrors.js";
-import { EstadoPostulacion } from "../domain/enums/EstadoPostulacion.js";
 import { OrigenBaja } from "../domain/enums/OrigenBaja.js";
 
 export class PostulacionService {
@@ -31,11 +30,10 @@ export class PostulacionService {
         return await this.postulacionRepository.findByProyectoIds(proyectos.map(proyecto => proyecto.id));
     }
 
-    async listarAceptadasPorPersona(personaId) {
+    async listarPorPersona(personaId, { estado } = {}) {
         await this.colaboradorService.obtenerColaboradorPorId(personaId);
         const postulaciones = await this.postulacionRepository.findByPersonaId(personaId);
-        // La URL identifica a la persona: omitir anónimas para no revelar su vínculo.
-        return postulaciones.filter(postulacion => postulacion.estado === EstadoPostulacion.ACEPTADA && !postulacion.esAnonima);
+        return postulaciones.filter(postulacion => !estado || postulacion.estado === estado);
     }
 
     async aceptar(colectivoId, postulacionId) {
