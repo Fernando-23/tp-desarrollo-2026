@@ -59,4 +59,8 @@ export class ColaboradorService {
     async buscarConTodasLasHabilidades(codigos) {
         return await this.colaboradorRepository.findConTodasLasHabilidades(codigos);
     }
+   
+    async buscarColaboradorPorInput ({ query, habilidad }) {
+      return await this.colaboradorRepository.findByInput(query, habilidad);
+    }
 }

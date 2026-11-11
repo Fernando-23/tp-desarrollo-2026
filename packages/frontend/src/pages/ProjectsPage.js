@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Link, useSearchParams } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
@@ -15,6 +15,7 @@ import {
   Skills,
   isSearchOpen,
 } from "../components/UI";
+import { useDebouncedValue } from "../hooks/useDebounce";
 
 export function ProjectCard({ project, index = 0 }) {
   const skills = [
@@ -64,149 +65,99 @@ ProjectCard.propTypes = {
 };
 
 export default function ProjectsPage({ ownOnly = false }) {
-  const { actor, isOrganization, isCollaborator, canManageProject } =
-    useActor();
+  const { actor, isOrganization, isCollaborator, canManageProject } = useActor();
   const colectivoId = ownOnly && actor?.tipo === "colectivo" ? actor.id : null;
   const [params, setParams] = useSearchParams();
   const query = params.get("q") || "";
+  const debouncedQuery = useDebouncedValue(query, 400);
   const [onlyOpen, setOnlyOpen] = useState(false);
   const projects = useResource(
     useCallback(
-      (signal) =>
-        ownOnly
-          ? colectivoId
-            ? proyectosService.listarPorColectivo(colectivoId, signal)
-            : []
-          : proyectosService.listar(signal),
-      [ownOnly, colectivoId],
+      signal => {
+        if (debouncedQuery.trim()) return proyectosService.buscar(debouncedQuery, signal);
+        return ownOnly ? (colectivoId ? proyectosService.listarPorColectivo(colectivoId, signal) : []) : proyectosService.listar(signal);
+      },
+      [ownOnly, colectivoId, debouncedQuery],
     ),
   );
-  const filtered = (projects.data || []).filter(
-    (p) =>
-      (!ownOnly || canManageProject(p)) &&
-      (!onlyOpen || isSearchOpen(p)) &&
-      `${p.titulo} ${p.descripcion} ${p.colectivo} ${p.perfiles.flatMap((x) => x.habilidadesRequeridas).join(" ")}`
-        .toLocaleLowerCase()
-        .includes(query.toLocaleLowerCase()),
-  );
+  const filtered = (projects.data || []).filter(p => (!ownOnly || canManageProject(p)) && (!onlyOpen || isSearchOpen(p)));
+
+  const changeURL = e => {
+    setParams(
+      current => {
+        const next = new URLSearchParams(current);
+        if (e.target.value) next.set("q", e.target.value);
+        else next.delete("q");
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const handleField = e => {
+    changeURL(e);
+  };
+
   return (
     <>
-      {ownOnly ? (
-        <PageHeader
-          title="Mis proyectos"
-          eyebrow={actor?.nombre}
-          action={
-            <Link className="button" to="/proyectos/nuevo">
-              + Crear proyecto
-            </Link>
-          }
-        >
-          Seguí los proyectos de tu colectivo y construí tu próximo equipo.
-        </PageHeader>
-      ) : (
-        <section className="hero">
-          <div>
-            <p className="eyebrow">
-              {actor
-                ? `TU ESPACIO PARA ${isOrganization ? "CREAR EQUIPO" : "COLABORAR"}`
-                : "EL PRÓXIMO CAMBIO EMPIEZA CON VOS"}
-            </p>
-            <h1>
-              Tu código.
-              <br />
-              Un impacto <em>real.</em>
-            </h1>
-            <p>
-              {isOrganization
-                ? "Conectá tu causa con personas que quieran aportar."
-                : "Conectá tus habilidades con proyectos que importan."}
-              <br />
-              Construyamos algo mejor, en comunidad.
-            </p>
-            <Link
-              className="button lime"
-              to={
-                isOrganization
-                  ? "/proyectos/nuevo"
-                  : isCollaborator
-                    ? "/proyectos"
-                    : "/registro"
-              }
-            >
-              {isOrganization
-                ? "Publicar un proyecto"
-                : isCollaborator
-                  ? "Explorar proyectos"
-                  : "Quiero ser parte"}{" "}
-              <span aria-hidden="true">↗</span>
-            </Link>
-          </div>
-          <div className="hero-art" aria-hidden="true">
-            <div className="orbit orbit-one" />
-            <div className="orbit orbit-two" />
-            <div className="hero-star">✳</div>
-            <span className="floating-chip chip-one">
-              &lt; ideas con propósito /&gt;
-            </span>
-            <span className="floating-chip chip-two">+ colaboración</span>
-          </div>
-        </section>
+      {ownOnly && (
+        <>
+          <PageHeader
+            title="Mis proyectos"
+            eyebrow={actor?.nombre}
+            action={
+              <Link className="button" to="/proyectos/nuevo">
+                + Crear proyecto
+              </Link>
+            }
+          >
+            Seguí los proyectos de tu colectivo y construí tu próximo equipo.
+          </PageHeader>
+          <section className="hero">
+            <div>
+              <p className="eyebrow">{actor ? `TU ESPACIO PARA ${isOrganization ? "CREAR EQUIPO" : "COLABORAR"}` : "EL PRÓXIMO CAMBIO EMPIEZA CON VOS"}</p>
+              <h1>
+                Tu código.
+                <br />
+                Un impacto <em>real.</em>
+              </h1>
+              <p>
+                {isOrganization ? "Conectá tu causa con personas que quieran aportar." : "Conectá tus habilidades con proyectos que importan."}
+                <br />
+                Construyamos algo mejor, en comunidad.
+              </p>
+              <Link className="button lime" to={isOrganization ? "/proyectos/nuevo" : isCollaborator ? "/proyectos" : "/registro"}>
+                {isOrganization ? "Publicar un proyecto" : isCollaborator ? "Explorar proyectos" : "Quiero ser parte"} <span aria-hidden="true">↗</span>
+              </Link>
+            </div>
+            <div className="hero-art" aria-hidden="true">
+              <div className="orbit orbit-one" />
+              <div className="orbit orbit-two" />
+              <div className="hero-star">✳</div>
+              <span className="floating-chip chip-one">&lt; ideas con propósito /&gt;</span>
+              <span className="floating-chip chip-two">+ colaboración</span>
+            </div>
+          </section>
+        </>
       )}
       <section aria-labelledby="projects-title">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">
-              {ownOnly
-                ? "IMPULSADOS POR TU COLECTIVO"
-                : "ENCONTRÁ TU PRÓXIMO DESAFÍO"}
-            </p>
-            <h2 id="projects-title">
-              {ownOnly
-                ? "Tus proyectos publicados"
-                : "Proyectos que nos mueven"}
-            </h2>
+            <p className="eyebrow">{ownOnly ? "IMPULSADOS POR TU COLECTIVO" : "ENCONTRÁ TU PRÓXIMO DESAFÍO"}</p>
+            <h2 id="projects-title">{ownOnly ? "Tus proyectos publicados" : "Proyectos que nos mueven"}</h2>
           </div>
         </div>
         <div className="filters">
-          <Field
-            label="Buscar proyectos"
-            placeholder="Nombre, causa o habilidad…"
-            type="search"
-            value={query}
-            onChange={(e) =>
-              setParams(
-                (current) => {
-                  const next = new URLSearchParams(current);
-                  if (e.target.value) next.set("q", e.target.value);
-                  else next.delete("q");
-                  return next;
-                },
-                {
-                  replace: true,
-                },
-              )
-            }
-          />
-          <Check
-            label="Con búsqueda abierta"
-            checked={onlyOpen}
-            onChange={(e) => setOnlyOpen(e.target.checked)}
-          />
-          {actor?.tipo === "colaboradora" && (
-            <Check label="Compatibles conmigo" checked={false} disabled />
-          )}
+          <Field label="Buscar proyectos" placeholder="Nombre, causa o habilidad…" type="search" value={query} onChange={handleField} />
+          <Check label="Con búsqueda abierta" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} />
+          {actor?.tipo === "colaboradora" && <Check label="Compatibles conmigo" checked={false} disabled />}
         </div>
-        {isCollaborator && (
-          <Notice>
-            La búsqueda de proyectos compatibles estará disponible próximamente.
-          </Notice>
-        )}
+        {isCollaborator && <Notice>La búsqueda de proyectos compatibles estará disponible próximamente.</Notice>}
         <Resource resource={projects}>
           <p className="result-count" aria-live="polite">
-            {filtered.length} proyectos{" "}
-            {ownOnly ? "de tu colectivo" : "para explorar"}
+            {filtered?.length} proyectos {ownOnly ? "de tu colectivo" : "para explorar"}
           </p>
-          {filtered.length ? (
+          {filtered?.length ? (
             <div className="project-grid">
               {filtered.map((p, index) => (
                 <ProjectCard project={p} index={index} key={p.id} />
@@ -214,11 +165,7 @@ export default function ProjectsPage({ ownOnly = false }) {
             </div>
           ) : (
             <Empty
-              title={
-                ownOnly
-                  ? "Tu próximo proyecto empieza acá"
-                  : "Todo gran proyecto empieza con una idea"
-              }
+              title={ownOnly ? "Tu próximo proyecto empieza acá" : "Todo gran proyecto empieza con una idea"}
               action={
                 ownOnly && !query && !onlyOpen ? (
                   <Link className="button" to="/proyectos/nuevo">
@@ -227,11 +174,7 @@ export default function ProjectsPage({ ownOnly = false }) {
                 ) : undefined
               }
             >
-              {query || onlyOpen
-                ? "No hay coincidencias. Probá ajustar los filtros."
-                : ownOnly
-                  ? "Publicá una idea e invitá a la comunidad a construirla."
-                  : "Todavía no hay proyectos publicados para explorar."}
+              {query || onlyOpen ? "No hay coincidencias. Probá ajustar los filtros." : ownOnly ? "Publicá una idea e invitá a la comunidad a construirla." : "Todavía no hay proyectos publicados para explorar."}
             </Empty>
           )}
         </Resource>

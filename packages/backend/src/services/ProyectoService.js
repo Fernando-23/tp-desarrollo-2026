@@ -129,4 +129,7 @@ export class ProyectoService {
         return proyectos;
     }
     
+    async buscarProyectoPorInput (query) {
+       return await this.proyectoRepository.findByInput(query);
+    }
 }

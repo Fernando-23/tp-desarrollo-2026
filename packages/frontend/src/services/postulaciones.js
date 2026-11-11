@@ -1,57 +1,32 @@
 import { request } from "./http";
 
 async function modificar(colectivoId, id, operacion, estado) {
-  const postulacion = await request(
-    `/colectivos/${encodeURIComponent(colectivoId)}/postulaciones/${encodeURIComponent(id)}/${operacion}`,
-    { method: "PATCH" },
-  );
-  if (!postulacion || postulacion.id !== id || postulacion.estado !== estado)
-    throw new Error(
-      "El servidor no confirmó el estado de la postulación. Actualizá el listado antes de repetir la operación.",
-    );
+  const postulacion = await request(`/colectivos/${encodeURIComponent(colectivoId)}/postulaciones/${encodeURIComponent(id)}/${operacion}`, { method: "PATCH" });
+  if (!postulacion || postulacion.id !== id || postulacion.estado !== estado) throw new Error("El servidor no confirmó el estado de la postulación. Actualizá el listado antes de repetir la operación.");
   return postulacion;
 }
 
 export const postulacionesService = {
   revisar: (colectivoId, id, decision) => {
-    if (!["aceptacion", "rechazo"].includes(decision))
-      throw new Error("La decisión de revisión no es válida.");
-    return modificar(
-      colectivoId,
-      id,
-      decision,
-      decision === "aceptacion" ? "ACEPTADA" : "RECHAZADA",
-    );
+    if (!["aceptacion", "rechazo"].includes(decision)) throw new Error("La decisión de revisión no es válida.");
+    return modificar(colectivoId, id, decision, decision === "aceptacion" ? "ACEPTADA" : "RECHAZADA");
   },
   darDeBaja: (colectivoId, id) => modificar(colectivoId, id, "baja", "BAJA"),
   listarPorColectivo: async (colectivoId, signal) => {
-    const postulaciones = await request(
-      `/colectivos/${encodeURIComponent(colectivoId)}/postulaciones`,
-      { signal },
-    );
-    if (
-      !Array.isArray(postulaciones) ||
-      !postulaciones.every(
-        (p) =>
-          p &&
-          typeof p.id === "string" &&
-          typeof p.estado === "string" &&
-          (p.estado !== "ACEPTADA" ||
-            (typeof p.personaId === "string" &&
-              p.personaColaboradora?.id === p.personaId &&
-              Array.isArray(p.personaColaboradora.mediosDeContacto) &&
-              p.personaColaboradora.mediosDeContacto.every(
-                (m) =>
-                  m &&
-                  typeof m.id === "string" &&
-                  typeof m.tipo === "string" &&
-                  typeof m.valor === "string",
-              ))),
-      )
-    )
-      throw new Error(
-        "El servidor no devolvió las postulaciones del colectivo en un formato válido.",
-      );
+    const postulaciones = await request(`/colectivos/${encodeURIComponent(colectivoId)}/postulaciones`, { signal });
+    if (!Array.isArray(postulaciones) || !postulaciones.every(p => p && typeof p.id === "string" && typeof p.estado === "string" && (p.estado !== "ACEPTADA" || (typeof p.personaId === "string" && p.personaColaboradora?.id === p.personaId && Array.isArray(p.personaColaboradora.mediosDeContacto) && p.personaColaboradora.mediosDeContacto.every(m => m && typeof m.id === "string" && typeof m.tipo === "string" && typeof m.valor === "string"))))) throw new Error("El servidor no devolvió las postulaciones del colectivo en un formato válido.");
     return postulaciones;
+  },
+
+  listarPorPersona: async (personaId, signal) => {
+    const postulaciones = await request(`/colaboradores/${encodeURIComponent(personaId)}/postulaciones`, { signal });
+    if (!Array.isArray(postulaciones) || !postulaciones.every(p => p && typeof p.id === "string" && typeof p.estado === "string")) throw new Error("El servidor no devolvió tus postulaciones en un formato válido.");
+    return postulaciones;
+  },
+
+  darDeBajaPersona: async (personaId, proyectoId) => {
+    const bajas = await request(`/colaboradores/${encodeURIComponent(personaId)}/proyectos/${encodeURIComponent(proyectoId)}/participacion`, { method: "DELETE" });
+    if (!Array.isArray(bajas) || !bajas.length || !bajas.every(p => p?.estado === "BAJA")) throw new Error("El servidor no confirmó la baja. Actualizá el listado antes de repetir la operación.");
+    return bajas;
   },
 };

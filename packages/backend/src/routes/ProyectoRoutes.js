@@ -13,6 +13,7 @@ export const crearProyectoRoutes = (proyectoService, autenticar) => {
     router.post("/", soloColectivo, controller.crear);
     router.get("/", controller.obtenerTodos);
     router.get("/compatibles", controller.buscarPorHabilidadesDeColaborador);
+    router.get("/buscador", controller.buscarPorInput);
     router.get("/:id", controller.obtenerPorId);
     // ProyectoService.actualizarProyecto vuelve a comprobar la pertenencia con el actor de la sesión.
     router.patch("/:id", propio, controller.actualizar);

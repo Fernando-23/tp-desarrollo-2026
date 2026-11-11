@@ -1,6 +1,6 @@
 import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
 import { AccesoDenegadoError } from "../domain/errors/AuthErrors.js";
-import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js"
+import { busquedaProyectoInputSchema, busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js"
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js"
 import { ValidationError } from "../domain/errors/ValidationError.js";
@@ -70,5 +70,13 @@ export class ProyectoController {
         const potencialesColaboradores = await this.proyectoService.buscarPorPerfilDeProyecto(proyectoId,perfilId);
 
         res.status(200).json(ColaboradorMapper.toDtoList(potencialesColaboradores));
+    }
+
+    buscarPorInput = async (req, res) => {
+      const validacion = busquedaProyectoInputSchema.safeParse(req.query);
+      if (!validacion.success) throw new ValidationError(validacion.error.issues);
+
+      const proyectos = await this.proyectoService.buscarProyectoPorInput(validacion.data.q);
+      res.status(200).json(ProyectoMapper.toDtoList(proyectos));
     }
 }
