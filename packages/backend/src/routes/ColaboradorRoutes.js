@@ -8,9 +8,11 @@ export const crearColaboradorRoutes = (services) => {
 
     const controller = new ColaboradorController(services.colaboradorService);
     router.post("/", controller.crear);
-    router.get("/:id", controller.obtenerPorId);
     router.get("/", controller.listarTodos);
+    router.get("/buscador", controller.buscarPorInput);
+    router.get("/:id", controller.obtenerPorId);
     router.patch("/:id", controller.actualizar);
+  
 
     router.use("/:id/medios-de-contacto", crearMedioDeContactoRoutes(services.medioDeContactoService));
 
