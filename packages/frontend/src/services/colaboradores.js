@@ -9,6 +9,14 @@ export function validarPersonas(personas) {
   return personas;
 }
 
+const base = id => `/colaboradores/${encodeURIComponent(id)}`;
+
+async function obtener(id, signal) {
+  const persona = await request(base(id), { signal });
+  if (!esPersona(persona)) throw new Error("El servidor no devolvió un perfil de persona válido.");
+  return persona;
+}
+
 export const colaboradoresService = {
   listar: async signal => validarPersonas(await request("/colaboradores", { signal })),
   buscar: async ({ texto = "", habilidad = "" } = {}, signal) => {
@@ -18,11 +26,17 @@ export const colaboradoresService = {
     const qs = params.toString();
     return validarPersonas(await request(`/colaboradores/buscador${qs ? `?${qs}` : ""}`, { signal }));
   },
-  obtener: async (id, signal) => {
-    const persona = await request(`/colaboradores/${encodeURIComponent(id)}`, {
-      signal,
-    });
-    if (!esPersona(persona)) throw new Error("El servidor no devolvió un perfil de persona válido.");
-    return persona;
+  obtener,
+
+
+  crear: async body => {
+    const creada = await request("/colaboradores", { method: "POST", body });
+    if (esPersona(creada)) return creada;
+    if (!creada?.id) throw new Error("El servidor no devolvió el perfil creado.");
+    return obtener(creada.id); 
   },
+
+  actualizar: (id, body) => request(base(id), { method: "PATCH", body }),
+  cuentas: (id, body) => request(`${base(id)}/cuentas`, { method: "POST", body }),
+  quitarCuenta: (id, { tipo, nombreUsuario }) => request(`${base(id)}/cuentas/${encodeURIComponent(tipo)}/${encodeURIComponent(nombreUsuario)}`, { method: "DELETE" }),
 };
