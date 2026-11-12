@@ -271,7 +271,7 @@ describe('PostulacionService', () => {
         expect(modeloPostulaciones.documentos.get(enOtro.id).estado).toBe('ACEPTADA');
         expect(modeloPostulaciones.documentos.get(pendiente.id).estado).toBe('PENDIENTE');
         expect(modeloPostulaciones.documentos.get(rechazada.id).estado).toBe('RECHAZADA');
-        expect(await service.listarAceptadasPorPersona(personaId)).toHaveLength(1);
+        expect(await service.listarPorPersona(personaId, { estado: EstadoPostulacion.ACEPTADA })).toHaveLength(1);
         expect((await postulaciones.findById(segunda.id)).perfil.tieneCupoDisponible()).toBe(true);
         await service.aceptar(colectivo.id, segunda.id);
         expect(modeloPostulaciones.updateMany).toHaveBeenCalledTimes(1);
@@ -344,7 +344,7 @@ describe('PostulacionService', () => {
         expect(modeloPostulaciones.updateMany).toHaveBeenCalledTimes(1);
     });
 
-    test('lista por persona solo aceptadas públicas, excluyendo otros estados y el vínculo anónimo', async () => {
+    test('la bandeja propia incluye todos los estados y anónimas, y permite filtrar por estado sin incluir otras personas', async () => {
         const otroPerfil = new Perfil({ ...perfil, id: undefined, limiteColaboraciones: null });
         proyecto.agregarPerfil(otroPerfil);
         await proyectos.save(proyecto);
@@ -354,19 +354,26 @@ describe('PostulacionService', () => {
         await service.aceptar(colectivo.id, anonima.id);
         const rechazada = await service.postular(personaId, proyecto.id, otroPerfil.id);
         await service.rechazar(colectivo.id, rechazada.id);
-        await service.postular(personaId, proyecto.id, otroPerfil.id);
+        const pendiente = await service.postular(personaId, proyecto.id, otroPerfil.id);
+        const baja = await service.postular(personaId, proyecto.id, otroPerfil.id);
+        await service.aceptar(colectivo.id, baja.id);
+        await service.darDeBajaPostulacion(colectivo.id, baja.id);
         const deOtraPersona = await service.postular(segunda.personaColaboradora.id, proyecto.id, otroPerfil.id);
         await service.aceptar(colectivo.id, deOtraPersona.id);
 
-        const participaciones = await service.listarAceptadasPorPersona(personaId);
+        const participaciones = await service.listarPorPersona(personaId);
 
-        expect(participaciones.map(p => p.id)).toEqual([primera.id]);
-        expect(participaciones[0].estado).toBe(EstadoPostulacion.ACEPTADA);
+        expect(participaciones.map(p => p.id)).toEqual([primera.id, anonima.id, rechazada.id, pendiente.id, baja.id]);
+        expect(participaciones.find(p => p.id === anonima.id).esAnonima).toBe(true);
+        for (const estado of Object.values(EstadoPostulacion)) {
+            const filtradas = await service.listarPorPersona(personaId, { estado });
+            expect(filtradas.map(p => p.id)).toEqual(participaciones.filter(p => p.estado === estado).map(p => p.id));
+        }
     });
 
-    test('la consulta pública devuelve vacío para una persona sin aceptadas y 404 si no existe', async () => {
-        expect(await service.listarAceptadasPorPersona(personaNueva.id)).toEqual([]);
-        await expect(service.listarAceptadasPorPersona('inexistente')).rejects.toThrow(ColaboradorNotFoundError);
+    test('la bandeja propia devuelve vacío para una persona sin postulaciones y 404 si no existe', async () => {
+        expect(await service.listarPorPersona(personaNueva.id)).toEqual([]);
+        await expect(service.listarPorPersona('inexistente')).rejects.toThrow(ColaboradorNotFoundError);
     });
 
     test('devuelve una lista vacía para un colectivo existente sin proyectos', async () => {

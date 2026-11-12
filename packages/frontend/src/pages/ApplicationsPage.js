@@ -64,6 +64,13 @@ export default function ApplicationsPage() {
       <PageHeader title={isOrg ? "Solicitudes recibidas" : "Mis postulaciones"} eyebrow={isOrg ? "TU PRÓXIMO EQUIPO" : "TU APORTE EN MARCHA"}>
         {isOrg ? "Revisá las solicitudes y encontrá a quienes van a impulsar tus proyectos." : "Seguí tus solicitudes y los proyectos en los que tu aporte ya está en marcha."}
       </PageHeader>
+      {!isOrg && (
+        <Notice>
+          Este es tu espacio personal: ves tus postulaciones y su estado,
+          incluidas las anónimas. Tu identidad sigue oculta en las vistas
+          públicas cuando elegís participar de forma anónima.
+        </Notice>
+      )}
       {actor && (
         <div className="filters">
           <Field label="Estado de la postulación" value={status} onChange={e => setStatus(e.target.value)}>

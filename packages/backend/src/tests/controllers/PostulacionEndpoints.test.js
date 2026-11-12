@@ -18,6 +18,8 @@ import { Perfil } from '../../domain/Perfil.js';
 import { PersonaColaboradora } from '../../domain/PersonaColaboradora.js';
 import { ColectivoNotFoundError } from '../../domain/errors/ColectivoErrors.js';
 import { postulacionResponseSchema, postulacionColectivoResponseSchema } from '../../schemas/PostulacionSchema.js';
+import { generarSwagger } from '../../config/swagger.js';
+import '../../docs/PostulacionDocs.js';
 
 describe('Endpoints de postulaciones', () => {
     let server, colectivo, otroColectivo, perfil, primera, segunda, ajena, repository;
@@ -203,7 +205,10 @@ describe('Endpoints de postulaciones', () => {
         expect(baja.body[1].personaId).toBeNull();
         const lectura = await consultar('GET', `/api/proyectos/${perfil.proyecto.id}`);
         expect(lectura.body.perfiles.every(p => p.postulacionesAceptadas.length === 0)).toBe(true);
-        expect((await consultar('GET', rutaPersona(primera.personaColaboradora.id))).body).toEqual([]);
+        const bandejaPropia = await consultar('GET', rutaPersona(primera.personaColaboradora.id));
+        expect(bandejaPropia.body.map(p => p.id)).toEqual([primera.id, segundaParticipacion.body.id]);
+        expect(bandejaPropia.body.every(p => p.estado === 'BAJA')).toBe(true);
+        expect((await consultar('GET', `${rutaPersona(primera.personaColaboradora.id)}?estado=ACEPTADA`)).body).toEqual([]);
         const historial = await consultar('GET', ruta());
         expect(historial.body.filter(p => p.estado === 'BAJA')).toHaveLength(2);
         for (const dto of historial.body.filter(p => p.estado === 'BAJA')) {
@@ -300,9 +305,9 @@ describe('Endpoints de postulaciones', () => {
         expect((await consultar(method, path)).status).toBe(404);
     });
 
-    test('el GET de la persona lista solo participaciones aceptadas públicas', async () => {
+    test('el GET privado de la persona conserva la pendiente y su posterior aceptación', async () => {
         const creada = await consultar('POST', rutaPersona(), datosPostulacion());
-        expect((await consultar('GET', rutaPersona())).body).toEqual([]);
+        expect((await consultar('GET', rutaPersona())).body).toEqual([creada.body]);
         await consultar('PATCH', `${ruta()}/${creada.body.id}/aceptacion`);
 
         const resultado = await consultar('GET', rutaPersona());
@@ -311,14 +316,45 @@ describe('Endpoints de postulaciones', () => {
         expect(resultado.body[0].estado).toBe('ACEPTADA');
     });
 
-    test('el GET de la persona excluye aceptadas anónimas, rechazadas y pendientes', async () => {
+    test('la bandeja privada incluye todos los estados y anónimas propias sin datos personales ni contactos', async () => {
+        perfil.limiteColaboraciones = 2;
         const anonima = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima: true });
         await consultar('PATCH', `${ruta()}/${anonima.body.id}/aceptacion`);
         const rechazada = await consultar('POST', rutaPersona(), datosPostulacion());
         await consultar('PATCH', `${ruta()}/${rechazada.body.id}/rechazo`);
-        await consultar('POST', rutaPersona(), datosPostulacion());
+        const pendiente = await consultar('POST', rutaPersona(), datosPostulacion());
+        const baja = await consultar('POST', rutaPersona(), datosPostulacion());
+        await consultar('PATCH', `${ruta()}/${baja.body.id}/aceptacion`);
+        await consultar('PATCH', `${ruta()}/${baja.body.id}/baja`);
 
-        expect(await consultar('GET', rutaPersona())).toEqual({ status: 200, body: [] });
+        const listado = await consultar('GET', rutaPersona());
+        expect(listado.status).toBe(200);
+        expect(listado.body.map(p => p.id)).toEqual([anonima.body.id, rechazada.body.id, pendiente.body.id, baja.body.id]);
+        expect(listado.body.map(p => p.estado)).toEqual(['ACEPTADA', 'RECHAZADA', 'PENDIENTE', 'BAJA']);
+        expect(listado.body[0]).toMatchObject({ personaId: null, esAnonima: true });
+        expect(listado.body.every(p => postulacionResponseSchema.safeParse(p).success)).toBe(true);
+        expect(JSON.stringify(listado.body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+        for (const estado of ['PENDIENTE', 'ACEPTADA', 'RECHAZADA', 'BAJA']) {
+            const filtrado = await consultar('GET', `${rutaPersona()}?estado=${estado}`);
+            expect(filtrado.status).toBe(200);
+            expect(filtrado.body).toEqual(listado.body.filter(p => p.estado === estado));
+        }
+        expect((await consultar('GET', `${rutaPersona()}?estado=`)).body).toEqual(listado.body);
+    });
+
+    test.each(['estado=INVENTADO', 'estado=aceptada', 'personaId=otra-persona'])('rechaza el filtro privado inválido %s antes de consultar postulaciones', async query => {
+        expect((await consultar('GET', `${rutaPersona()}?${query}`)).status).toBe(400);
+        expect(repository.findByPersonaId).not.toHaveBeenCalled();
+    });
+
+    test('OpenAPI documenta la bandeja privada, sus estados y la cookie de auth', () => {
+        const operacion = generarSwagger().paths['/api/colaboradores/{personaId}/postulaciones'].get;
+        expect(operacion.summary).toMatch(/privada/);
+        expect(operacion.security).toEqual([{ cookieAuth: [] }]);
+        expect(operacion.parameters.find(p => p.name === 'estado').schema.enum).toEqual(['PENDIENTE', 'ACEPTADA', 'RECHAZADA', 'BAJA']);
+        expect(operacion.responses['200'].content['application/json'].schema.items).toEqual({ $ref: '#/components/schemas/Postulacion' });
+        expect(operacion.responses['401']).toBeDefined();
+        expect(operacion.responses['403']).toBeDefined();
     });
 
     test.each([['invalido', 400], ['ausente', 404]])('el GET de la persona informa identificador %s', async (caso, status) => {
@@ -633,6 +669,24 @@ describe('Endpoints de postulaciones', () => {
     });
 
     describe('permisos', () => {
+        test('la bandeja propia exige sesión y rechaza otra persona o un colectivo antes de consultar datos', async () => {
+            expect((await consultar('GET', rutaPersona(), undefined, null)).status).toBe(401);
+            expect((await consultar('GET', rutaPersona(), undefined, cookieDeColaboradora(primera.personaColaboradora.id))).status).toBe(403);
+            expect((await consultar('GET', rutaPersona(), undefined, cookieDeColectivo(personaNueva.id))).status).toBe(403);
+            expect(repository.findByPersonaId).not.toHaveBeenCalled();
+            expect(colaboradorService.obtenerColaboradorPorId).not.toHaveBeenCalled();
+        });
+
+        test('otra sesión no puede dar de baja las participaciones de una persona', async () => {
+            await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+            const path = rutaParticipacionPropia();
+            expect((await consultar('DELETE', path, undefined, null)).status).toBe(401);
+            expect((await consultar('DELETE', path, undefined, cookieDeColaboradora(personaNueva.id))).status).toBe(403);
+            expect((await consultar('DELETE', path, undefined, cookieDeColectivo(primera.personaColaboradora.id))).status).toBe(403);
+            expect(primera.estado).toBe('ACEPTADA');
+            expect(repository.guardarBajas).not.toHaveBeenCalled();
+        });
+
         test('la bandeja del colectivo exige sesión (401) y que sea la del mismo colectivo (403)', async () => {
             expect((await consultar('GET', ruta(), undefined, null)).status).toBe(401);
             expect((await consultar('GET', ruta(), undefined, cookieDeColectivo(otroColectivo.id))).status).toBe(403);

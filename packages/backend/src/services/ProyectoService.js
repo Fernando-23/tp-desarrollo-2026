@@ -122,14 +122,18 @@ export class ProyectoService {
         return proyectos;
     }
 
-    async obtenerPorColectivoConPostulaciones(colectivoId) {
+    async obtenerPorColectivoConPostulaciones(colectivoId, { q } = {}) {
         await this.colectivoService.obtenerColectivoPorId(colectivoId);
-        const proyectos = await this.proyectoRepository.findByColectivoId(colectivoId);
+        const proyectos = q
+            ? await this.proyectoRepository.findByInput(q, { colectivoId })
+            : await this.proyectoRepository.findByColectivoId(colectivoId);
         await this.postulacionRepository.cargarEnProyectos(proyectos);
         return proyectos;
     }
     
     async buscarProyectoPorInput (query) {
-       return await this.proyectoRepository.findByInput(query);
+       const proyectos = await this.proyectoRepository.findByInput(query);
+       await this.postulacionRepository.cargarEnProyectos(proyectos);
+       return proyectos;
     }
 }

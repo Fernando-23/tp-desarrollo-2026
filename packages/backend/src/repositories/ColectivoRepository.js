@@ -25,6 +25,11 @@ export class ColectivoRepository {
         return doc ? this._aDominio(doc) : null;
     }
 
+    async findIdsByNombre(regex) {
+        const docs = await this.model.find({ nombre: regex }).select('_id').lean();
+        return docs.map(doc => doc._id);
+    }
+
     async delete(id) {
         await this.model.deleteOne({ _id: id });
     }

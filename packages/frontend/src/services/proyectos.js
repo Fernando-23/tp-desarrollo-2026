@@ -15,9 +15,10 @@ export const proyectosService = {
       );
     return proyecto;
   },
-  listarPorColectivo: async (colectivoId, signal) => {
+  listarPorColectivo: async (colectivoId, signal, query = "") => {
+    const busqueda = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
     const proyectos = await request(
-      `/colectivos/${encodeURIComponent(colectivoId)}/proyectos`,
+      `/colectivos/${encodeURIComponent(colectivoId)}/proyectos${busqueda}`,
       { signal },
     );
     if (

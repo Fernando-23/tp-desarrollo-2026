@@ -3,7 +3,7 @@ import { registry } from "../config/swagger.js";
 import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
 import { colaboradorResponseSchema } from "../schemas/ColaboradorSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
-import { busquedaProyectoSchema } from "../schemas/BusquedaProyectoSchema.js";
+import { busquedaProyectoSchema, busquedaProyectoInputSchema, busquedaProyectosColectivoSchema } from "../schemas/BusquedaProyectoSchema.js";
 import { postulacionAceptadaResponseSchema } from "../schemas/PostulacionSchema.js";
 const proyectoSchemaDoc = registry.register("Proyecto", proyectoSchema);
 const proyectoActualizacionDoc = registry.register("ProyectoActualizacion", actualizarProyectoSchema);
@@ -117,11 +117,11 @@ registry.registerPath({
     method: "get",
     path: "/api/colectivos/{colectivoId}/proyectos",
     summary: "Lista los proyectos de un colectivo",
-    description: "Consulta por propietario. El ID selecciona un recurso; no acredita una identidad autenticada. Incluye proyectos cerrados y perfiles con aceptadas públicas, sin historial de hitos.",
-    request: { params: proyectosColectivoParamsSchema },
+    description: "Consulta pública por propietario. El ID selecciona un recurso; no acredita una identidad autenticada. El filtro q opcional busca por título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales, siempre dentro del colectivo indicado. Si q está vacío o solo tiene espacios, lista todos sus proyectos. Incluye proyectos cerrados y perfiles con aceptadas públicas, manteniendo el anonimato, sin historial de hitos.",
+    request: { params: proyectosColectivoParamsSchema, query: busquedaProyectosColectivoSchema },
     responses: {
         200: { description: "Proyectos del colectivo, o un array vacío si no tiene proyectos", content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } } },
-        400: { description: "Identificador de colectivo inválido" },
+        400: { description: "Identificador de colectivo o filtro q inválido" },
         404: { description: "Colectivo no encontrado" },
     },
 });
@@ -154,19 +154,16 @@ registry.registerPath({
 registry.registerPath({
   method: "get",
   path: "/api/proyectos/buscador",
-  summary: "Busca proyectos por texto en título, descripción y habilidades de sus perfiles",
+  summary: "Busca proyectos por título, descripción, colectivo y habilidades de sus perfiles",
+  description: "Consulta pública por coincidencia parcial literal, sin distinguir mayúsculas. Busca por nombre del colectivo y códigos de habilidades requeridas u opcionales, además de título y descripción. Recorta espacios en los extremos; q vacío devuelve una lista vacía. Incluye las mismas participaciones aceptadas y el mismo anonimato del listado general. No filtra por apertura ni modifica las reglas de compatibilidad.",
   request: {
-    query: z.object({
-      q: z.string().openapi({
-        description: "Texto a buscar (coincidencia parcial, sin distinguir mayúsculas)",
-        example: "node",
-      }),
-    }),
+    query: busquedaProyectoInputSchema,
   },
   responses: {
     200: {
       description: "Proyectos que coinciden con el texto",
       content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
     },
+    400: { description: "Falta q, su tipo no es válido o hay parámetros desconocidos" },
   },
 });

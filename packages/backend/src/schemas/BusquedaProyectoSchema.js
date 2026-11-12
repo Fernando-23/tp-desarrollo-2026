@@ -6,5 +6,7 @@ export const busquedaProyectoSchema = z.object({
 
 
 export const busquedaProyectoInputSchema = z.object({
-  q: z.string()
+  q: z.string().trim(),
 }).strict();
+
+export const busquedaProyectosColectivoSchema = busquedaProyectoInputSchema.partial();

@@ -45,18 +45,21 @@ export class ProyectoRepository {
         return Promise.all(docs.map(doc => this._aDominio(doc)));
     }
   
-    async findByInput (query) {
+    async findByInput (query, { colectivoId } = {}) {
         const texto = String(query ?? "").trim();
         if (!texto) return [];
 
         const escapado = texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const regex = new RegExp(escapado, "i");
+        const colectivos = await this.colectivoRepository.findIdsByNombre(regex);
 
         const docs = await this.model
           .find({
+            ...(colectivoId ? { colectivoId } : {}),
             $or: [
               { titulo: regex },
               { descripcion: regex },
+              { colectivoId: { $in: colectivos } },
               { "perfiles.habilidadesRequeridas": regex },
               { "perfiles.habilidadesOpcionales": regex },
             ],

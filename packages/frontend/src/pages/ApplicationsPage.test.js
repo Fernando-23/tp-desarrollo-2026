@@ -35,6 +35,7 @@ const person = {
   ],
 };
 let applications, projects;
+let showModalDescriptor;
 const response = (data, status = 200) => ({
   status,
   data: JSON.parse(JSON.stringify(data)),
@@ -92,6 +93,11 @@ function showPage(initialEntry = "/postulaciones") {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  showModalDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+    configurable: true,
+    value() { this.setAttribute("open", ""); },
+  });
   useActor.mockReturnValue({ actor: org });
   projects = [
     {
@@ -133,7 +139,11 @@ beforeEach(() => {
   ];
   axios.request.mockImplementation(defaultRequest);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  if (showModalDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "showModal", showModalDescriptor);
+  else delete HTMLDialogElement.prototype.showModal;
+});
 
 test.each([false, true])(
   "evalúa sin identidad, acepta por HTTP y permite la baja individual (anónima: %s)",
@@ -169,16 +179,15 @@ test.each([false, true])(
         method: "PATCH",
       }),
     );
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
     userEvent.click(
       screen.getByRole("button", { name: "Dar de baja de este perfil" }),
     );
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Desarrollo frontend/)).toBeInTheDocument();
+    userEvent.click(within(dialog).getByRole("button", { name: "Dar de baja" }));
     expect(
       await screen.findByText("Cupo del rol: 0 de 3 ocupados"),
     ).toBeInTheDocument();
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining("Desarrollo frontend"),
-    );
     expect(screen.queryByText("privado@example.org")).not.toBeInTheDocument();
     expect(axios.request).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -213,7 +222,6 @@ test("la baja de un perfil conserva la otra aceptación, su cupo y contactos", a
     esAnonima: true,
   });
   applications.forEach((p) => setState(p, "ACEPTADA"));
-  const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
   showPage();
   await screen.findByText(/Solicitud.*Desarrollo frontend/);
   const card = screen
@@ -222,13 +230,14 @@ test("la baja de un perfil conserva la otra aceptación, su cupo y contactos", a
   userEvent.click(
     within(card).getByRole("button", { name: "Dar de baja de este perfil" }),
   );
+  userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }));
   expect(
     axios.request.mock.calls.some(([config]) => config.method === "PATCH"),
   ).toBe(false);
-  confirm.mockReturnValue(true);
   userEvent.click(
     within(card).getByRole("button", { name: "Dar de baja de este perfil" }),
   );
+  userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Dar de baja" }));
   await waitFor(() =>
     expect(
       screen.getAllByRole("button", { name: "Dar de baja de este perfil" }),
@@ -457,17 +466,86 @@ test("muestra un listado vacío real", async () => {
   expect(screen.queryByRole("article")).toBeNull();
 });
 
-test("el recorrido de colaboradora conserva sus servicios mock", async () => {
-  const actor = { id: "persona-mock", tipo: "colaboradora" };
-  useActor.mockReturnValue({ actor });
-  const list = jest.spyOn(postulacionesMock, "listar").mockResolvedValue([]);
-  jest.spyOn(proyectosMock, "listar").mockResolvedValue([]);
+function prepararPersona() {
+  useActor.mockReturnValue({ actor: { id: person.id, tipo: "colaboradora" } });
+  applications = ["PENDIENTE", "ACEPTADA", "RECHAZADA", "BAJA"].map((estado, index) => ({
+    id: `propia-${index}`,
+    proyectoId: projects[0].id,
+    perfilId: projects[0].perfiles[0].id,
+    estado,
+    esAnonima: estado === "ACEPTADA",
+    personaId: estado === "ACEPTADA" ? null : person.id,
+    fechaPostulacion: "2026-11-04T10:00:00Z",
+    fechaRevision: estado === "PENDIENTE" ? null : "2026-11-05T10:00:00Z",
+    fechaBaja: estado === "BAJA" ? "2026-11-05T12:00:00Z" : null,
+    origenBaja: estado === "BAJA" ? "COLECTIVO" : null,
+  }));
+  axios.request.mockImplementation(({ url, method }) => {
+    if (url === `colaboradores/${person.id}/postulaciones` || url === "proyectos") {
+      return Promise.resolve(response(url === "proyectos" ? projects : applications));
+    }
+    if (method === "DELETE" && url === `colaboradores/${person.id}/proyectos/${projects[0].id}/participacion`) {
+      const bajas = applications.filter(p => p.proyectoId === projects[0].id && p.estado === "ACEPTADA");
+      bajas.forEach(p => Object.assign(p, {
+        estado: "BAJA", fechaBaja: "2026-11-06T12:00:00Z", origenBaja: "PERSONA_COLABORADORA",
+      }));
+      return Promise.resolve(response(bajas));
+    }
+    throw new Error(`Petición inesperada: ${method} ${url}`);
+  });
+}
+
+test("la bandeja personal usa HTTP e incluye todos los estados y las anónimas propias", async () => {
+  prepararPersona();
+  const mockList = jest.spyOn(postulacionesMock, "listar");
+  const mockProjects = jest.spyOn(proyectosMock, "listar");
   showPage();
-  expect(
-    await screen.findByText(
-      "Todavía no hay participaciones públicas aceptadas para mostrar.",
-    ),
-  ).toBeInTheDocument();
-  expect(list).toHaveBeenCalledWith(actor, expect.any(AbortSignal));
-  expect(axios.request).not.toHaveBeenCalled();
+  expect(await screen.findAllByRole("article")).toHaveLength(4);
+  expect(screen.getByText(/Participación anónima/)).toBeInTheDocument();
+  expect(screen.getByText(/Este es tu espacio personal/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Aceptar postulación" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Darme de baja del proyecto" })).toHaveLength(1);
+  expect(screen.getAllByRole("link", { name: "Proyecto de evaluación" })).toHaveLength(4);
+  userEvent.selectOptions(screen.getByRole("combobox", { name: "Estado de la postulación" }), "RECHAZADA");
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(within(screen.getByRole("article")).getByText("Rechazada")).toBeInTheDocument();
+  expect(axios.request).toHaveBeenCalledTimes(2);
+  expect(mockList).not.toHaveBeenCalled();
+  expect(mockProjects).not.toHaveBeenCalled();
+});
+
+test("la persona cancela y luego se da de baja de todos sus roles aceptados del proyecto", async () => {
+  prepararPersona();
+  applications.push({ ...applications[1], id: "otro-rol", perfilId: "perfil-diseno", esAnonima: false, personaId: person.id });
+  applications.push({ ...applications[1], id: "otro-proyecto", proyectoId: "otro-proyecto" });
+  showPage();
+  await screen.findAllByRole("article");
+  userEvent.click(screen.getAllByRole("button", { name: "Darme de baja del proyecto" })[0]);
+  let dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText(/todos tus roles aceptados.*anónimos/)).toBeInTheDocument();
+  userEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+  expect(axios.request.mock.calls.filter(([config]) => config.method === "DELETE")).toHaveLength(0);
+  userEvent.click(screen.getAllByRole("button", { name: "Darme de baja del proyecto" })[0]);
+  dialog = await screen.findByRole("dialog");
+  userEvent.click(within(dialog).getByRole("button", { name: "Darme de baja" }));
+  expect(await screen.findByText("Participaciones dadas de baja.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getAllByRole("button", { name: "Darme de baja del proyecto" })).toHaveLength(1));
+  expect(applications.map(p => p.estado)).toEqual(["PENDIENTE", "BAJA", "RECHAZADA", "BAJA", "BAJA", "ACEPTADA"]);
+  const mutations = axios.request.mock.calls.filter(([config]) => config.method === "DELETE");
+  expect(mutations).toHaveLength(1);
+  expect(mutations[0][0].url).toBe(`colaboradores/${person.id}/proyectos/proyecto-real/participacion`);
+  expect(mutations[0][0].data).toBeUndefined();
+});
+
+test("la bandeja personal distingue el vacío real de una respuesta ajena inválida", async () => {
+  prepararPersona();
+  applications = [];
+  const view = showPage();
+  expect(await screen.findByText("Todavía no te postulaste a ningún proyecto.")).toBeInTheDocument();
+  view.unmount();
+  prepararPersona();
+  applications[0].personaId = "otra-persona";
+  showPage();
+  expect(await screen.findByText(/no devolvió tus postulaciones en un formato válido/)).toBeInTheDocument();
+  expect(screen.queryByRole("article")).toBeNull();
 });

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import { Link, useSearchParams } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
@@ -74,8 +74,9 @@ export default function ProjectsPage({ ownOnly = false }) {
   const projects = useResource(
     useCallback(
       signal => {
+        if (ownOnly) return colectivoId ? proyectosService.listarPorColectivo(colectivoId, signal, debouncedQuery) : [];
         if (debouncedQuery.trim()) return proyectosService.buscar(debouncedQuery, signal);
-        return ownOnly ? (colectivoId ? proyectosService.listarPorColectivo(colectivoId, signal) : []) : proyectosService.listar(signal);
+        return proyectosService.listar(signal);
       },
       [ownOnly, colectivoId, debouncedQuery],
     ),
