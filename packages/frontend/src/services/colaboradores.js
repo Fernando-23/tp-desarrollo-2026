@@ -41,8 +41,15 @@ export const colaboradoresService = {
   },
   obtener: async (id, signal) =>
     validarPersona(await request(ruta(id), { signal }), id),
-  actualizar: async (id, body) =>
-    validarPersonaActualizada(await request(ruta(id), { method: "PATCH", body }), id),
+  actualizar: async (id, body) => {
+    const persona = validarPersonaActualizada(await request(ruta(id), { method: "PATCH", body }), id);
+    if (body.habilidades !== undefined) {
+      const expected = [...new Set(body.habilidades.map(codigo => codigo.trim()))];
+      const actual = persona.habilidades.map(h => h.codigo);
+      if (actual.length !== expected.length || new Set(actual).size !== actual.length || !expected.every(codigo => actual.includes(codigo))) throw new Error("El servidor no confirmó las habilidades guardadas. Volvé a cargar tu perfil antes de reintentar.");
+    }
+    return persona;
+  },
   cuentas: async (id, cuenta) => {
     const persona = validarPersonaActualizada(await request(ruta(id, "cuentas"), { method: "POST", body: cuenta }), id);
     if (!persona.cuentas.some(c => c.tipo === cuenta.tipo && c.nombreUsuario === cuenta.nombreUsuario)) throw new Error("El servidor no confirmó la cuenta agregada.");

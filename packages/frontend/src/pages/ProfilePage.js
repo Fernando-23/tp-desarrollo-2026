@@ -14,6 +14,7 @@ const parsePronouns = text =>
     .split(",")
     .map(p => p.trim())
     .filter(Boolean);
+const sameSkills = (left, right) => JSON.stringify([...new Set(left)].sort()) === JSON.stringify([...new Set(right)].sort());
 const personValues = person => ({
   nombreFantasia: person?.nombreFantasia || "",
   nombre: person?.nombre || "",
@@ -21,6 +22,7 @@ const personValues = person => ({
   presentacion: person?.presentacion || "",
   pronombres: person?.pronombres?.join(", ") || "",
   aceptaMensajeriaInterna: person?.aceptaMensajeriaInterna || false,
+  habilidades: person?.habilidades?.map(h => h.codigo) || [],
 });
 
 // Solo los campos que el usuario realmente cambió respecto del perfil guardado.
@@ -32,6 +34,7 @@ function personChanges(form, person) {
     presentacion: form.presentacion,
     pronombres: parsePronouns(form.pronombres),
     aceptaMensajeriaInterna: form.aceptaMensajeriaInterna,
+    habilidades: form.habilidades,
   };
   const current = {
     nombreFantasia: person.nombreFantasia || "",
@@ -40,8 +43,9 @@ function personChanges(form, person) {
     presentacion: person.presentacion || "",
     pronombres: person.pronombres || [],
     aceptaMensajeriaInterna: !!person.aceptaMensajeriaInterna,
+    habilidades: person.habilidades.map(h => h.codigo),
   };
-  return Object.fromEntries(Object.entries(next).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(current[key])));
+  return Object.fromEntries(Object.entries(next).filter(([key, value]) => key === "habilidades" ? !sameSkills(value, current[key]) : JSON.stringify(value) !== JSON.stringify(current[key])));
 }
 
 // Email y contraseña de la cuenta nueva; van dentro del formulario de alta.
@@ -85,26 +89,25 @@ AccessFields.propTypes = {
 function PersonForm({ person, onSaved, onCreate, mutate, children }) {
   const [form, setForm] = useState({
     ...personValues(person),
-    habilidades: [],
     email: "",
   });
-  const hasPerson = !!person;
-  // El catálogo solo se necesita al registrarse (al editar las habilidades no se tocan).
-  const catalog = useResource(useCallback(signal => (hasPerson ? null : habilidadesService.listar(signal)), [hasPerson]));
+  const catalog = useResource(useCallback(signal => habilidadesService.listar(signal), []));
   const action = useAction();
   const update = key => e => setForm({ ...form, [key]: e.target.value });
   const changes = person ? personChanges(form, person) : null;
   const noChanges = !!person && !Object.keys(changes).length;
+  const skillsUnavailable = catalog.loading || !!catalog.error;
   async function submit(e) {
     e.preventDefault();
     if (person) {
       if (!Object.keys(changes).length) return;
+      if (changes.habilidades && skillsUnavailable) return;
       const submitted = form;
       const result = await action.run(() => mutate(() => colaboradoresService.actualizar(person.id, changes)), "Tu perfil se actualizó.");
       if (result?.ok) {
         const confirmed = personValues(result.data);
         setForm(current => ({ ...current, ...Object.fromEntries(Object.keys(changes)
-          .filter(key => current[key] === submitted[key]).map(key => [key, confirmed[key]])) }));
+          .filter(key => key === "habilidades" ? sameSkills(current[key], submitted[key]) : current[key] === submitted[key]).map(key => [key, confirmed[key]])) }));
         onSaved(result.data, Object.keys(changes));
       }
       return;
@@ -139,18 +142,11 @@ function PersonForm({ person, onSaved, onCreate, mutate, children }) {
       <Field label="Presentación" value={form.presentacion} onChange={update("presentacion")}>
         <textarea rows={4} placeholder="Contanos qué te entusiasma crear y cómo te gustaría colaborar." />
       </Field>
-      {person ? (
-        <>
-          <h3>Tus habilidades</h3>
-          <Skills skills={person.habilidades} />
-          <Notice>Las habilidades se eligen al registrarte. Su edición todavía no está disponible.</Notice>
-        </>
-      ) : (
-        <Resource resource={catalog}>
-          <SkillPicker label="¿Qué habilidades querés aportar?" skills={catalog.data || []} value={form.habilidades} onChange={habilidades => setForm({ ...form, habilidades })} />
-          <Field label="Email de contacto (opcional)" type="email" value={form.email} onChange={update("email")} hint="Podrás agregar otros medios de contacto desde tu perfil." />
-        </Resource>
-      )}
+      {person && skillsUnavailable && <Skills skills={person.habilidades} />}
+      <Resource resource={catalog}>
+        <SkillPicker label="¿Qué habilidades querés aportar?" skills={catalog.data || []} value={form.habilidades} onChange={habilidades => setForm({ ...form, habilidades })} />
+        {!person && <Field label="Email de contacto (opcional)" type="email" value={form.email} onChange={update("email")} hint="Podrás agregar otros medios de contacto desde tu perfil." />}
+      </Resource>
       <Check
         label="Acepto recibir mensajes internos de colectivos con perfiles compatibles."
         checked={form.aceptaMensajeriaInterna}
@@ -161,7 +157,7 @@ function PersonForm({ person, onSaved, onCreate, mutate, children }) {
       {children}
       <Feedback action={action} />
       <div>
-        <button className="button" disabled={action.pending || (person ? noChanges : catalog.loading || !!catalog.error)} style={noChanges && !action.pending ? { cursor: "not-allowed" } : undefined} title={noChanges && !action.pending ? "No hay cambios para guardar." : undefined}>
+        <button className="button" disabled={action.pending || (person ? noChanges || (!!changes.habilidades && skillsUnavailable) : skillsUnavailable)} style={noChanges && !action.pending ? { cursor: "not-allowed" } : undefined} title={noChanges && !action.pending ? "No hay cambios para guardar." : undefined}>
           {action.pending ? "Guardando…" : person ? "Guardar mi perfil" : "Crear perfil de colaboradora"} <span aria-hidden="true">↗</span>
         </button>
       </div>

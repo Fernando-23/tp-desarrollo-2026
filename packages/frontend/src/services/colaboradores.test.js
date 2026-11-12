@@ -39,6 +39,27 @@ test("devuelve el perfil confirmado y envía únicamente los campos modificados"
   }));
 });
 
+test.each([
+  [["node.js", "react", "node.js"], [{ codigo: "react", titulo: "React" }, { codigo: "node.js", titulo: "Node.js" }]],
+  [[], []],
+])("confirma una selección de habilidades %p sin depender del orden", async (habilidades, actual) => {
+  const data = { ...persona, habilidades: actual };
+  axios.request.mockResolvedValue({ status: 200, data });
+  await expect(colaboradoresService.actualizar(persona.id, { habilidades })).resolves.toEqual(data);
+  expect(axios.request).toHaveBeenCalledWith(expect.objectContaining({ data: { habilidades } }));
+});
+
+test.each([
+  [],
+  [{ codigo: "react", titulo: "React" }],
+  [{ codigo: "node.js", titulo: "Node.js" }, { codigo: "css", titulo: "CSS" }],
+  [{ codigo: "node.js", titulo: "Node.js" }, { codigo: "node.js", titulo: "Node.js" }],
+].map(actual => [actual]))("rechaza una selección distinta en la respuesta %p sin reintentar", async actual => {
+  axios.request.mockResolvedValue({ status: 200, data: { ...persona, habilidades: actual } });
+  await expect(colaboradoresService.actualizar(persona.id, { habilidades: ["node.js"] })).rejects.toThrow(/no confirmó las habilidades/);
+  expect(axios.request).toHaveBeenCalledTimes(1);
+});
+
 test("no confirma el alta de una cuenta ausente de la respuesta", async () => {
   axios.request.mockResolvedValue({ status: 200, data: persona });
   await expect(colaboradoresService.cuentas(persona.id, { tipo: "GITLAB", nombreUsuario: "nueva" })).rejects.toThrow(/no confirmó la cuenta agregada/);

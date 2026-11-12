@@ -14,12 +14,18 @@ jest.mock("axios", () => ({
 }));
 
 let persona, contactos;
+const catalogo = [
+  { codigo: "react", titulo: "React" },
+  { codigo: "node.js", titulo: "Node.js" },
+  { codigo: "css", titulo: "CSS" },
+];
 const base = "colaboradores/persona-real";
 const ok = (data, status = 200) =>
   Promise.resolve({ status, data: JSON.parse(JSON.stringify(data)) });
 
 // Backend con una sesión de persona colaboradora; guarda los cambios en memoria.
 function backend({ url, method = "GET", data }) {
+  if (url === "habilidades") return ok(catalogo);
   if (url === "auth/sesion")
     return ok({
       id: "usuario-1",
@@ -30,6 +36,7 @@ function backend({ url, method = "GET", data }) {
   if (url === base && method === "GET") return ok(persona);
   if (url === base && method === "PATCH") {
     Object.assign(persona, data);
+    if (data.habilidades) persona.habilidades = catalogo.filter(h => data.habilidades.includes(h.codigo));
     return ok(persona);
   }
   if (url === `${base}/medios-de-contacto` && method === "GET")
@@ -167,6 +174,116 @@ const deferred = () => {
 };
 const saveProfile = () => screen.getByRole("button", { name: /Guardar mi perfil/ });
 const profilePatches = () => axios.request.mock.calls.filter(([config]) => config.url === base && config.method === "PATCH");
+
+test("carga habilidades seleccionadas y no considera un cambio solo de orden", async () => {
+  persona.habilidades = catalogo.slice(0, 2);
+  render(<App />);
+  const react = await screen.findByRole("checkbox", { name: "React" });
+  expect(react).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Node.js" })).toBeChecked();
+  expect(saveProfile()).toBeDisabled();
+  userEvent.click(react);
+  expect(saveProfile()).toBeEnabled();
+  userEvent.click(react);
+  expect(saveProfile()).toBeDisabled();
+  expect(profilePatches()).toHaveLength(0);
+});
+
+test("guarda únicamente habilidades cambiadas y permite quitar todas", async () => {
+  render(<App />);
+  const node = await screen.findByRole("checkbox", { name: "Node.js" });
+  userEvent.click(node);
+  userEvent.click(saveProfile());
+  await waitFor(() => expect(saveProfile()).toBeDisabled());
+  expect(profilePatches()[0][0].data).toEqual({ habilidades: ["react", "node.js"] });
+  expect(persona.habilidades.map(h => h.codigo)).toEqual(["react", "node.js"]);
+  expect(node).toBeChecked();
+  userEvent.click(screen.getByRole("checkbox", { name: "React" }));
+  userEvent.click(node);
+  userEvent.click(saveProfile());
+  await waitFor(() => expect(persona.habilidades).toEqual([]));
+  await waitFor(() => expect(saveProfile()).toBeDisabled());
+  expect(profilePatches()[1][0].data).toEqual({ habilidades: [] });
+  expect(persona.cuentas).toEqual([{ tipo: "GITHUB", nombreUsuario: "ada-dev" }]);
+  expect(contactos[0].valor).toBe("ada@mail.com");
+});
+
+test("un error de habilidades conserva la selección y permite reintentar", async () => {
+  axios.request.mockImplementation(config => config.method === "PATCH" ? ok({ message: "Habilidad no encontrada" }, 404) : backend(config));
+  render(<App />);
+  const node = await screen.findByRole("checkbox", { name: "Node.js" });
+  userEvent.click(node);
+  userEvent.click(saveProfile());
+  expect(await screen.findByText("Habilidad no encontrada")).toBeInTheDocument();
+  expect(node).toBeChecked();
+  expect(saveProfile()).toBeEnabled();
+  expect(persona.habilidades.map(h => h.codigo)).toEqual(["react"]);
+  axios.request.mockImplementation(backend);
+  userEvent.click(saveProfile());
+  await waitFor(() => expect(saveProfile()).toBeDisabled());
+  expect(profilePatches().map(([config]) => config.data)).toEqual([
+    { habilidades: ["react", "node.js"] }, { habilidades: ["react", "node.js"] },
+  ]);
+});
+
+test("conserva la selección posterior al envío y usa el guardado como nueva base", async () => {
+  const pending = deferred();
+  axios.request.mockImplementation(config => config.method === "PATCH" ? pending.promise : backend(config));
+  render(<App />);
+  userEvent.click(await screen.findByRole("checkbox", { name: "Node.js" }));
+  const save = saveProfile();
+  userEvent.click(save);
+  userEvent.click(save);
+  await waitFor(() => expect(profilePatches()).toHaveLength(1));
+  userEvent.click(screen.getByRole("checkbox", { name: "React" }));
+  await act(async () => pending.resolve(await backend(profilePatches()[0][0])));
+  expect(screen.getByRole("checkbox", { name: "React" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Node.js" })).toBeChecked();
+  expect(saveProfile()).toBeEnabled();
+  axios.request.mockImplementation(backend);
+  userEvent.click(saveProfile());
+  await waitFor(() => expect(saveProfile()).toBeDisabled());
+  expect(profilePatches()[1][0].data).toEqual({ habilidades: ["node.js"] });
+});
+
+test("si falla el catálogo conserva habilidades y permite editar los otros datos y reintentar", async () => {
+  axios.request.mockImplementation(config => config.url === "habilidades" ? ok({ message: "Catálogo no disponible" }, 500) : backend(config));
+  render(<App />);
+  expect(await screen.findByText("Catálogo no disponible")).toBeInTheDocument();
+  expect(screen.getByText("React")).toBeInTheDocument();
+  userEvent.type(screen.getByLabelText(/^Nombre de perfil/), "AdaDev");
+  userEvent.click(saveProfile());
+  expect(await screen.findByText("Hola, AdaDev.")).toBeInTheDocument();
+  expect(profilePatches()[0][0].data).toEqual({ nombreFantasia: "AdaDev" });
+  expect(persona.habilidades.map(h => h.codigo)).toEqual(["react"]);
+  axios.request.mockImplementation(backend);
+  userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+  expect(await screen.findByRole("checkbox", { name: "React" })).toBeChecked();
+  expect(saveProfile()).toBeDisabled();
+});
+
+test("secuencia habilidades y cuentas sin perder cambios confirmados o borradores", async () => {
+  const pending = deferred();
+  let firstRequest;
+  axios.request.mockImplementation(config => {
+    if (config.url === `${base}/cuentas` && config.method === "POST") { firstRequest = config; return pending.promise; }
+    return backend(config);
+  });
+  render(<App />);
+  userEvent.type(await screen.findByLabelText(/^Nombre de usuario/), "cuenta-nueva");
+  userEvent.click(screen.getByRole("button", { name: "Agregar cuenta" }));
+  await waitFor(() => expect(firstRequest).toBeDefined());
+  userEvent.click(await screen.findByRole("checkbox", { name: "Node.js" }));
+  userEvent.click(saveProfile());
+  expect(profilePatches()).toHaveLength(0);
+  userEvent.type(screen.getByLabelText(/^Presentación/), "Borrador posterior");
+  await act(async () => pending.resolve(await backend(firstRequest)));
+  await waitFor(() => expect(persona.habilidades.map(h => h.codigo)).toEqual(["react", "node.js"]));
+  expect(await screen.findByText("GITHUB · cuenta-nueva")).toBeInTheDocument();
+  expect(screen.getByLabelText(/^Presentación/)).toHaveValue("Borrador posterior");
+  expect(profilePatches()[0][0].data).toEqual({ habilidades: ["react", "node.js"] });
+  expect(screen.getByRole("checkbox", { name: "Node.js" })).toBeChecked();
+});
 
 test("usa el perfil confirmado como base y no vuelve a guardar sin cambios", async () => {
   axios.request.mockImplementation(config => {

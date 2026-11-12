@@ -3,6 +3,7 @@ import { ColaboradorService } from '../../services/ColaboradorService.js';
 import { NotFoundError } from '../../domain/errors/NotFoundError.js';
 import { DatosIdentificacionRequeridosError } from '../../domain/errors/DatosIdentificacionRequeridosError.js';
 import { Habilidad } from '../../domain/Habilidad.js';
+import { HabilidadService } from '../../services/HabilidadService.js';
 import { crearColaboradorRepository } from '../helpers/crearColaboradorRepository.js';
 import { describe, jest, test, expect } from '@jest/globals';
 
@@ -188,6 +189,42 @@ describe('ColaboradorService', () => {
     });
 
     describe('actualización de datos y aceptación con modelo de almacenamiento simulado', () => {
+        const react = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' });
+        const node = new Habilidad({ codigo: 'node.js', titulo: 'Node.js', descripcion: 'Backend' });
+        const habilidadRepository = { buscarPorCodigo: async codigo => [react, node].find(h => h.codigo === codigo) ?? null };
+
+        test('persiste reemplazo y eliminación completa, deduplica códigos y conserva cuentas/contactos', async () => {
+            const repository = crearColaboradorRepository(habilidadRepository);
+            const habilidades = new HabilidadService(habilidadRepository);
+            const service = new ColaboradorService(repository, habilidades);
+            const persona = await service.crearColaborador({ nombreFantasia: 'Ana', habilidades: ['react'],
+                cuentas: [{ tipo: 'GITHUB', nombreUsuario: 'ana' }], mediosDeContacto: [{ tipo: 'EMAIL', valor: 'ana@example.com' }] });
+            const resolve = jest.spyOn(habilidades, 'buscarPorCodigo');
+            await service.actualizarColaborador(persona.id, { habilidades: ['node.js', 'node.js'], presentacion: 'Backend' });
+            const guardada = await repository.findById(persona.id);
+            expect(guardada.habilidades.map(h => h.codigo)).toEqual(['node.js']);
+            expect(resolve).toHaveBeenCalledTimes(1);
+            expect(guardada.cuentas).toEqual(persona.cuentas);
+            expect(guardada.mediosDeContacto).toEqual(persona.mediosDeContacto);
+            await service.actualizarColaborador(persona.id, { apellido: 'Pérez' });
+            expect((await repository.findById(persona.id)).habilidades.map(h => h.codigo)).toEqual(['node.js']);
+            await service.actualizarColaborador(persona.id, { habilidades: [] });
+            expect((await repository.findById(persona.id)).habilidades).toEqual([]);
+        });
+
+        test.each(['inexistente', 'identificación inválida'])('un fallo de %s no modifica habilidades ni otros campos', async caso => {
+            const repository = crearColaboradorRepository(habilidadRepository);
+            const service = new ColaboradorService(repository, new HabilidadService(habilidadRepository));
+            const persona = await service.crearColaborador({ nombreFantasia: 'Ana', habilidades: ['react'] });
+            const save = jest.spyOn(repository, 'save');
+            await expect(service.actualizarColaborador(persona.id, {
+                nombreFantasia: caso === 'inexistente' ? 'Nuevo' : '',
+                habilidades: [caso === 'inexistente' ? 'no-existe' : 'node.js'], aceptaMensajeriaInterna: true,
+            })).rejects.toThrow();
+            expect(save).not.toHaveBeenCalled();
+            expect(await repository.findById(persona.id)).toMatchObject({ nombreFantasia: 'Ana', aceptaMensajeriaInterna: false, habilidades: [react] });
+        });
+
         test('permite actualizar datos y aceptación juntos o por separado sin modificar medios', async () => {
             const repository = crearColaboradorRepository();
             const service = new ColaboradorService(repository, {});

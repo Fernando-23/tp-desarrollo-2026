@@ -94,8 +94,10 @@ export class PersonaColaboradora {
     pronombres = this.pronombres,
     presentacion = this.presentacion,
     aceptaMensajeriaInterna = this.aceptaMensajeriaInterna,
+    habilidades = this.habilidades,
   }) {
     if (typeof aceptaMensajeriaInterna !== "boolean") throw new DomainError("El argumento aceptaMensajeriaInterna debe ser un boolean")
+    if (!Array.isArray(habilidades) || habilidades.some(h => !(h instanceof Habilidad))) throw new DomainError("Las habilidades deben ser una lista de instancias de Habilidad")
 
     const tieneNombreFantasia = !!nombreFantasia
     const tieneNombreCompleto = !!nombre && !!apellido
@@ -105,7 +107,7 @@ export class PersonaColaboradora {
       throw new DomainError("La persona colaboradora no puede quedarse sin datos de identificación.")
     }
 
-    Object.assign(this, { nombreFantasia, nombre, apellido, pronombres, presentacion, aceptaMensajeriaInterna })
+    Object.assign(this, { nombreFantasia, nombre, apellido, pronombres, presentacion, aceptaMensajeriaInterna, habilidades })
   }
 
   agregarNotificacionRecibida(nuevaNotificacion) {

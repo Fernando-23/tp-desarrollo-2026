@@ -52,8 +52,8 @@ registry.registerPath({
 registry.registerPath({
     method: 'patch',
     path: '/api/colaboradores/{id}',
-    summary: 'Actualiza datos personales y/o aceptación de mensajería interna',
-    description: 'Los campos omitidos se conservan. Se pueden modificar datos personales y aceptación juntos o por separado. Una solicitud inválida no deja cambios parciales. Los medios de contacto se gestionan mediante sus propias rutas.',
+    summary: 'Actualiza datos personales, habilidades y/o aceptación de mensajería interna',
+    description: 'Solo puede editar la persona colaboradora autenticada cuyo actorId coincide con id. Los campos omitidos se conservan. habilidades recibe códigos del catálogo y reemplaza la selección completa; [] elimina todas, los códigos repetidos se guardan una sola vez y un código inexistente produce 404. Se pueden modificar datos personales, habilidades y aceptación juntos o por separado. Una solicitud inválida no deja cambios parciales ni cambia los estados de postulaciones existentes. Los medios de contacto y las cuentas se gestionan mediante sus propias rutas.',
     request: { 
         params: z.object({ id: z.string() }),
         body: { content: { 'application/json': { schema: actualizarColaboradorSchemaDoc } } } 
@@ -61,7 +61,9 @@ registry.registerPath({
     responses: { 
         200: { description: 'Colaborador actualizado con éxito' },
         400: { description: 'Datos inválidos' },
-        404: { description: 'Persona colaboradora no encontrada' }
+        401: { description: 'Sesión ausente o inválida' },
+        403: { description: 'Rol o persona no autorizada' },
+        404: { description: 'Persona colaboradora o habilidad no encontrada' }
     }
 });
 

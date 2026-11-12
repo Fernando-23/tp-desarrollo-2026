@@ -163,6 +163,25 @@ describe("PersonaColaboradora", () => {
   })
 
   describe("actualizarDatos", () => {
+    it("reemplaza habilidades, conserva las omitidas y permite quitar todas", () => {
+      const react = new Habilidad(habilidadFake("react"))
+      const node = new Habilidad(habilidadFake("node.js"))
+      const persona = new PersonaColaboradora({ nombreFantasia: "Ana", habilidades: [react] })
+      persona.actualizarDatos({ habilidades: [node], presentacion: "Backend" })
+      expect(persona.habilidades).toEqual([node])
+      persona.actualizarDatos({ nombreFantasia: "AnaDev" })
+      expect(persona.habilidades).toEqual([node])
+      persona.actualizarDatos({ habilidades: [] })
+      expect(persona.habilidades).toEqual([])
+    })
+
+    it.each([null, "react", ["react"], [{}]].map(habilidades => [habilidades]))("rechaza habilidades inválidas %p sin modificar otros campos", habilidades => {
+      const persona = new PersonaColaboradora({ nombreFantasia: "Ana", habilidades: [new Habilidad(habilidadFake("react"))] })
+      const anterior = { ...persona }
+      expect(() => persona.actualizarDatos({ nombreFantasia: "Nuevo", aceptaMensajeriaInterna: true, habilidades })).toThrow(DomainError)
+      expect({ ...persona }).toEqual(anterior)
+    })
+
     it("actualiza solo los campos recibidos y deja el resto igual", () => {
       const persona = new PersonaColaboradora({ nombre: "Ana", apellido: "Pérez", presentacion: "Hola" })
 
