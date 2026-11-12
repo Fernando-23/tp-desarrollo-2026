@@ -1,3 +1,4 @@
+// TODO(PRUEBAS): agregar pruebas de integracion HTTP y eventos reales cuando se conecten las rutas.
 import { jest, describe, test, expect } from "@jest/globals";
 import { WebhookService } from "../../services/WebhookService.js";
 

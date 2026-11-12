@@ -1,3 +1,7 @@
+// TODO(INTEGRACION): invocar notificarEvento tras confirmar postulacion.creada y colaboracion.aceptada en PostulacionService.
+// TODO(INTEGRACION): invocar notificarEvento tras confirmar proyecto.cerrado en ProyectoService.
+// TODO(PRODUCCION): decidir entrega asincrona/cola y reintentos para no demorar operaciones de dominio.
+// TODO(SEGURIDAD): revisar resolucion DNS/IP y controles anti-SSRF antes de habilitar destinos configurables.
 import { WebhookRepository } from "../repositories/WebhookRepository.js";
 import { EVENTOS_WEBHOOK } from "../models/WebhookModel.js";
 import { crearWebhookSchema, actualizarWebhookSchema } from "../schemas/WebhookSchema.js";

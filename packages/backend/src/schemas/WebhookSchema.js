@@ -1,3 +1,4 @@
+// TODO(INTEGRACION): confirmar convenciones de validacion y limites del TP al unir ramas.
 import { z } from "zod";
 import { EVENTOS_WEBHOOK } from "../models/WebhookModel.js";
 

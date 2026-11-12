@@ -1,3 +1,4 @@
+// TODO(INTEGRACION): verificar que colectivoId coincida con el tipo de ID de Colectivo en la rama integrada.
 import mongoose from "mongoose";
 
 export const EVENTOS_WEBHOOK = Object.freeze([

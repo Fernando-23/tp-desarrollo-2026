@@ -1,3 +1,4 @@
+// TODO(INTEGRACION): probar endpoints reales con JWT, permisos por colectivo y manejo de errores del TP.
 import { ZodError } from "zod";
 import { parametrosWebhookSchema } from "../schemas/WebhookSchema.js";
 

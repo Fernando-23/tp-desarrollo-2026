@@ -1,3 +1,4 @@
+// TODO(PRUEBAS): agregar pruebas de persistencia con MongoDB de prueba.
 import { WebhookModel } from "../models/WebhookModel.js";
 
 export class WebhookRepository {

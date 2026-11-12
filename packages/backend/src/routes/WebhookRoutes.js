@@ -1,3 +1,5 @@
+// TODO(INTEGRACION): montar crearWebhookRoutes(...) en app.js o el router central bajo /api/colectivos.
+// TODO(INTEGRACION): comprobar firma de autenticar y soloColectivoPropio contra la rama final de auth.
 import express from "express";
 import { WebhookController } from "../controllers/WebhookController.js";
 import { soloColectivoPropio } from "../middlewares/Autenticacion.js";
