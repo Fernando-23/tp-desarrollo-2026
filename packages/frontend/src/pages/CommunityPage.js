@@ -26,14 +26,16 @@ export default function CommunityPage() {
   const selectionError = hasSelection && !projects.loading ? projects.error || (!project ? "El proyecto seleccionado no está disponible entre los proyectos de tu colectivo." : profileId && !profile ? "El perfil seleccionado no pertenece a este proyecto." : "") : "";
   const canLoadPeople = !selectionPending && !selectionError;
   const compatibleMode = !!(projectId && profileId);
+  const serverQuery = compatibleMode ? "" : debouncedQuery;
+  const serverSkill = compatibleMode ? "" : skill;
   const people = useResource(
     useCallback(
       signal => {
         if (!canLoadPeople) return [];
         if (compatibleMode) return proyectosService.personasCompatibles(projectId, profileId, signal);
-        return colaboradoresService.buscar({ texto: debouncedQuery, habilidad: skill }, signal);
+        return colaboradoresService.buscar({ texto: serverQuery, habilidad: serverSkill }, signal);
       },
-      [projectId, profileId, canLoadPeople, compatibleMode, debouncedQuery, skill],
+      [projectId, profileId, canLoadPeople, compatibleMode, serverQuery, serverSkill],
     ),
   );
   const listing = {
@@ -55,7 +57,7 @@ export default function CommunityPage() {
   }, [people.data, compatibleMode]);
 
   const skills = compatibleMode ? [...new Map((people.data || []).flatMap(p => p.habilidades).map(h => [h.codigo, h])).values()] : knownSkills;
-  const filtered = (people.data || []).filter(p => (!compatibleMode || `${personName(p)} ${p.presentacion || ""}`.toLowerCase().includes(query.toLowerCase())) && (!skill || p.habilidades.some(h => h.codigo === skill)));
+  const filtered = (people.data || []).filter(p => (!compatibleMode || `${personName(p)} ${[p.nombre, p.apellido].filter(Boolean).join(" ")} ${p.presentacion || ""}`.toLowerCase().includes(query.trim().toLowerCase())) && (!skill || p.habilidades.some(h => h.codigo === skill)));
   const detailParams = new URLSearchParams();
   if (projectId) detailParams.set("proyecto", projectId);
   if (profileId) detailParams.set("perfil", profileId);
@@ -145,7 +147,7 @@ export default function CommunityPage() {
             ))}
           </div>
         ) : (
-          <Empty title={people.data?.length || (projectId && profileId) ? "No encontramos coincidencias" : "Todavía no hay personas en la comunidad"}>{query || skill || (projectId && profileId) ? "Probá con otra búsqueda o con un perfil diferente." : "Los perfiles aparecerán cuando haya personas registradas."}</Empty>
+          <Empty title={query.trim() || skill || compatibleMode || people.data?.length ? "No encontramos coincidencias" : "Todavía no hay personas en la comunidad"}>{query.trim() || skill || compatibleMode ? "Probá con otra búsqueda o con un perfil diferente." : "Los perfiles aparecerán cuando haya personas registradas."}</Empty>
         )}
       </Resource>
     </>

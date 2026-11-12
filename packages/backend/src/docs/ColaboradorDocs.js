@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { registry } from '../config/swagger.js';
 import { cuentaSchema } from '../schemas/CuentaSchema.js';
 import { personaColaboradoraSchema, actualizarColaboradorSchema, colaboradorResponseSchema } from '../schemas/ColaboradorSchema.js';
+import { busquedaColaboradorInputSchema } from '../schemas/BusquedaColaboradorSchema.js';
 
 const cuentaSchemaDoc = registry.register('Cuenta', cuentaSchema);
 // Se usa dentro del body de POST /api/auth/registro.
@@ -34,6 +35,18 @@ registry.registerPath({
             content: { 'application/json': { schema: z.array(personaPublicaSchemaDoc) } }
         }
     }
+});
+
+registry.registerPath({
+    method: 'get',
+    path: '/api/colaboradores/buscador',
+    summary: 'Busca personas por texto y habilidad',
+    description: 'Consulta pública. q es opcional y busca coincidencias parciales literales, sin distinguir mayúsculas, en nombre de fantasía, nombre, apellido, nombre completo, presentación y nombres de usuario de las cuentas. h es opcional y compara el código completo de una habilidad sin distinguir mayúsculas. Ambos filtros se combinan; omitidos o vacíos devuelven el directorio completo. Los espacios de los extremos se recortan. No exige aceptación de mensajería ni postulación; responde el mismo resumen público, sin medios de contacto. No sustituye la búsqueda de compatibles, que exige todas las habilidades requeridas del perfil y sesión del colectivo propietario.',
+    request: { query: busquedaColaboradorInputSchema },
+    responses: {
+        200: { description: 'Personas que coinciden con ambos filtros, o una lista vacía', content: { 'application/json': { schema: z.array(personaPublicaSchemaDoc) } } },
+        400: { description: 'Filtros de tipo inválido, repetidos o parámetros desconocidos' },
+    },
 });
 
 registry.registerPath({

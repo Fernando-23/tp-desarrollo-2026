@@ -47,6 +47,10 @@ export class ColaboradorRepository {
                 { nombreFantasia: regex },
                 { nombre: regex },
                 { apellido: regex },
+                { $expr: { $regexMatch: {
+                    input: { $concat: [{ $ifNull: ["$nombre", ""] }, " ", { $ifNull: ["$apellido", ""] }] },
+                    regex,
+                } } },
                 { presentacion: regex },
                 { "cuentas.nombreUsuario": regex }
             ];

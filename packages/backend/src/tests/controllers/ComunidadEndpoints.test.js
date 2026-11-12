@@ -26,13 +26,36 @@ import '../../docs/ColaboradorDocs.js';
 
 // Transporte HTTP real; almacenamiento controlado, sin Mongo ni proveedores.
 const copiar = dato => deserialize(serialize(dato));
+function evaluarExpresion(expresion, doc) {
+    if (typeof expresion === 'string' && expresion.startsWith('$')) return doc[expresion.slice(1)];
+    if (expresion?.$concat) return expresion.$concat.map(item => evaluarExpresion(item, doc)).join('');
+    if (expresion?.$ifNull) {
+        const [valor, reemplazo] = expresion.$ifNull;
+        return evaluarExpresion(valor, doc) ?? evaluarExpresion(reemplazo, doc);
+    }
+    return expresion;
+}
+function coincidePersona(doc, filtro) {
+    if (filtro.$or && !filtro.$or.some(condicion => {
+        if (condicion.$expr) {
+            const { input, regex } = condicion.$expr.$regexMatch;
+            return regex.test(evaluarExpresion(input, doc));
+        }
+        return Object.entries(condicion).every(([campo, regex]) => {
+            const valores = campo === 'cuentas.nombreUsuario' ? doc.cuentas.map(c => c.nombreUsuario) : [doc[campo]];
+            return valores.some(valor => typeof valor === 'string' && regex.test(valor));
+        });
+    })) return false;
+    if (filtro.habilidades instanceof RegExp) return doc.habilidades.some(codigo => filtro.habilidades.test(codigo));
+    return !filtro.habilidades || filtro.habilidades.$all.every(codigo => doc.habilidades.includes(codigo));
+}
 function modeloControlado(esPersona = false) {
     const documentos = new Map();
     return {
         updateOne: jest.fn(async ({ _id }, { $set }) => documentos.set(_id, copiar({ _id, ...$set }))),
         findById: id => ({ lean: async () => copiar(documentos.get(id) ?? null) }),
         find: jest.fn((filtro = {}) => ({ lean: async () => copiar([...documentos.values()].filter(doc => {
-            if (esPersona && filtro.habilidades) return filtro.habilidades.$all.every(codigo => doc.habilidades.includes(codigo));
+            if (esPersona) return coincidePersona(doc, filtro);
             return !filtro.colectivoId || doc.colectivoId === filtro.colectivoId;
         })) })),
     };
@@ -74,7 +97,7 @@ describe('Comunidad: contratos HTTP y proyectos por colectivo', () => {
         modeloPersonas = modeloControlado(true);
         personas = new ColaboradorRepository(habilidadRepository, modeloPersonas);
         const colaboradorService = new ColaboradorService(personas, habilidadRepository);
-        compatible = new PersonaColaboradora({ nombreFantasia: 'Persona compatible', habilidades: [react, js], aceptaMensajeriaInterna: false,
+        compatible = new PersonaColaboradora({ nombreFantasia: 'Persona compatible', nombre: 'Ada', apellido: 'Lovelace', presentacion: 'Interfaces [web]', habilidades: [react, js], aceptaMensajeriaInterna: false,
             mediosDeContacto: [{ tipo: 'EMAIL', valor: 'privado@example.com' }], cuentas: [{ nombreUsuario: 'dev', tipo: 'GITHUB' }] });
         incompatible = new PersonaColaboradora({ nombre: 'Persona', apellido: 'Incompatible', habilidades: [react] });
         await personas.save(compatible);
@@ -160,6 +183,45 @@ describe('Comunidad: contratos HTTP y proyectos por colectivo', () => {
         expect(individual.body).not.toHaveProperty('mediosDeContacto');
         expect(JSON.stringify(listado.body)).not.toContain('privado@example.com');
         expect(JSON.stringify(individual.body)).not.toContain('privado@example.com');
+    });
+
+    test.each([
+        ['', 'ambas'], ['?q=%20%20&h=%20', 'ambas'],
+        ['?q=ada%20lovelace', 'compatible'], ['?q=Persona%20Incompatible', 'incompatible'],
+        ['?q=ADa', 'compatible'], ['?q=LOVELACE', 'compatible'], ['?q=Persona%20compatible', 'compatible'],
+        ['?q=DEV', 'compatible'], ['?q=Interfaces%20%5Bweb%5D', 'compatible'], ['?q=%5B', 'compatible'],
+        ['?h=JAVASCRIPT', 'compatible'], ['?q=Persona&h=javascript', 'compatible'],
+        ['?q=Persona%20Incompatible&h=javascript', 'ninguna'], ['?h=java', 'ninguna'],
+        ['?q=.*', 'ninguna'], ['?q=inexistente', 'ninguna'],
+    ])('el buscador público combina filtros literales y nombre completo: %s', async (query, esperadas) => {
+        const resultado = await consultar(`/api/colaboradores/buscador${query}`, null);
+        expect(resultado.status).toBe(200);
+        expect(resultado.body.map(p => p.id)).toEqual(esperadas === 'ambas' ? [compatible.id, incompatible.id]
+            : esperadas === 'ninguna' ? [] : [esperadas === 'compatible' ? compatible.id : incompatible.id]);
+        expect(resultado.body.every(p => colaboradorResponseSchema.safeParse(p).success)).toBe(true);
+        expect(resultado.body.every(p => !Object.hasOwn(p, 'mediosDeContacto'))).toBe(true);
+        expect(JSON.stringify(resultado.body)).not.toContain('privado@example.com');
+    });
+
+    test('buscar tolera personas sin nombre ni apellido y conserva la búsqueda por cuenta', async () => {
+        const soloCuenta = new PersonaColaboradora({ cuentas: [{ tipo: 'GITHUB', nombreUsuario: 'solo-cuenta' }] });
+        await personas.save(soloCuenta);
+        const resultado = await consultar('/api/colaboradores/buscador?q=solo-cuenta', null);
+        expect(resultado.status).toBe(200);
+        expect(resultado.body.map(p => p.id)).toEqual([soloCuenta.id]);
+    });
+
+    test.each(['?q=ada&q=lovelace', '?h=react&h=javascript', '?q[nombre]=ada', '?actorId=otra-persona'])('rechaza el filtro inválido %s antes de consultar personas', async query => {
+        expect((await consultar(`/api/colaboradores/buscador${query}`, null)).status).toBe(400);
+        expect(modeloPersonas.find).not.toHaveBeenCalled();
+    });
+
+    test('OpenAPI documenta la búsqueda pública por texto y habilidad sin contactos', () => {
+        const operacion = generarSwagger().paths['/api/colaboradores/buscador'].get;
+        expect(operacion.parameters.map(p => p.name).sort()).toEqual(['h', 'q']);
+        expect(operacion.parameters.every(p => p.required === false)).toBe(true);
+        expect(operacion.responses['200'].content['application/json'].schema.items.$ref).toBe('#/components/schemas/PersonaColaboradoraPublica');
+        expect(operacion.responses['400']).toBeDefined();
     });
 
     test('compatibilidad exige todas las requeridas; no exige mensajería ni proyecto abierto', async () => {
