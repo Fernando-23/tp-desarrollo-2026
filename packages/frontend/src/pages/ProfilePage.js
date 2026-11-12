@@ -14,8 +14,14 @@ const parsePronouns = text =>
     .split(",")
     .map(p => p.trim())
     .filter(Boolean);
-// Usa la respuesta del servidor si es una persona completa; si no, el estado ya calculado en el front.
-const asPerson = (data, fallback) => (Array.isArray(data?.habilidades) ? data : fallback);
+const personValues = person => ({
+  nombreFantasia: person?.nombreFantasia || "",
+  nombre: person?.nombre || "",
+  apellido: person?.apellido || "",
+  presentacion: person?.presentacion || "",
+  pronombres: person?.pronombres?.join(", ") || "",
+  aceptaMensajeriaInterna: person?.aceptaMensajeriaInterna || false,
+});
 
 // Solo los campos que el usuario realmente cambió respecto del perfil guardado.
 function personChanges(form, person) {
@@ -76,14 +82,9 @@ AccessFields.propTypes = {
 };
 
 // Sin `person` es el alta: arma el body y lo entrega a onCreate.
-function PersonForm({ person, onSaved, onCreate, children }) {
+function PersonForm({ person, onSaved, onCreate, mutate, children }) {
   const [form, setForm] = useState({
-    nombreFantasia: person?.nombreFantasia || "",
-    nombre: person?.nombre || "",
-    apellido: person?.apellido || "",
-    presentacion: person?.presentacion || "",
-    pronombres: person?.pronombres?.join(", ") || "",
-    aceptaMensajeriaInterna: person?.aceptaMensajeriaInterna || false,
+    ...personValues(person),
     habilidades: [],
     email: "",
   });
@@ -98,8 +99,14 @@ function PersonForm({ person, onSaved, onCreate, children }) {
     e.preventDefault();
     if (person) {
       if (!Object.keys(changes).length) return;
-      const result = await action.run(() => colaboradoresService.actualizar(person.id, changes), "Tu perfil se actualizó.");
-      if (result?.ok) onSaved(asPerson(result.data, { ...person, ...changes }));
+      const submitted = form;
+      const result = await action.run(() => mutate(() => colaboradoresService.actualizar(person.id, changes)), "Tu perfil se actualizó.");
+      if (result?.ok) {
+        const confirmed = personValues(result.data);
+        setForm(current => ({ ...current, ...Object.fromEntries(Object.keys(changes)
+          .filter(key => current[key] === submitted[key]).map(key => [key, confirmed[key]])) }));
+        onSaved(result.data, Object.keys(changes));
+      }
       return;
     }
     const { habilidades, email, pronombres, ...data } = form;
@@ -165,6 +172,7 @@ PersonForm.propTypes = {
   person: PropTypes.object,
   onSaved: PropTypes.func,
   onCreate: PropTypes.func,
+  mutate: PropTypes.func,
   children: PropTypes.node,
 };
 
@@ -277,7 +285,7 @@ export function RegistrationPage() {
   );
 }
 
-function ContactsEditor({ actor }) {
+function ContactsEditor({ actor, mutate }) {
   const contacts = useResource(useCallback(signal => contactosService.listar(actor.id, signal), [actor.id]));
   // Copia local de la lista: se actualiza con cada cambio sin volver a pedir todo al servidor.
   const [items, setItems] = useState(null);
@@ -285,6 +293,8 @@ function ContactsEditor({ actor }) {
   const list = items ?? contacts.data;
   const [form, setForm] = useState({ tipo: "EMAIL", valor: "" });
   const [editing, setEditing] = useState(null);
+  const draft = useRef({ form, editing });
+  draft.current = { form, editing };
   const action = useAction();
   const resetForm = () => {
     setForm({ tipo: "EMAIL", valor: "" });
@@ -292,24 +302,26 @@ function ContactsEditor({ actor }) {
   };
   async function save(e) {
     e.preventDefault();
+    if (contacts.loading || contacts.error) return;
+    const submitted = form;
     const original = editing ? list?.find(c => c.id === editing) : null;
     // Al editar se envía solo lo que cambió.
     const body = original ? Object.fromEntries(Object.entries(form).filter(([key, value]) => value !== original[key])) : form;
     if (original && !Object.keys(body).length) return resetForm();
-    const result = await action.run(() => contactosService.guardar(actor.id, body, editing));
+    const result = await action.run(() => mutate(() => contactosService.guardar(actor.id, body, editing)));
     if (!result?.ok) return;
-    const saved = result.data?.id ? result.data : null;
-    if (editing) setItems((list || []).map(c => (c.id === editing ? { ...c, ...body, ...saved } : c)));
-    else if (saved) setItems([...(list || []), { ...form, ...saved }]);
-    else contacts.reload(); // el servidor no devolvió el contacto creado: no hay id para mostrarlo
-    resetForm();
+    const saved = result.data;
+    setItems(current => editing
+      ? (current ?? list).map(c => c.id === editing ? saved : c)
+      : [...(current ?? list), saved]);
+    if (draft.current.editing === editing && JSON.stringify(draft.current.form) === JSON.stringify(submitted)) resetForm();
   }
   async function remove(contact) {
     if (!window.confirm("¿Eliminar este medio de contacto? Dejará de estar disponible para futuras comunicaciones.")) return;
-    const result = await action.run(() => contactosService.eliminar(actor.id, contact.id), "Medio de contacto eliminado.");
+    const result = await action.run(() => mutate(() => contactosService.eliminar(actor.id, contact.id)), "Medio de contacto eliminado.");
     if (result?.ok) {
-      if (editing === contact.id) resetForm();
-      setItems((list || []).filter(c => c.id !== contact.id));
+      if (draft.current.editing === contact.id) resetForm();
+      setItems(current => (current ?? list).filter(c => c.id !== contact.id));
     }
   }
   return (
@@ -358,7 +370,7 @@ function ContactsEditor({ actor }) {
         </div>
         <Feedback action={action} />
         <div className="actions">
-          <button className="button secondary" disabled={action.pending}>
+          <button className="button secondary" disabled={action.pending || contacts.loading || !!contacts.error}>
             {action.pending ? "Guardando…" : editing ? "Guardar contacto" : "Agregar contacto"}
           </button>
           {editing && (
@@ -378,23 +390,24 @@ function ContactsEditor({ actor }) {
     </section>
   );
 }
-ContactsEditor.propTypes = { actor: PropTypes.object.isRequired };
+ContactsEditor.propTypes = { actor: PropTypes.object.isRequired, mutate: PropTypes.func.isRequired };
 
-function AccountsEditor({ person, onSaved }) {
+function AccountsEditor({ person, onSaved, mutate }) {
   const [form, setForm] = useState({ tipo: "GITHUB", nombreUsuario: "" });
   const action = useAction();
   async function add(e) {
     e.preventDefault();
-    const result = await action.run(() => colaboradoresService.cuentas(person.id, form));
+    const submitted = form;
+    const result = await action.run(() => mutate(() => colaboradoresService.cuentas(person.id, form)));
     if (result?.ok) {
-      setForm({ ...form, nombreUsuario: "" });
-      onSaved(asPerson(result.data, { ...person, cuentas: [...person.cuentas, { tipo: form.tipo, nombreUsuario: form.nombreUsuario }] }));
+      setForm(current => current.tipo === submitted.tipo && current.nombreUsuario === submitted.nombreUsuario ? { ...current, nombreUsuario: "" } : current);
+      onSaved(result.data, ["cuentas"]);
     }
   }
   async function remove(cuenta) {
     if (!window.confirm("¿Eliminar esta cuenta de tu perfil?")) return;
-    const result = await action.run(() => colaboradoresService.quitarCuenta(person.id, cuenta));
-    if (result?.ok) onSaved(asPerson(result.data, { ...person, cuentas: person.cuentas.filter(c => c.tipo !== cuenta.tipo || c.nombreUsuario !== cuenta.nombreUsuario) }));
+    const result = await action.run(() => mutate(() => colaboradoresService.quitarCuenta(person.id, cuenta)));
+    if (result?.ok) onSaved(result.data, ["cuentas"]);
   }
   return (
     <section className="panel">
@@ -434,36 +447,52 @@ function AccountsEditor({ person, onSaved }) {
 AccountsEditor.propTypes = {
   person: PropTypes.object.isRequired,
   onSaved: PropTypes.func.isRequired,
+  mutate: PropTypes.func.isRequired,
 };
 
-export default function ProfilePage() {
-  const { actor, selectActor } = useActor();
+function ActorProfile({ actor }) {
+  const { selectActor } = useActor();
   const actorId = actor?.id;
   const actorTipo = actor?.tipo;
   const account = useRef({ actor, selectActor });
   account.current = { actor, selectActor };
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  // Perfil, contactos y cuentas comparten el documento de persona en el backend.
+  const mutations = useRef(Promise.resolve());
+  const mutate = operation => {
+    const result = mutations.current.then(() => {
+      if (!mounted.current) throw new DOMException("El perfil ya no está activo.", "AbortError");
+      return operation();
+    });
+    mutations.current = result.catch(() => {});
+    return result;
+  };
   const [organizationUpdated, setOrganizationUpdated] = useState(false);
   const profile = useResource(useCallback(signal => (!actorId ? null : actorTipo === "colectivo" ? colectivosService.obtener(actorId, signal) : colaboradoresService.obtener(actorId, signal)), [actorId, actorTipo]));
   // Perfil de persona actualizado en el front tras guardar, para no volver a pedirlo ni remontar la página.
   const [localPerson, setLocalPerson] = useState(null);
-  useEffect(() => setLocalPerson(null), [profile.data]);
   const person = localPerson ?? profile.data;
   useEffect(() => {
     const { actor: currentActor, selectActor: updateActor } = account.current;
-    if (currentActor?.tipo === "colectivo" && profile.data?.id === currentActor.id && profile.data.nombre !== currentActor.nombre) {
-      updateActor({ ...currentActor, nombre: profile.data.nombre });
+    const data = currentActor.tipo === "colectivo" ? profile.data : person;
+    const nombre = data && (currentActor.tipo === "colectivo" ? data.nombre : personName(data));
+    if (data?.id === currentActor.id && nombre !== currentActor.nombre) {
+      updateActor({ ...currentActor, nombre });
     }
-  }, [profile.data]);
-  if (!actor) return <ActorRequired />;
-  const saved = data => {
+  }, [profile.data, person]);
+  const saved = (data, fields) => {
+    if (!mounted.current) return;
     if (actor.tipo === "colectivo") {
       setOrganizationUpdated(true);
       selectActor({ ...actor, nombre: personName(data) });
       profile.reload();
       return;
     }
-    setLocalPerson(data);
-    selectActor({ ...actor, nombre: personName(data) });
+    setLocalPerson(current => ({ ...(current ?? profile.data), ...Object.fromEntries(fields.map(key => [key, data[key]])) }));
   };
   return (
     <>
@@ -477,13 +506,19 @@ export default function ProfilePage() {
             <>
               <section className="panel">
                 <h2>Sobre vos</h2>
-                <PersonForm person={person} onSaved={saved} />
+                <PersonForm person={person} onSaved={saved} mutate={mutate} />
               </section>
-              <ContactsEditor actor={actor} />
-              <AccountsEditor person={person} onSaved={saved} />
+              <ContactsEditor actor={actor} mutate={mutate} />
+              <AccountsEditor person={person} onSaved={saved} mutate={mutate} />
             </>
           ))}
       </Resource>
     </>
   );
+}
+ActorProfile.propTypes = { actor: PropTypes.object.isRequired };
+
+export default function ProfilePage() {
+  const { actor } = useActor();
+  return actor ? <ActorProfile key={`${actor.tipo}:${actor.id}`} actor={actor} /> : <ActorRequired />;
 }

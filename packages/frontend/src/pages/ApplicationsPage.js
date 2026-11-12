@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { postulacionesService } from "../services/postulaciones";
 import { proyectosService } from "../services/proyectos";
@@ -12,7 +12,13 @@ export default function ApplicationsPage() {
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState("");
   const action = useAction();
-  const { confirm, dialog } = useConfirm();
+  const actorScope = actor ? `${actor.tipo}:${actor.id}` : null;
+  const { confirm, dialog } = useConfirm(actorScope);
+  const currentActor = useRef(null);
+  useLayoutEffect(() => {
+    currentActor.current = {};
+    return () => { currentActor.current = null; };
+  }, [actorScope]);
   const isOrg = actor?.tipo === "colectivo";
   const applications = useResource(useCallback(signal => (!actor ? [] : isOrg ? postulacionesService.listarPorColectivo(actor.id, signal) : postulacionesService.listarPorPersona(actor.id, signal)), [actor, isOrg]));
   const projects = useResource(useCallback(signal => (!actor ? [] : isOrg ? proyectosService.listarPorColectivo(actor.id, signal) : proyectosService.listar(signal)), [actor, isOrg]));
@@ -37,6 +43,7 @@ export default function ApplicationsPage() {
     if (result?.ok) refresh();
   }
   async function leave(application) {
+    const requestedBy = currentActor.current;
     const profile = projects.data?.find(project => project.id === application.proyectoId)?.perfiles.find(item => item.id === application.perfilId);
     const accepted = await confirm(
       isOrg
@@ -55,7 +62,7 @@ export default function ApplicationsPage() {
             tone: "danger",
           },
     );
-    if (!accepted) return;
+    if (!accepted || currentActor.current !== requestedBy) return;
     const result = await action.run(() => remoteOperation(() => (isOrg ? postulacionesService.darDeBaja(actor.id, application.id) : postulacionesService.darDeBajaPersona(actor.id, application.proyectoId))), isOrg ? "Postulación dada de baja." : "Participaciones dadas de baja.");
     if (result?.ok) refresh();
   }

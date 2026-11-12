@@ -9,8 +9,17 @@ export function validarPersonas(personas) {
   return personas;
 }
 
-function validarPersona(persona) {
-  if (!esPersona(persona))
+function validarPersona(persona, id) {
+  if (!esPersona(persona) || persona.id !== id)
+    throw new Error("El servidor no devolvió un perfil de persona válido.");
+  return persona;
+}
+
+function validarPersonaActualizada(persona, id) {
+  validarPersona(persona, id);
+  if (!["nombreFantasia", "nombre", "apellido", "presentacion"].every(campo => persona[campo] === null || typeof persona[campo] === "string") ||
+    !Array.isArray(persona.pronombres) || !persona.pronombres.every(p => typeof p === "string") ||
+    !Array.isArray(persona.cuentas) || !persona.cuentas.every(c => c && ["GITHUB", "GITLAB"].includes(c.tipo) && typeof c.nombreUsuario === "string" && c.nombreUsuario.length > 0))
     throw new Error("El servidor no devolvió un perfil de persona válido.");
   return persona;
 }
@@ -31,17 +40,17 @@ export const colaboradoresService = {
     return validarPersonas(await request(`/colaboradores/buscador${qs ? `?${qs}` : ""}`, { signal }));
   },
   obtener: async (id, signal) =>
-    validarPersona(await request(ruta(id), { signal })),
+    validarPersona(await request(ruta(id), { signal }), id),
   actualizar: async (id, body) =>
-    validarPersona(await request(ruta(id), { method: "PATCH", body })),
-  cuentas: async (id, cuenta) =>
-    validarPersona(
-      await request(ruta(id, "cuentas"), { method: "POST", body: cuenta }),
-    ),
-  quitarCuenta: async (id, { tipo, nombreUsuario }) =>
-    validarPersona(
-      await request(ruta(id, "cuentas", tipo, nombreUsuario), {
-        method: "DELETE",
-      }),
-    ),
+    validarPersonaActualizada(await request(ruta(id), { method: "PATCH", body }), id),
+  cuentas: async (id, cuenta) => {
+    const persona = validarPersonaActualizada(await request(ruta(id, "cuentas"), { method: "POST", body: cuenta }), id);
+    if (!persona.cuentas.some(c => c.tipo === cuenta.tipo && c.nombreUsuario === cuenta.nombreUsuario)) throw new Error("El servidor no confirmó la cuenta agregada.");
+    return persona;
+  },
+  quitarCuenta: async (id, { tipo, nombreUsuario }) => {
+    const persona = validarPersonaActualizada(await request(ruta(id, "cuentas", tipo, nombreUsuario), { method: "DELETE" }), id);
+    if (persona.cuentas.some(c => c.tipo === tipo && c.nombreUsuario === nombreUsuario)) throw new Error("El servidor no confirmó la cuenta eliminada.");
+    return persona;
+  },
 };

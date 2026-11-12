@@ -446,7 +446,7 @@ test("propaga la cancelación al desmontar", async () => {
 
 test("codifica los IDs de las lecturas individuales y compatibles", async () => {
   axios.request
-    .mockResolvedValueOnce(response(person))
+    .mockResolvedValueOnce(response({ ...person, id: "persona/a ?" }))
     .mockResolvedValueOnce(response([person]));
   await colaboradoresService.obtener(
     "persona/a ?",

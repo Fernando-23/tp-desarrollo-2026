@@ -1,6 +1,6 @@
 import React from "react";
 import axios from "axios";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
@@ -35,7 +35,7 @@ const person = {
   ],
 };
 let applications, projects;
-let showModalDescriptor;
+let showModalDescriptor, closeDescriptor;
 const response = (data, status = 200) => ({
   status,
   data: JSON.parse(JSON.stringify(data)),
@@ -94,6 +94,11 @@ function showPage(initialEntry = "/postulaciones") {
 beforeEach(() => {
   jest.clearAllMocks();
   showModalDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  closeDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+  Object.defineProperty(HTMLDialogElement.prototype, "close", {
+    configurable: true,
+    value() { this.removeAttribute("open"); },
+  });
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
     configurable: true,
     value() { this.setAttribute("open", ""); },
@@ -143,6 +148,8 @@ afterEach(() => {
   jest.restoreAllMocks();
   if (showModalDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "showModal", showModalDescriptor);
   else delete HTMLDialogElement.prototype.showModal;
+  if (closeDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "close", closeDescriptor);
+  else delete HTMLDialogElement.prototype.close;
 });
 
 test.each([false, true])(
@@ -548,4 +555,57 @@ test("la bandeja personal distingue el vacío real de una respuesta ajena invál
   showPage();
   expect(await screen.findByText(/no devolvió tus postulaciones en un formato válido/)).toBeInTheDocument();
   expect(screen.queryByRole("article")).toBeNull();
+});
+
+
+test.each([false, true])("Escape cancela la baja sin enviar HTTP (persona: %s)", async personal => {
+  if (personal) prepararPersona();
+  else setState(applications[0], "ACEPTADA");
+  showPage();
+  const trigger = await screen.findByRole("button", { name: personal ? "Darme de baja del proyecto" : "Dar de baja de este perfil" });
+  userEvent.click(trigger);
+  fireEvent(await screen.findByRole("dialog"), new Event("cancel", { cancelable: true }));
+  await act(async () => {});
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(trigger).toHaveFocus();
+  expect(axios.request.mock.calls.filter(([config]) => ["PATCH", "DELETE"].includes(config.method))).toHaveLength(0);
+});
+
+test.each([false, true])("doble clic al abrir y confirmar envía una sola baja (persona: %s)", async personal => {
+  if (personal) prepararPersona();
+  else setState(applications[0], "ACEPTADA");
+  showPage();
+  userEvent.dblClick(await screen.findByRole("button", { name: personal ? "Darme de baja del proyecto" : "Dar de baja de este perfil" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  userEvent.dblClick(within(dialog).getByRole("button", { name: personal ? "Darme de baja" : "Dar de baja" }));
+  expect(await screen.findByText(personal ? "Participaciones dadas de baja." : "Postulación dada de baja.")).toBeInTheDocument();
+  expect(axios.request.mock.calls.filter(([config]) => ["PATCH", "DELETE"].includes(config.method))).toHaveLength(1);
+});
+
+test.each([null, { id: "otro-colectivo", tipo: "colectivo" }])("cambiar el actor a %p cancela el modal sin dar de baja", async actor => {
+  setState(applications[0], "ACEPTADA");
+  axios.request.mockImplementation(config => config.url.startsWith("colectivos/otro-colectivo/")
+    ? Promise.resolve(response([])) : defaultRequest(config));
+  const view = showPage();
+  userEvent.click(await screen.findByRole("button", { name: "Dar de baja de este perfil" }));
+  const oldConfirm = within(await screen.findByRole("dialog")).getByRole("button", { name: "Dar de baja" });
+  useActor.mockReturnValue({ actor });
+  view.rerender(
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ApplicationsPage /></MemoryRouter>,
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(oldConfirm);
+  await act(async () => {});
+  expect(axios.request.mock.calls.filter(([config]) => ["PATCH", "DELETE"].includes(config.method))).toHaveLength(0);
+});
+
+test("salir de la pantalla antes de continuar la confirmación no envía una baja", async () => {
+  setState(applications[0], "ACEPTADA");
+  const view = showPage();
+  userEvent.click(await screen.findByRole("button", { name: "Dar de baja de este perfil" }));
+  const confirm = within(await screen.findByRole("dialog")).getByRole("button", { name: "Dar de baja" });
+  act(() => { fireEvent.click(confirm); view.unmount(); });
+  await act(async () => {});
+  expect(axios.request.mock.calls.filter(([config]) => ["PATCH", "DELETE"].includes(config.method))).toHaveLength(0);
 });
