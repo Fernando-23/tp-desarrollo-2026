@@ -54,6 +54,9 @@ export class Perfil {
     }
 
     const postulacion = new Postulacion({ personaColaboradora, perfil: this, esAnonima });
+    if (!personaColaboradora.poseeAlgunaHabilidad(this.habilidadesRequeridas)) {
+      throw new ConflictError("Para postularte necesitás al menos una de las habilidades requeridas del perfil");
+    }
 
     this.postulaciones.push(postulacion);
     personaColaboradora._agregarPostulacion(postulacion);

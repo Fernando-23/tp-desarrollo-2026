@@ -16,6 +16,7 @@ import { TipoColectivo } from '../../domain/TipoColectivo.js';
 import { Proyecto } from '../../domain/Proyecto.js';
 import { Perfil } from '../../domain/Perfil.js';
 import { PersonaColaboradora } from '../../domain/PersonaColaboradora.js';
+import { Habilidad } from '../../domain/Habilidad.js';
 import { ColectivoNotFoundError } from '../../domain/errors/ColectivoErrors.js';
 import { postulacionResponseSchema, postulacionColectivoResponseSchema } from '../../schemas/PostulacionSchema.js';
 import { generarSwagger } from '../../config/swagger.js';
@@ -80,6 +81,7 @@ describe('Endpoints de postulaciones', () => {
         perfil = proyecto.perfiles[0];
         const crearPersona = nombre => new PersonaColaboradora({
             nombreFantasia: nombre, nombre: 'Nombre privado', apellido: 'Apellido privado',
+            habilidades: perfil.habilidadesRequeridas,
             mediosDeContacto: [{ tipo: 'EMAIL', valor: 'privado@example.com' }],
         });
         primera = perfil.postular(crearPersona('Ana'));
@@ -383,7 +385,6 @@ describe('Endpoints de postulaciones', () => {
     });
 
     test('una búsqueda compatible y el cierre del proyecto conservan sus participaciones aceptadas', async () => {
-        personaNueva.agregarHabilidad(perfil.habilidadesRequeridas[0]);
         await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
         const buscados = await consultar('GET', `/api/proyectos/compatibles?colaboradorId=${personaNueva.id}`);
         expect(buscados.body.find(p => p.id === perfil.proyecto.id).perfiles[0].postulacionesAceptadas[0].id).toBe(primera.id);
@@ -394,8 +395,8 @@ describe('Endpoints de postulaciones', () => {
         expect(cerrado.body.perfiles[0].postulacionesAceptadas[0].id).toBe(primera.id);
     });
 
-    test.each([['aceptacion', 'ACEPTADA'], ['rechazo', 'RECHAZADA']])('crea una pendiente sin habilidades y permite su posterior %s por el colectivo', async (accion, estado) => {
-        expect(personaNueva.habilidades).toHaveLength(0);
+    test.each([['aceptacion', 'ACEPTADA'], ['rechazo', 'RECHAZADA']])('crea una pendiente con coincidencia y permite su posterior %s por el colectivo', async (accion, estado) => {
+        expect(personaNueva.habilidades).toHaveLength(1);
         const { status, body } = await consultar('POST', rutaPersona(), datosPostulacion());
 
         expect(status).toBe(201);
@@ -411,6 +412,27 @@ describe('Endpoints de postulaciones', () => {
         const revisada = await consultar('PATCH', `${ruta()}/${body.id}/${accion}`);
         expect(revisada.status).toBe(200);
         expect(revisada.body).toMatchObject({ id: body.id, estado, fechaRevision: expect.any(String) });
+    });
+
+    test('permite postularse con coincidencia parcial y aparece en la bandeja personal', async () => {
+        perfil.agregarHabilidadRequerida(new Habilidad({ codigo: 'node.js', titulo: 'Node.js', descripcion: 'Backend' }));
+        expect(perfil.cumpleRequisitos(personaNueva)).toBe(false);
+        const creada = await consultar('POST', rutaPersona(), datosPostulacion());
+        expect(creada.status).toBe(201);
+        expect((await consultar('GET', rutaPersona())).body).toContainEqual(creada.body);
+    });
+
+    test.each(['sin habilidades', 'solo opcionales'])('responde 409 para %s y no crea la postulación', async caso => {
+        const opcional = new Habilidad({ codigo: 'css', titulo: 'CSS', descripcion: 'Estilos' });
+        perfil.agregarHabilidadOpcional(opcional);
+        personaNueva.habilidades = caso === 'sin habilidades' ? [] : [opcional];
+        const resultado = await consultar('POST', rutaPersona(), datosPostulacion());
+        expect(resultado.status).toBe(409);
+        expect(resultado.body.message).toMatch(/al menos una de las habilidades requeridas/);
+        expect(repository.save).not.toHaveBeenCalled();
+        expect(personaNueva.postulaciones).toHaveLength(0);
+        expect(perfil.postulaciones.map(p => p.id)).toEqual([primera.id, segunda.id]);
+        expect((await consultar('GET', rutaPersona())).body).toEqual([]);
     });
 
     test('permite crear una postulación anónima y oculta personaId en la respuesta', async () => {
@@ -489,7 +511,7 @@ describe('Endpoints de postulaciones', () => {
             id: primera.id, personaId: null, proyectoId: perfil.proyecto.id, perfilId: perfil.id,
             fechaPostulacion: primera.fechaPostulacion.toISOString(), fechaRevision: null, estado: 'PENDIENTE', esAnonima: false,
             fechaBaja: null, origenBaja: null, personaColaboradora: null,
-            resumenEvaluacion: { habilidades: [] },
+            resumenEvaluacion: { habilidades: [{ codigo: 'react', titulo: 'React' }] },
         });
         expect(body[1].personaId).toBeNull();
         for (const dto of body) expect(postulacionColectivoResponseSchema.safeParse(dto).success).toBe(true);
@@ -533,7 +555,6 @@ describe('Endpoints de postulaciones', () => {
 
     test.each([false, true])('el colectivo recibe datos y contactos solo tras aceptar, con anonimato %s', async esAnonima => {
         personaNueva.agregarCuenta({ nombreUsuario: 'dani', tipo: 'GITHUB' });
-        personaNueva.agregarHabilidad(perfil.habilidadesRequeridas[0]);
         personaNueva.actualizarDatos({ pronombres: ['ella'], presentacion: 'Desarrollo web' });
         const creada = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima });
         expect(creada.status).toBe(201);

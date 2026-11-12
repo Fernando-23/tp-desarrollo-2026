@@ -93,7 +93,7 @@ registry.registerPath({
     method: "post",
     path: "/api/colaboradores/{personaId}/postulaciones",
     summary: "Postula una persona colaboradora a un perfil de un proyecto",
-    description: "Requiere una persona, un proyecto y un perfil del proyecto existentes. La búsqueda debe estar habilitada, el proyecto no debe estar cerrado y busquedaAbiertaHasta no debe haber vencido. No exige coincidencia de habilidades ni cupo disponible; el límite se controla al aceptar. Guarda una postulación PENDIENTE con fecha de creación y sin revisión. esAnonima es opcional y vale false por defecto. Devuelve un resumen sin datos personales ni contactos; personaId es null si es anónima.",
+    description: "Requiere una persona, un proyecto y un perfil del proyecto existentes. La búsqueda debe estar habilitada, el proyecto no debe estar cerrado y busquedaAbiertaHasta no debe haber vencido. La persona debe poseer al menos una de las habilidades requeridas del perfil; una coincidencia parcial es suficiente. No exige cupo disponible; el límite se controla al aceptar. Guarda una postulación PENDIENTE con fecha de creación y sin revisión. esAnonima es opcional y vale false por defecto. Devuelve un resumen sin datos personales ni contactos; personaId es null si es anónima.",
     request: {
         params: personaPostulacionParamsSchema,
         body: { required: true, content: { "application/json": { schema: crearSchemaDoc } } },
@@ -107,7 +107,7 @@ registry.registerPath({
         },
         400: { description: "Parámetros o body inválidos" },
         404: { description: "Persona colaboradora, proyecto o perfil del proyecto no encontrado" },
-        409: { description: "Búsqueda deshabilitada o vencida, o proyecto cerrado" },
+        409: { description: "Búsqueda deshabilitada o vencida, proyecto cerrado o ninguna habilidad requerida coincidente" },
     },
 });
 

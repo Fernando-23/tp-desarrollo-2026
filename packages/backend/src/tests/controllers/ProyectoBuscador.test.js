@@ -86,7 +86,7 @@ describe('Buscador de proyectos: resultados, alcance y participaciones', () => {
         };
         propio = crearProyecto(colectivo, 'Mapa solidario', 'Coordina aportes del barrio');
         ajeno = crearProyecto(otro, 'Mapa de alimentos', 'Organiza donaciones de comida');
-        const persona = new PersonaColaboradora({ nombre: 'Identidad privada', apellido: 'Reservada', mediosDeContacto: [{ tipo: 'EMAIL', valor: 'privado@example.org' }] });
+        const persona = new PersonaColaboradora({ nombre: 'Identidad privada', apellido: 'Reservada', habilidades: [habilidades.get('react')], mediosDeContacto: [{ tipo: 'EMAIL', valor: 'privado@example.org' }] });
         const rol = propio.perfiles[0];
         rol.postular(persona).aceptar();
         rol.postular(persona, { esAnonima: true }).aceptar();

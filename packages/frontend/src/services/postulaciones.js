@@ -23,6 +23,13 @@ async function modificar(colectivoId, id, operacion, estado) {
 }
 
 export const postulacionesService = {
+  crear: async (personaId, { proyectoId, perfilId, esAnonima = false }) => {
+    const postulacion = await request(`/colaboradores/${encodeURIComponent(personaId)}/postulaciones`, {
+      method: "POST", body: { proyectoId, perfilId, esAnonima },
+    });
+    if (!esPostulacionPropia(postulacion, personaId) || postulacion.proyectoId !== proyectoId || postulacion.perfilId !== perfilId || postulacion.esAnonima !== esAnonima || postulacion.estado !== "PENDIENTE" || postulacion.fechaRevision !== null || postulacion.fechaBaja !== null || postulacion.origenBaja !== null) throw new Error("El servidor no confirmó el envío. Consultá Mis postulaciones antes de volver a enviarla.");
+    return postulacion;
+  },
   revisar: (colectivoId, id, decision) => {
     if (!["aceptacion", "rechazo"].includes(decision)) throw new Error("La decisión de revisión no es válida.");
     return modificar(colectivoId, id, decision, decision === "aceptacion" ? "ACEPTADA" : "RECHAZADA");

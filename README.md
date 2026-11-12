@@ -1,90 +1,88 @@
-Este repositorio es la base para el Trabajo Práctico de la materia **Desarrollo de Software (DDS)** de la carrera **Ingeniería en Sistemas de Información** de la **UTN FRBA**. Se trata de un **monorepo** que integra una aplicación frontend con Create React App y un backend con Express, facilitando el desarrollo y la gestión de ambos proyectos en un único entorno.
+# Código a Voluntad
 
-## 📦 Estructura del Proyecto
+Trabajo práctico de Desarrollo de Software, UTN FRBA. Monorepo JavaScript con npm workspaces: API Express/Mongoose en `packages/backend` y React/Create React App en `packages/frontend`.
 
-El monorepo está organizado de la siguiente manera:
+## Arquitectura actual
 
-```
-.
-├── packages/
-│   ├── backend/        # Servidor Express.js
-│   └── frontend/       # Aplicación React (Create React App)
-├── package.json        # Configuración del monorepo (root)
-├── README.md           # Este archivo
-└── .env.example        # Ejemplo de configuración de variables de entorno
-```
+- Backend: rutas y validación HTTP → servicios → dominio/repositorios → MongoDB. DTOs explícitos para separar respuestas públicas, bandejas privadas y contactos habilitados por aceptación.
+- Autenticación: registro de usuario + actor, login/logout y sesión con JWT en cookie `cav_token` httpOnly. El backend verifica rol, actor y pertenencia de proyectos.
+- Frontend: páginas/componentes → servicios por recurso → cliente Axios con cookies. Los flujos visibles conectados consumen la API; los módulos históricos `services/api.js` y `mockData.js` no sustituyen respuestas fallidas.
+- Mongo: usuarios, colectivos, colaboradores, proyectos, postulaciones, notificaciones y catálogos. Perfiles/hitos están embebidos en proyectos; contactos/cuentas, en colaboradores.
+- Notificaciones internas persistidas; réplicas externas opcionales por Gmail/Twilio. Un mensaje interno creado no acredita entrega externa.
 
-## ⚙️ Paquetes
+## Preparación local
 
-Este monorepo utiliza **`npm workspaces`** para gestionar los diferentes paquetes.
-
-### Backend (`packages/backend`)
-
-El backend está construido con Express.js y utiliza las siguientes dependencias:
-
-- **`express`**: El framework web para Node.js, utilizado para construir la API.
-- **`cors`**: Middleware para Express que habilita Cross-Origin Resource Sharing (CORS), necesario para permitir que el frontend acceda al backend desde un origen diferente.
-- **`dotenv`**: Carga variables de entorno desde un archivo `.env` en `process.env`. Es crucial para configurar el puerto del servidor y los orígenes permitidos.
-
-La idea es dar lo mínimo para levantar el servidor, y que durante el desarrollo del TP se vayan agregando las dependencias necesarias.
-
-### Frontend (`packages/frontend`)
-
-El frontend es una aplicación de React generada con Create React App.
-
-## 🚀 Inicio Rápido
-
-Seguí estos pasos para poner en marcha el proyecto:
-
-### 1\. Instalación de Dependencias
-
-Desde la raíz del monorepo, ejecutá:
+Se usa Node 24 en ambos Dockerfiles y en CI.
 
 ```bash
-npm install
+npm ci
+cp .env.example .env
+cp packages/frontend/.env.example packages/frontend/.env.local
 ```
 
-Esto instalará todas las dependencias para la raíz y para los paquetes `frontend` y `backend`.
+Completá las plantillas antes de arrancar:
 
-### 2\. Configuración de Variables de Entorno
+| Variable | Uso |
+| --- | --- |
+| `SERVER_PORT` | Puerto del backend, por ejemplo `8000`; distinto del puerto frontend. `PORT`, si existe, tiene prioridad. |
+| `MONGO_URI` | Mongo local si se ejecuta fuera de Compose; por defecto `mongodb://localhost:27017/codigo-a-voluntad`. Compose usa su servicio `mongo`. |
+| `JWT_SECRET` | Obligatorio, mínimo 32 caracteres; sin secreto válido el backend no arranca. |
+| `ALLOWED_ORIGINS` | Orígenes frontend separados por coma. Por defecto `http://localhost:3000`. |
+| `COOKIE_SECURE` | `false` para HTTP local; `true` cuando se sirve por HTTPS. |
+| `NOTIFICACIONES_EXTERNAS_HABILITADAS` | `false` permite probar mensajes internos sin réplicas a proveedores. |
+| `REACT_APP_API_URL` | En `packages/frontend/.env.local`, URL pública de API, por ejemplo `http://localhost:8000/api`. No usar el hostname interno de Compose en el navegador. |
 
-Crea un archivo `.env` en el directorio `packages/backend`. Puedes usar el archivo `.env.example` como plantilla.
-
-```
-# packages/backend/.env
-ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
-SERVER_PORT=3001
-```
-
-- **`ALLOWED_ORIGINS`**: Define los orígenes permitidos para las solicitudes CORS. Asegurate de incluir la URL donde se ejecuta tu frontend (por defecto, `http://localhost:3000` para Create React App). Cuando se haga el despliegue en nube acá se deberá incluir la URL donde se desplegó el frontend.
-- **`SERVER_PORT`**: El puerto en el que se ejecutará el servidor backend (ej. `8000`).
-
-### 3\. Ejecución de la Aplicación
-
-Podés iniciar el frontend y el backend por separado o ambos a la vez:
-
-#### Ejecutar el Backend
+Para generar un secreto, si todavía no tenés uno:
 
 ```bash
-npm run start:backend
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-Para el desarrollo con reinicio automático:
+Desde la raíz, con Mongo disponible, en terminales separadas:
 
 ```bash
-npm run dev:backend
+DOTENV_CONFIG_PATH=../../.env npm run dev:backend
 ```
-
-#### Ejecutar el Frontend
 
 ```bash
 npm run start:frontend
 ```
 
-#### Ejecutar Ambos (Desarrollo)
+Los scripts workspace corren desde su paquete: `DOTENV_CONFIG_PATH=../../.env` hace que el backend lea el archivo raíz. Otra opción es configurar `packages/backend/.env` para ejecución local. Las variables de CRA se incorporan al iniciar/compilar el frontend; reinicialo si cambia la base de API.
 
-Para iniciar el backend en modo `dev` y el frontend simultáneamente, usá:
+## Compose
+
+Con `.env` raíz completo:
 
 ```bash
-npm run start:dev
+docker compose up -d --build
 ```
+
+Compose conserva Mongo en `mongo-data`. El frontend usa CRA en puerto `FRONTEND_PORT` o 3000; el backend publica `SERVER_PORT`. El arranque del backend precarga únicamente catálogos vacíos mediante `seedBasica.js`. El seed de demostración tiene su invocación comentada; no es necesario para arrancar.
+
+## Rutas de la interfaz
+
+| Ruta | Función |
+| --- | --- |
+| `/proyectos`, `/proyectos/:id`, `/proyectos/:id/avance` | Catálogo, detalle y avance públicos. |
+| `/comunidad`, `/comunidad/:id` | Directorio y perfil públicos; contactos ajenos solo desde aceptadas del colectivo. |
+| `/espacio`, `/registro` | Login y registro. |
+| `/mi-perfil` | Edición propia con sesión. |
+| `/mis-proyectos`, `/proyectos/nuevo` | Listado propio y alta para colectivos. |
+| `/postulaciones`, `/mensajes` | Bandejas según actor autenticado. |
+
+## Validación y CI
+
+```bash
+npm test --workspace=backend -- --runInBand
+CI=true npm test --workspace=frontend -- --watchAll=false --runInBand
+CI=true npm run build --workspace=frontend
+```
+
+[CI](.github/workflows/ci.yml) ejecuta backend completo y frontend completo + build en jobs separados. Los tests usan almacenamiento/HTTP/proveedores controlados; no necesitan Mongo ni credenciales reales. Swagger está en `/api-docs` con el backend iniciado.
+
+La comprobación local del 12/11/2026 pasó con 753 pruebas backend y 264 frontend, además de build y lint del diff de integración. Esto no afirma que el nuevo workflow ya haya corrido en GitHub ni que se haya completado la regresión contra Mongo real.
+
+## Alcance pendiente
+
+El backend de postulaciones existe, pero falta el alta desde la UI. El filtro “Compatibles conmigo” y la edición de habilidades siguen pendientes. El avance se consulta; no hay CRUD HTTP de hitos. Las limitaciones de concurrencia y los pendientes específicos no se resuelven al conectar una vista.

@@ -18,6 +18,7 @@ import {
 import { proyectosService } from "../services/proyectos";
 import ProjectsPage from "./ProjectsPage";
 import ProjectDetailPage from "./ProjectDetailPage";
+import ApplicationsPage from "./ApplicationsPage";
 
 jest.mock("axios", () => ({
   create: jest.fn().mockReturnThis(),
@@ -91,6 +92,7 @@ const showPage = (entry = "/proyectos/proyecto-real") =>
         <Route path="/mis-proyectos" element={<ProjectsPage ownOnly />} />
         <Route path="/proyectos/:id" element={<ProjectDetailPage />} />
         <Route path="/proyectos/:id/avance" element={<ProjectDetailPage />} />
+        <Route path="/postulaciones" element={<ApplicationsPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -148,6 +150,8 @@ test.each([null, "colectivo", "colaboradora"])(
       expect(
         screen.getByRole("button", { name: "Editar proyecto" }),
       ).toBeInTheDocument();
+    else if (tipo === "colaboradora")
+      expect(screen.getByRole("button", { name: "Postularme" })).toBeInTheDocument();
     else expect(screen.queryByRole("button")).toBeNull();
     expect(
       screen.queryByRole("link", {
@@ -177,6 +181,130 @@ const seleccionarActor = (tipo = "colectivo", id = "colectivo-real") => {
       tipo === "colectivo" && value.colectivoId === id,
   });
 };
+
+const pendiente = (anonymous = false) => ({
+  id: "postulacion-enviada", personaId: anonymous ? null : "persona-real",
+  proyectoId: "proyecto-real", perfilId: "perfil-real", esAnonima: anonymous,
+  estado: "PENDIENTE", fechaPostulacion: "2026-11-12T12:00:00Z",
+  fechaRevision: null, fechaBaja: null, origenBaja: null,
+});
+
+test.each([false, true])("envía una postulación con anonimato %s y permite verla PENDIENTE en Mis postulaciones", async anonymous => {
+  seleccionarActor("colaboradora", "persona-real");
+  const applications = [];
+  axios.request.mockImplementation(({ url, method, data }) => {
+    if (method === "POST") {
+      const created = pendiente(data.esAnonima);
+      applications.push(created);
+      return Promise.resolve({ status: 201, data: created });
+    }
+    return Promise.resolve(response(url.endsWith("/postulaciones") ? applications : url === "proyectos" ? [project()] : project()));
+  });
+  showPage();
+  userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
+  const form = screen.getByRole("form", { name: "Postularme a Desarrollo frontend" });
+  userEvent.selectOptions(within(form).getByLabelText(/contribución sea anónima/), String(anonymous));
+  expect(within(form).getByText(/el colectivo podrá ver tu identidad/)).toBeInTheDocument();
+  expect(axios.request.mock.calls.filter(([config]) => config.method === "POST")).toHaveLength(0);
+  userEvent.click(within(form).getByRole("button", { name: "Confirmar postulación" }));
+  expect(await screen.findByText(/Tu postulación fue enviada/)).toBeInTheDocument();
+  expect(axios.request).toHaveBeenCalledWith({
+    url: "colaboradores/persona-real/postulaciones", method: "POST",
+    data: { proyectoId: "proyecto-real", perfilId: "perfil-real", esAnonima: anonymous },
+    headers: { "Content-Type": "application/json" },
+  });
+  userEvent.click(screen.getByRole("link", { name: "Ver Mis postulaciones" }));
+  const record = await screen.findByText(/Enviada el/);
+  expect(record).toHaveTextContent(anonymous ? "Participación anónima" : "Participación pública");
+  expect(within(record.closest("article")).getByText("Pendiente")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Mis postulaciones" })).toBeInTheDocument();
+});
+
+test.each([
+  { busquedaAbierta: false },
+  { busquedaAbiertaHasta: "2020-01-01T00:00:00Z" },
+  { estado: "CERRADO" },
+])("explica que no recibe postulaciones con búsqueda cerrada: %p", async changes => {
+  seleccionarActor("colaboradora", "persona-real");
+  axios.request.mockResolvedValue(response(project(changes)));
+  showPage();
+  expect(await screen.findByText(/No se reciben nuevas postulaciones/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Postularme" })).toBeNull();
+});
+
+test("permite cancelar sin enviar, descarta el anonimato elegido y admite postular con el cupo completo", async () => {
+  seleccionarActor("colaboradora", "persona-real");
+  const value = project();
+  value.perfiles[0].limiteColaboraciones = 2;
+  axios.request.mockResolvedValue(response(value));
+  showPage();
+  userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
+  userEvent.selectOptions(screen.getByLabelText(/contribución sea anónima/), "true");
+  userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(screen.queryByRole("form")).toBeNull();
+  expect(axios.request).toHaveBeenCalledTimes(1);
+  userEvent.click(screen.getByRole("button", { name: "Postularme" }));
+  expect(screen.getByLabelText(/contribución sea anónima/)).toHaveValue("false");
+});
+
+test.each([
+  "Para postularte necesitás al menos una de las habilidades requeridas del perfil",
+  "La búsqueda de postulaciones del proyecto no está abierta",
+])("conserva la elección y muestra el conflicto del servidor: %s", async message => {
+  seleccionarActor("colaboradora", "persona-real");
+  axios.request.mockImplementation(({ method }) => method === "POST"
+    ? Promise.reject({ response: { status: 409, data: { message } } })
+    : Promise.resolve(response(project())));
+  showPage();
+  userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
+  userEvent.selectOptions(screen.getByLabelText(/contribución sea anónima/), "true");
+  userEvent.click(screen.getByRole("button", { name: "Confirmar postulación" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  expect(screen.getByLabelText(/contribución sea anónima/)).toHaveValue("true");
+  expect(screen.queryByText(/Tu postulación fue enviada/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Confirmar postulación" })).toBeEnabled();
+});
+
+test("bloquea doble envío y descarta una respuesta exitosa después de cambiar de actor", async () => {
+  seleccionarActor("colaboradora", "persona-real");
+  let resolve;
+  axios.request.mockImplementation(({ method }) => method === "POST"
+    ? new Promise(done => { resolve = done; })
+    : Promise.resolve(response(project())));
+  const view = showPage();
+  userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
+  const form = screen.getByRole("form");
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(screen.getByRole("button", { name: "Enviando…" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+  expect(axios.request.mock.calls.filter(([config]) => config.method === "POST")).toHaveLength(1);
+  seleccionarActor("colaboradora", "otra-persona");
+  view.rerender(<MemoryRouter initialEntries={["/proyectos/proyecto-real"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <Routes><Route path="/proyectos/:id" element={<ProjectDetailPage />} /></Routes>
+  </MemoryRouter>);
+  await act(async () => resolve({ status: 201, data: pendiente() }));
+  expect(screen.queryByText(/Tu postulación fue enviada/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Postularme" })).toBeInTheDocument();
+});
+
+test("envía al perfil seleccionado sin compartir el borrador con otros perfiles", async () => {
+  seleccionarActor("colaboradora", "persona-real");
+  const value = project();
+  value.perfiles.push({ ...value.perfiles[0], id: "otro-perfil", nombre: "Testing" });
+  axios.request.mockImplementation(({ method, data }) => Promise.resolve(method === "POST"
+    ? { status: 201, data: { ...pendiente(), perfilId: data.perfilId, esAnonima: data.esAnonima } }
+    : response(value)));
+  showPage();
+  const buttons = await screen.findAllByRole("button", { name: "Postularme" });
+  userEvent.click(buttons[1]);
+  userEvent.click(within(screen.getByRole("form", { name: "Postularme a Testing" })).getByRole("button", { name: "Confirmar postulación" }));
+  await screen.findByText(/Tu postulación fue enviada/);
+  expect(axios.request).toHaveBeenCalledWith(expect.objectContaining({
+    data: { proyectoId: "proyecto-real", perfilId: "otro-perfil", esAnonima: false },
+  }));
+  expect(screen.getByRole("button", { name: "Postularme" })).toBeInTheDocument();
+});
 
 test.each(["/proyectos", "/mis-proyectos"])(
   "ofrece edición al propietario llegando desde %s",

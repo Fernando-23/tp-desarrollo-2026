@@ -16,14 +16,36 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Correr tests de dominio
-        run: npm run test:domain --workspace=packages/backend
+      - name: Correr todos los tests de backend
+        run: npm test --workspace=backend -- --runInBand
 
-      - name: Correr tests de servicios
-        run: npm run test:services --workspace=packages/backend
+  test-frontend:
+    name: Tests y Build Frontend
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Correr todos los tests de frontend
+        run: npm test --workspace=frontend -- --watchAll=false --runInBand
+
+      - name: Compilar frontend
+        run: npm run build --workspace=frontend

@@ -5,6 +5,7 @@ import { proyectosService } from "../services/proyectos";
 import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
 import ProjectEditForm from "../components/ProjectEditForm";
+import ApplicationForm from "../components/ApplicationForm";
 import {
   Badge,
   Empty,
@@ -18,7 +19,7 @@ import {
   isSearchOpen,
 } from "../components/UI";
 
-function RoleCard({ profile }) {
+function RoleCard({ profile, children }) {
   return (
     <article className="panel role-card">
       <div className="section-heading">
@@ -60,10 +61,11 @@ function RoleCard({ profile }) {
           <p>El equipo todavía está por formarse.</p>
         )}
       </div>
+      {children}
     </article>
   );
 }
-RoleCard.propTypes = { profile: PropTypes.object.isRequired };
+RoleCard.propTypes = { profile: PropTypes.object.isRequired, children: PropTypes.node };
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
@@ -182,7 +184,18 @@ export default function ProjectDetailPage() {
                     </div>
                     {project.perfiles.length ? (
                       project.perfiles.map((profile) => (
-                        <RoleCard key={profile.id} profile={profile} />
+                        <RoleCard key={profile.id} profile={profile}>
+                          {actor?.tipo === "colaboradora" && (
+                            isSearchOpen(project) ? (
+                              <ApplicationForm
+                                key={`${project.id}:${profile.id}:${actor.id}`}
+                                personaId={actor.id}
+                                projectId={project.id}
+                                profile={profile}
+                              />
+                            ) : <p className="muted">La búsqueda está cerrada. No se reciben nuevas postulaciones.</p>
+                          )}
+                        </RoleCard>
                       ))
                     ) : (
                       <Empty title="El equipo se está definiendo">

@@ -66,10 +66,10 @@ describe('PostulacionService', () => {
         }) };
         const habilidad = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' });
         const personas = new Map(['Ana', 'Beto', 'Carla'].map(nombre => {
-            const persona = new PersonaColaboradora({ nombreFantasia: nombre });
+            const persona = new PersonaColaboradora({ nombreFantasia: nombre, habilidades: [habilidad] });
             return [persona.id, persona];
         }));
-        personaNueva = new PersonaColaboradora({ nombreFantasia: 'Dani' });
+        personaNueva = new PersonaColaboradora({ nombreFantasia: 'Dani', habilidades: [habilidad] });
         personas.set(personaNueva.id, personaNueva);
         const colaboradorRepository = { findById: async id => {
             const persona = personas.get(id);
@@ -154,12 +154,12 @@ describe('PostulacionService', () => {
         });
     });
 
-    test.each([undefined, { esAnonima: false }, { esAnonima: true }])('crea y recupera una pendiente sin exigir habilidades con opciones %p', async opciones => {
+    test.each([undefined, { esAnonima: false }, { esAnonima: true }])('crea y recupera una pendiente con coincidencia de habilidades y opciones %p', async opciones => {
         modeloProyectos.updateOne.mockClear();
         const nueva = await service.postular(personaNueva.id, proyecto.id, perfil.id, opciones);
         const recuperada = await postulaciones.findById(nueva.id);
 
-        expect(personaNueva.habilidades).toHaveLength(0);
+        expect(personaNueva.habilidades).toHaveLength(1);
         expect(perfil.habilidadesRequeridas).toHaveLength(1);
         expect(recuperada).toMatchObject({
             id: nueva.id, estado: EstadoPostulacion.PENDIENTE, fechaRevision: null,
@@ -172,6 +172,13 @@ describe('PostulacionService', () => {
         expect(modeloPostulaciones.documentos.size).toBe(4);
         expect(modeloProyectos.updateOne).not.toHaveBeenCalled();
         expect(personaNueva).not.toHaveProperty("colaboraciones");
+    });
+
+    test('no guarda una postulación sin coincidencias requeridas', async () => {
+        personaNueva.habilidades = [];
+        await expect(service.postular(personaNueva.id, proyecto.id, perfil.id)).rejects.toThrow(ConflictError);
+        expect(postulaciones.save).not.toHaveBeenCalled();
+        expect(modeloPostulaciones.documentos.size).toBe(3);
     });
 
     test('permite crear una pendiente cuando el cupo de aceptaciones está completo', async () => {

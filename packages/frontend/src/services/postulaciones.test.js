@@ -29,6 +29,41 @@ const baja = {
 };
 beforeEach(() => jest.clearAllMocks());
 
+test.each([false, true])("crea una pendiente con anonimato %s usando solo el contrato de alta", async esAnonima => {
+  const data = { ...postulacion, esAnonima, personaId: esAnonima ? null : personaId };
+  axios.request.mockResolvedValue({ status: 201, data });
+  const body = { proyectoId: data.proyectoId, perfilId: data.perfilId, esAnonima };
+  await expect(postulacionesService.crear(personaId, { ...body, estado: "ACEPTADA" })).resolves.toEqual(data);
+  expect(axios.request).toHaveBeenCalledWith({
+    url: `colaboradores/${personaId}/postulaciones`, method: "POST",
+    data: body, headers: { "Content-Type": "application/json" },
+  });
+});
+
+test("codifica la persona de sesión y usa anonimato false por defecto", async () => {
+  axios.request.mockResolvedValue({ status: 201, data: { ...postulacion, personaId: "persona/propia" } });
+  await postulacionesService.crear("persona/propia", { proyectoId: postulacion.proyectoId, perfilId: postulacion.perfilId });
+  expect(axios.request).toHaveBeenCalledWith(expect.objectContaining({
+    url: "colaboradores/persona%2Fpropia/postulaciones", data: { proyectoId: postulacion.proyectoId, perfilId: postulacion.perfilId, esAnonima: false },
+  }));
+});
+
+test.each([
+  ["vacía", null],
+  ["otra persona", { ...postulacion, personaId: "otra" }],
+  ["otro proyecto", { ...postulacion, proyectoId: "otro" }],
+  ["otro perfil", { ...postulacion, perfilId: "otro" }],
+  ["otro estado", { ...postulacion, estado: "ACEPTADA" }],
+  ["anonimato distinto", { ...postulacion, esAnonima: true, personaId: null }],
+  ["sin fecha", { ...postulacion, fechaPostulacion: null }],
+  ["ya revisada", { ...postulacion, fechaRevision: "2026-11-05T10:00:00Z" }],
+  ["origen de baja", { ...postulacion, origenBaja: "COLECTIVO" }],
+])("no confirma un alta con respuesta %s ni reintenta el envío", async (_description, data) => {
+  axios.request.mockResolvedValue({ status: 201, data });
+  await expect(postulacionesService.crear(personaId, postulacion)).rejects.toThrow(/Consultá Mis postulaciones/);
+  expect(axios.request).toHaveBeenCalledTimes(1);
+});
+
 test("la bandeja propia admite todos los estados y el resumen anónimo, y propaga signal", async () => {
   const data = [
     postulacion,

@@ -77,14 +77,16 @@ describe('Carga explícita de postulaciones con repositorios independientes', ()
             cuentas: [{ tipo: 'GITHUB', nombreUsuario: 'ana-dev' }],
             mediosDeContacto: [{ id: 'medio-1', tipo: 'EMAIL', valor: 'ana@example.com' }],
         });
-        const otraPersona = new PersonaColaboradora({ nombreFantasia: 'Beto' });
+        const otraPersona = new PersonaColaboradora({ nombreFantasia: 'Beto', habilidades: [habilidad] });
         const repos = crearRepositorios();
         await repos.proyectos.save(proyecto);
         await repos.personas.save(persona);
-        await repos.personas.save(otraPersona);
         pendiente = perfil.postular(persona);
         aceptada = perfil.postular(otraPersona);
         aceptada.aceptar();
+        // Cambiar habilidades después no elimina la participación ya aceptada.
+        otraPersona.habilidades = [];
+        await repos.personas.save(otraPersona);
         await repos.postulaciones.save(pendiente);
         await repos.postulaciones.save(aceptada);
     });
