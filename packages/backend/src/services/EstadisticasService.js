@@ -9,8 +9,7 @@ export class EstadisticasService {
   }
 
   async obtenerGlobales() {
-    // TODO(integracion): habilitar este método solo para un ADMIN real en las rutas.
-    // En ENTREGA_3 todavía NO existe el rol ADMIN.
+
     const [totalProyectos, totalColectivos, totalColaboradores, totalPostulaciones,
       proyectosPorEstado, postulacionesPorEstado, proyectosPorColectivo, postulacionesPorProyecto] = await Promise.all([
       this.repository.resumenColeccion(this.repository.proyectos),

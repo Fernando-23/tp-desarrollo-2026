@@ -15,5 +15,7 @@ export function crearWebhookRoutes(webhookService, autenticar) {
   router.get("/:colectivoId/webhooks/:webhookId", permisos, controller.obtener.bind(controller));
   router.patch("/:colectivoId/webhooks/:webhookId", permisos, controller.actualizar.bind(controller));
   router.delete("/:colectivoId/webhooks/:webhookId", permisos, controller.eliminar.bind(controller));
+  router.get("/:colectivoId/webhooks/:webhookId/entregas", permisos, controller.entregas.bind(controller));
+  // Reintento manual deshabilitado hasta integrarlo con el worker.
   return router;
 }

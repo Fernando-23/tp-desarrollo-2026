@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 export const EVENTOS_WEBHOOK = Object.freeze([
   "postulacion.creada",
   "colaboracion.aceptada",
+  "postulacion.rechazada",
   "proyecto.cerrado",
 ]);
 
@@ -19,6 +20,7 @@ const webhookSchema = new mongoose.Schema({
     },
   },
   activo: { type: Boolean, default: true },
+  secretoCifrado: { type: String, select: false },
 }, { timestamps: true, versionKey: false });
 
 webhookSchema.index({ colectivoId: 1, activo: 1, eventos: 1 });

@@ -4,11 +4,12 @@ import { ProyectoNotFoundError } from "../domain/errors/ProyectoErrors.js";
 import { OrigenBaja } from "../domain/enums/OrigenBaja.js";
 
 export class PostulacionService {
-    constructor(postulacionRepository, proyectoRepository, colectivoService, colaboradorService) {
+    constructor(postulacionRepository, proyectoRepository, colectivoService, colaboradorService, webhookService = null) {
         this.postulacionRepository = postulacionRepository;
         this.proyectoRepository = proyectoRepository;
         this.colectivoService = colectivoService;
         this.colaboradorService = colaboradorService;
+        this.webhookService = webhookService;
     }
 
     async postular(personaId, proyectoId, perfilId, { esAnonima = false } = {}) {
@@ -18,7 +19,9 @@ export class PostulacionService {
 
         const perfil = proyecto.obtenerPerfilPorId(perfilId);
         const postulacion = perfil.postular(persona, { esAnonima });
-        return await this.postulacionRepository.save(postulacion);
+        const guardada = await this.postulacionRepository.save(postulacion);
+        this._notificarSinBloquear(proyecto.colectivo.id, "postulacion.creada", { proyectoId, perfilId, postulacionId: guardada.id });
+        return guardada;
     }
 
     async listarPorColectivo(colectivoId) {
@@ -39,7 +42,9 @@ export class PostulacionService {
     async aceptar(colectivoId, postulacionId) {
         const postulacion = await this._obtenerParaRevision(colectivoId, postulacionId);
         postulacion.aceptar();
-        return await this.postulacionRepository.save(postulacion);
+        const guardada = await this.postulacionRepository.save(postulacion);
+        this._notificarSinBloquear(colectivoId, "colaboracion.aceptada", { postulacionId: guardada.id, proyectoId: postulacion.perfil.proyecto.id });
+        return guardada;
     }
 
     async darDeBajaPostulacion(colectivoId, postulacionId) {
@@ -84,7 +89,21 @@ export class PostulacionService {
     async rechazar(colectivoId, postulacionId) {
         const postulacion = await this._obtenerParaRevision(colectivoId, postulacionId);
         postulacion.rechazar();
-        return await this.postulacionRepository.save(postulacion);
+        const guardada = await this.postulacionRepository.save(postulacion);
+        this._notificarSinBloquear(colectivoId, "postulacion.rechazada", {
+            postulacionId: guardada.id,
+            proyectoId: postulacion.perfil.proyecto.id
+        });
+        return guardada;
+    }
+
+    async _notificarSinBloquear(colectivoId, evento, datos) {
+        if (!this.webhookService) return;
+        try {
+            await this.webhookService.notificarEvento(colectivoId, evento, datos);
+        } catch (error) {
+            console.error("No se pudo enviar webhook:", error);
+        }
     }
 
     async _obtenerParaRevision(colectivoId, postulacionId) {

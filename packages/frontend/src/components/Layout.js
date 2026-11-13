@@ -39,9 +39,17 @@ export default function Layout() {
           <NavLink to="/comunidad">
             <span aria-hidden="true">◎</span>Comunidad
           </NavLink>
+          <NavLink to="/estadisticas">
+            <span aria-hidden="true">▥</span>Estadísticas
+          </NavLink>
           {isOrganization && (
             <NavLink to="/mis-proyectos">
               <span aria-hidden="true">▤</span>Mis proyectos
+            </NavLink>
+          )}
+          {isOrganization && (
+            <NavLink to="/integraciones">
+              <span aria-hidden="true">⚙</span>Integraciones
             </NavLink>
           )}
           {actor && (

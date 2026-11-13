@@ -13,6 +13,7 @@ export class ProyectoService {
         this.habilidadService = habilidadService;
         this.colaboradorService = colaboradorService;
         this.postulacionRepository = postulacionRepository;
+        this.webhookService = null;
     }
 
     async crearProyecto(datos) {
@@ -56,7 +57,17 @@ export class ProyectoService {
         
         proyecto.cerrar();
         await this.postulacionRepository.cargarEnProyectos([proyecto]);
-        return await this.proyectoRepository.save(proyecto);
+        const guardado = await this.proyectoRepository.save(proyecto);
+        if (this.webhookService) {
+            try {
+                void this.webhookService
+                    .notificarEvento(proyecto.colectivo.id, "proyecto.cerrado", { proyectoId: id })
+                    .catch(error => console.error("No se pudo enviar webhook:", error));
+            } catch (error) {
+                console.error("No se pudo enviar webhook:", error);
+            }
+        }
+        return guardado;
     }
 
     async actualizarProyecto(id, datos, colectivoId) {

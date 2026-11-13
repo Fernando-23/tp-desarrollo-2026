@@ -59,6 +59,7 @@ export async function request(path, { body, headers, ...options } = {}) {
   if (response.status < 200 || response.status >= 300) {
     const error = new Error(
       data?.message ||
+        data?.error ||
         `No pudimos completar la operación (HTTP ${response.status}).`,
     );
     error.status = response.status;

@@ -1,4 +1,6 @@
 import express from "express";
+import { crearWebhookRoutes } from "./WebhookRoutes.js";
+import { crearEstadisticasRoutes } from "./EstadisticasRoutes.js";
 import { crearProyectoRoutes, crearProyectosColectivoRoutes } from "./ProyectoRoutes.js";
 import { crearColaboradorRoutes } from "./ColaboradorRoutes.js";
 import { crearHealthRoutes } from "./HealthRoutes.js";
@@ -15,6 +17,9 @@ import { soloColaboradoraPropia, soloColectivoPropio } from "../middlewares/Aute
 export const crearRoutes = (services, autenticar) => {
     if (typeof autenticar !== "function") throw new Error("crearRoutes necesita el middleware de autenticación.");
     const router = express.Router({ mergeParams: true });
+
+    router.use("/colectivos", crearWebhookRoutes(services.webhookService, autenticar));
+    router.use("/estadisticas", crearEstadisticasRoutes(services.estadisticasService, autenticar));
 
     router.use("/proyectos", crearProyectoRoutes(services.proyectoService, autenticar));
     router.use("/colaboradores", crearColaboradorRoutes(services, autenticar));

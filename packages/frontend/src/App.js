@@ -20,6 +20,8 @@ import ProfilePage, { RegistrationPage } from "./pages/ProfilePage";
 import WorkspacePage from "./pages/WorkspacePage";
 import ApplicationsPage from "./pages/ApplicationsPage";
 import MessagesPage from "./pages/MessagesPage";
+import StatisticsPage from "./pages/StatisticsPage";
+import IntegrationsPage from "./pages/IntegrationsPage";
 import "./App.css";
 
 function ProfileRoute({
@@ -81,7 +83,16 @@ export default function App() {
               path="proyectos/:id/avance"
               element={<ProjectDetailPage />}
             />
+            <Route
+              path="integraciones"
+              element={
+                <ProfileRoute organizationOnly>
+                  <IntegrationsPage />
+                </ProfileRoute>
+              }
+            />
             <Route path="comunidad" element={<CommunityPage />} />
+            <Route path="estadisticas" element={<StatisticsPage />} />
             <Route path="comunidad/:id" element={<PersonDetailPage />} />
             <Route
               path="registro"

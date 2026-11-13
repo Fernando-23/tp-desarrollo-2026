@@ -38,6 +38,27 @@ export class WebhookController {
       return webhook ? res.json(webhook) : res.status(404).json({ error: "Webhook no encontrado" });
     } catch (error) { return this.manejarError(error, res); }
   }
+  async entregas(req, res) {
+    try {
+      const { colectivoId, webhookId } = parametrosWebhookSchema.parse(req.params);
+      const entregas = await this.service.listarEntregas(colectivoId, webhookId);
+      return entregas === null
+        ? res.status(404).json({ error: "Webhook no encontrado" })
+        : res.json(entregas);
+    } catch (error) { return this.manejarError(error, res); }
+  }
+
+  async reintentar(req, res) {
+    try {
+      const { colectivoId, webhookId } = parametrosWebhookSchema.parse(req.params);
+      const { entregaId } = req.params;
+      const resultado = await this.service.reintentarEntrega(colectivoId, webhookId, entregaId);
+      return resultado === null
+        ? res.status(404).json({ error: "Entrega no encontrada" })
+        : res.json(resultado);
+    } catch (error) { return this.manejarError(error, res); }
+  }
+
   async eliminar(req, res) {
     try {
       const { colectivoId, webhookId } = parametrosWebhookSchema.parse(req.params);
