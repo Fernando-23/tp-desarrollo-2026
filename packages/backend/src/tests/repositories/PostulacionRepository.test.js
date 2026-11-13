@@ -50,8 +50,9 @@ describe('PostulacionRepository', () => {
             findById: jest.fn(id => ({ lean: async () => copiar(documentos.get(id) ?? null) })),
             find: jest.fn(filtro => ({ lean: async () => copiar([...documentos.values()].filter(doc => coincide(doc, filtro))) })),
         };
-        persona = new PersonaColaboradora({ id: 'persona-1', nombreFantasia: 'Ana' });
-        otraPersona = new PersonaColaboradora({ id: 'persona-2', nombreFantasia: 'Beto' });
+        const habilidad = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' });
+        persona = new PersonaColaboradora({ id: 'persona-1', nombreFantasia: 'Ana', habilidades: [habilidad] });
+        otraPersona = new PersonaColaboradora({ id: 'persona-2', nombreFantasia: 'Beto', habilidades: [habilidad] });
         personas = new Map([[persona.id, persona], [otraPersona.id, otraPersona]]);
         proyecto = new Proyecto({
             id: 'proyecto-1', titulo: 'Proyecto', descripcion: 'Prueba de postulaciones',

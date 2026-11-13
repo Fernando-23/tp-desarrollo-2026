@@ -2,6 +2,12 @@ import { request } from "./http";
 import { validarPersonas } from "./colaboradores";
 
 export const proyectosService = {
+  compatibles: async (colaboradorId, signal, query = "") => {
+    const texto = query.trim();
+    const proyectos = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}`, { signal });
+    if (!Array.isArray(proyectos) || !proyectos.every(p => p && typeof p.id === "string" && typeof p.titulo === "string" && typeof p.descripcion === "string" && ["PUBLICADO", "CERRADO"].includes(p.estado) && Array.isArray(p.perfiles) && p.perfiles.every(perfil => perfil && typeof perfil.id === "string" && Array.isArray(perfil.habilidadesRequeridas) && perfil.habilidadesRequeridas.every(codigo => typeof codigo === "string") && Array.isArray(perfil.postulacionesAceptadas)))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
+    return proyectos;
+  },
   crear: async (body) => {
     const proyecto = await request("/proyectos", { method: "POST", body });
     if (
@@ -15,9 +21,10 @@ export const proyectosService = {
       );
     return proyecto;
   },
-  listarPorColectivo: async (colectivoId, signal) => {
+  listarPorColectivo: async (colectivoId, signal, query = "") => {
+    const busqueda = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
     const proyectos = await request(
-      `/colectivos/${encodeURIComponent(colectivoId)}/proyectos`,
+      `/colectivos/${encodeURIComponent(colectivoId)}/proyectos${busqueda}`,
       { signal },
     );
     if (
@@ -74,6 +81,11 @@ export const proyectosService = {
       throw new Error(
         "El servidor no devolvió un listado de proyectos válido.",
       );
+    return proyectos;
+  },
+  buscar: async (query, signal) => {
+    const proyectos = await request(`/proyectos/buscador?q=${encodeURIComponent(query)}`, { signal });
+    if (!Array.isArray(proyectos)) throw new Error("El servidor no devolvió resultados de búsqueda válidos.");
     return proyectos;
   },
 };

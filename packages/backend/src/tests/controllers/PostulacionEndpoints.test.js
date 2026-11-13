@@ -16,8 +16,11 @@ import { TipoColectivo } from '../../domain/TipoColectivo.js';
 import { Proyecto } from '../../domain/Proyecto.js';
 import { Perfil } from '../../domain/Perfil.js';
 import { PersonaColaboradora } from '../../domain/PersonaColaboradora.js';
+import { Habilidad } from '../../domain/Habilidad.js';
 import { ColectivoNotFoundError } from '../../domain/errors/ColectivoErrors.js';
 import { postulacionResponseSchema, postulacionColectivoResponseSchema } from '../../schemas/PostulacionSchema.js';
+import { generarSwagger } from '../../config/swagger.js';
+import '../../docs/PostulacionDocs.js';
 
 describe('Endpoints de postulaciones', () => {
     let server, colectivo, otroColectivo, perfil, primera, segunda, ajena, repository;
@@ -78,6 +81,7 @@ describe('Endpoints de postulaciones', () => {
         perfil = proyecto.perfiles[0];
         const crearPersona = nombre => new PersonaColaboradora({
             nombreFantasia: nombre, nombre: 'Nombre privado', apellido: 'Apellido privado',
+            habilidades: perfil.habilidadesRequeridas,
             mediosDeContacto: [{ tipo: 'EMAIL', valor: 'privado@example.com' }],
         });
         primera = perfil.postular(crearPersona('Ana'));
@@ -203,7 +207,10 @@ describe('Endpoints de postulaciones', () => {
         expect(baja.body[1].personaId).toBeNull();
         const lectura = await consultar('GET', `/api/proyectos/${perfil.proyecto.id}`);
         expect(lectura.body.perfiles.every(p => p.postulacionesAceptadas.length === 0)).toBe(true);
-        expect((await consultar('GET', rutaPersona(primera.personaColaboradora.id))).body).toEqual([]);
+        const bandejaPropia = await consultar('GET', rutaPersona(primera.personaColaboradora.id));
+        expect(bandejaPropia.body.map(p => p.id)).toEqual([primera.id, segundaParticipacion.body.id]);
+        expect(bandejaPropia.body.every(p => p.estado === 'BAJA')).toBe(true);
+        expect((await consultar('GET', `${rutaPersona(primera.personaColaboradora.id)}?estado=ACEPTADA`)).body).toEqual([]);
         const historial = await consultar('GET', ruta());
         expect(historial.body.filter(p => p.estado === 'BAJA')).toHaveLength(2);
         for (const dto of historial.body.filter(p => p.estado === 'BAJA')) {
@@ -300,9 +307,9 @@ describe('Endpoints de postulaciones', () => {
         expect((await consultar(method, path)).status).toBe(404);
     });
 
-    test('el GET de la persona lista solo participaciones aceptadas públicas', async () => {
+    test('el GET privado de la persona conserva la pendiente y su posterior aceptación', async () => {
         const creada = await consultar('POST', rutaPersona(), datosPostulacion());
-        expect((await consultar('GET', rutaPersona())).body).toEqual([]);
+        expect((await consultar('GET', rutaPersona())).body).toEqual([creada.body]);
         await consultar('PATCH', `${ruta()}/${creada.body.id}/aceptacion`);
 
         const resultado = await consultar('GET', rutaPersona());
@@ -311,14 +318,45 @@ describe('Endpoints de postulaciones', () => {
         expect(resultado.body[0].estado).toBe('ACEPTADA');
     });
 
-    test('el GET de la persona excluye aceptadas anónimas, rechazadas y pendientes', async () => {
+    test('la bandeja privada incluye todos los estados y anónimas propias sin datos personales ni contactos', async () => {
+        perfil.limiteColaboraciones = 2;
         const anonima = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima: true });
         await consultar('PATCH', `${ruta()}/${anonima.body.id}/aceptacion`);
         const rechazada = await consultar('POST', rutaPersona(), datosPostulacion());
         await consultar('PATCH', `${ruta()}/${rechazada.body.id}/rechazo`);
-        await consultar('POST', rutaPersona(), datosPostulacion());
+        const pendiente = await consultar('POST', rutaPersona(), datosPostulacion());
+        const baja = await consultar('POST', rutaPersona(), datosPostulacion());
+        await consultar('PATCH', `${ruta()}/${baja.body.id}/aceptacion`);
+        await consultar('PATCH', `${ruta()}/${baja.body.id}/baja`);
 
-        expect(await consultar('GET', rutaPersona())).toEqual({ status: 200, body: [] });
+        const listado = await consultar('GET', rutaPersona());
+        expect(listado.status).toBe(200);
+        expect(listado.body.map(p => p.id)).toEqual([anonima.body.id, rechazada.body.id, pendiente.body.id, baja.body.id]);
+        expect(listado.body.map(p => p.estado)).toEqual(['ACEPTADA', 'RECHAZADA', 'PENDIENTE', 'BAJA']);
+        expect(listado.body[0]).toMatchObject({ personaId: null, esAnonima: true });
+        expect(listado.body.every(p => postulacionResponseSchema.safeParse(p).success)).toBe(true);
+        expect(JSON.stringify(listado.body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
+        for (const estado of ['PENDIENTE', 'ACEPTADA', 'RECHAZADA', 'BAJA']) {
+            const filtrado = await consultar('GET', `${rutaPersona()}?estado=${estado}`);
+            expect(filtrado.status).toBe(200);
+            expect(filtrado.body).toEqual(listado.body.filter(p => p.estado === estado));
+        }
+        expect((await consultar('GET', `${rutaPersona()}?estado=`)).body).toEqual(listado.body);
+    });
+
+    test.each(['estado=INVENTADO', 'estado=aceptada', 'personaId=otra-persona'])('rechaza el filtro privado inválido %s antes de consultar postulaciones', async query => {
+        expect((await consultar('GET', `${rutaPersona()}?${query}`)).status).toBe(400);
+        expect(repository.findByPersonaId).not.toHaveBeenCalled();
+    });
+
+    test('OpenAPI documenta la bandeja privada, sus estados y la cookie de auth', () => {
+        const operacion = generarSwagger().paths['/api/colaboradores/{personaId}/postulaciones'].get;
+        expect(operacion.summary).toMatch(/privada/);
+        expect(operacion.security).toEqual([{ cookieAuth: [] }]);
+        expect(operacion.parameters.find(p => p.name === 'estado').schema.enum).toEqual(['PENDIENTE', 'ACEPTADA', 'RECHAZADA', 'BAJA']);
+        expect(operacion.responses['200'].content['application/json'].schema.items).toEqual({ $ref: '#/components/schemas/Postulacion' });
+        expect(operacion.responses['401']).toBeDefined();
+        expect(operacion.responses['403']).toBeDefined();
     });
 
     test.each([['invalido', 400], ['ausente', 404]])('el GET de la persona informa identificador %s', async (caso, status) => {
@@ -347,7 +385,6 @@ describe('Endpoints de postulaciones', () => {
     });
 
     test('una búsqueda compatible y el cierre del proyecto conservan sus participaciones aceptadas', async () => {
-        personaNueva.agregarHabilidad(perfil.habilidadesRequeridas[0]);
         await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
         const buscados = await consultar('GET', `/api/proyectos/compatibles?colaboradorId=${personaNueva.id}`);
         expect(buscados.body.find(p => p.id === perfil.proyecto.id).perfiles[0].postulacionesAceptadas[0].id).toBe(primera.id);
@@ -358,8 +395,8 @@ describe('Endpoints de postulaciones', () => {
         expect(cerrado.body.perfiles[0].postulacionesAceptadas[0].id).toBe(primera.id);
     });
 
-    test.each([['aceptacion', 'ACEPTADA'], ['rechazo', 'RECHAZADA']])('crea una pendiente sin habilidades y permite su posterior %s por el colectivo', async (accion, estado) => {
-        expect(personaNueva.habilidades).toHaveLength(0);
+    test.each([['aceptacion', 'ACEPTADA'], ['rechazo', 'RECHAZADA']])('crea una pendiente con coincidencia y permite su posterior %s por el colectivo', async (accion, estado) => {
+        expect(personaNueva.habilidades).toHaveLength(1);
         const { status, body } = await consultar('POST', rutaPersona(), datosPostulacion());
 
         expect(status).toBe(201);
@@ -375,6 +412,27 @@ describe('Endpoints de postulaciones', () => {
         const revisada = await consultar('PATCH', `${ruta()}/${body.id}/${accion}`);
         expect(revisada.status).toBe(200);
         expect(revisada.body).toMatchObject({ id: body.id, estado, fechaRevision: expect.any(String) });
+    });
+
+    test('permite postularse con coincidencia parcial y aparece en la bandeja personal', async () => {
+        perfil.agregarHabilidadRequerida(new Habilidad({ codigo: 'node.js', titulo: 'Node.js', descripcion: 'Backend' }));
+        expect(perfil.cumpleRequisitos(personaNueva)).toBe(false);
+        const creada = await consultar('POST', rutaPersona(), datosPostulacion());
+        expect(creada.status).toBe(201);
+        expect((await consultar('GET', rutaPersona())).body).toContainEqual(creada.body);
+    });
+
+    test.each(['sin habilidades', 'solo opcionales'])('responde 409 para %s y no crea la postulación', async caso => {
+        const opcional = new Habilidad({ codigo: 'css', titulo: 'CSS', descripcion: 'Estilos' });
+        perfil.agregarHabilidadOpcional(opcional);
+        personaNueva.habilidades = caso === 'sin habilidades' ? [] : [opcional];
+        const resultado = await consultar('POST', rutaPersona(), datosPostulacion());
+        expect(resultado.status).toBe(409);
+        expect(resultado.body.message).toMatch(/al menos una de las habilidades requeridas/);
+        expect(repository.save).not.toHaveBeenCalled();
+        expect(personaNueva.postulaciones).toHaveLength(0);
+        expect(perfil.postulaciones.map(p => p.id)).toEqual([primera.id, segunda.id]);
+        expect((await consultar('GET', rutaPersona())).body).toEqual([]);
     });
 
     test('permite crear una postulación anónima y oculta personaId en la respuesta', async () => {
@@ -453,7 +511,7 @@ describe('Endpoints de postulaciones', () => {
             id: primera.id, personaId: null, proyectoId: perfil.proyecto.id, perfilId: perfil.id,
             fechaPostulacion: primera.fechaPostulacion.toISOString(), fechaRevision: null, estado: 'PENDIENTE', esAnonima: false,
             fechaBaja: null, origenBaja: null, personaColaboradora: null,
-            resumenEvaluacion: { habilidades: [] },
+            resumenEvaluacion: { habilidades: [{ codigo: 'react', titulo: 'React' }] },
         });
         expect(body[1].personaId).toBeNull();
         for (const dto of body) expect(postulacionColectivoResponseSchema.safeParse(dto).success).toBe(true);
@@ -497,7 +555,6 @@ describe('Endpoints de postulaciones', () => {
 
     test.each([false, true])('el colectivo recibe datos y contactos solo tras aceptar, con anonimato %s', async esAnonima => {
         personaNueva.agregarCuenta({ nombreUsuario: 'dani', tipo: 'GITHUB' });
-        personaNueva.agregarHabilidad(perfil.habilidadesRequeridas[0]);
         personaNueva.actualizarDatos({ pronombres: ['ella'], presentacion: 'Desarrollo web' });
         const creada = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima });
         expect(creada.status).toBe(201);
@@ -633,6 +690,24 @@ describe('Endpoints de postulaciones', () => {
     });
 
     describe('permisos', () => {
+        test('la bandeja propia exige sesión y rechaza otra persona o un colectivo antes de consultar datos', async () => {
+            expect((await consultar('GET', rutaPersona(), undefined, null)).status).toBe(401);
+            expect((await consultar('GET', rutaPersona(), undefined, cookieDeColaboradora(primera.personaColaboradora.id))).status).toBe(403);
+            expect((await consultar('GET', rutaPersona(), undefined, cookieDeColectivo(personaNueva.id))).status).toBe(403);
+            expect(repository.findByPersonaId).not.toHaveBeenCalled();
+            expect(colaboradorService.obtenerColaboradorPorId).not.toHaveBeenCalled();
+        });
+
+        test('otra sesión no puede dar de baja las participaciones de una persona', async () => {
+            await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+            const path = rutaParticipacionPropia();
+            expect((await consultar('DELETE', path, undefined, null)).status).toBe(401);
+            expect((await consultar('DELETE', path, undefined, cookieDeColaboradora(personaNueva.id))).status).toBe(403);
+            expect((await consultar('DELETE', path, undefined, cookieDeColectivo(primera.personaColaboradora.id))).status).toBe(403);
+            expect(primera.estado).toBe('ACEPTADA');
+            expect(repository.guardarBajas).not.toHaveBeenCalled();
+        });
+
         test('la bandeja del colectivo exige sesión (401) y que sea la del mismo colectivo (403)', async () => {
             expect((await consultar('GET', ruta(), undefined, null)).status).toBe(401);
             expect((await consultar('GET', ruta(), undefined, cookieDeColectivo(otroColectivo.id))).status).toBe(403);

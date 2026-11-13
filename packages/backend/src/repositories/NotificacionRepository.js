@@ -45,7 +45,7 @@ export class NotificacionRepository {
             personaColaboradoraId: doc.personaColaboradoraId,
             proyectoId: doc.proyectoId,
             perfilId: doc.perfilId,
-            mediosExternosUtilizados: doc.mediosExternosUtilizados.map(medio => ({
+            mediosExternosUtilizados: (doc.mediosExternosUtilizados ?? []).map(medio => ({
                 id: medio._id, tipo: medio.tipo, valor: medio.valor,
             })),
         };

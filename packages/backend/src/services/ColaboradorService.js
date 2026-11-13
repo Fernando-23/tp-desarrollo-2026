@@ -40,7 +40,11 @@ export class ColaboradorService {
 
     async actualizarColaborador(id, datosActualizacion) {
         const colaborador = await this.obtenerColaboradorPorId(id);
-        colaborador.actualizarDatos(datosActualizacion);
+        const { habilidades: codigosHabilidades, ...resto } = datosActualizacion;
+        const habilidades = codigosHabilidades === undefined ? colaborador.habilidades : await Promise.all(
+            [...new Set(codigosHabilidades)].map(codigo => this.habilidadService.buscarPorCodigo(codigo))
+        );
+        colaborador.actualizarDatos({ ...resto, habilidades });
         return await this.colaboradorRepository.save(colaborador);
     }
 
@@ -58,5 +62,9 @@ export class ColaboradorService {
 
     async buscarConTodasLasHabilidades(codigos) {
         return await this.colaboradorRepository.findConTodasLasHabilidades(codigos);
+    }
+   
+    async buscarColaboradorPorInput ({ query, habilidad }) {
+      return await this.colaboradorRepository.findByInput(query, habilidad);
     }
 }

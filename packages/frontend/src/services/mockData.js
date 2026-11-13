@@ -108,7 +108,6 @@ export const proyectos = [
     titulo: "Red solidaria del barrio",
     descripcion:
       "Una plataforma para conectar comedores, donantes y personas voluntarias. Queremos que cada aporte llegue a quienes más lo necesitan.",
-    porcentajeAvance: 65,
     hitos: [
       "Relevamos las necesidades de ocho comedores.",
       "Terminamos el diseño de la plataforma.",
@@ -137,7 +136,6 @@ export const proyectos = [
     titulo: "Aula abierta para todos",
     descripcion:
       "Construimos un espacio de aprendizaje gratuito para compartir talleres, materiales y oportunidades de formación digital.",
-    porcentajeAvance: 40,
     hitos: [
       "Organizamos los primeros cinco talleres.",
       "Publicamos el prototipo del aula virtual.",
@@ -164,7 +162,6 @@ export const proyectos = [
     titulo: "Mapa verde de la ciudad",
     descripcion:
       "Un mapa colaborativo de puntos de reciclaje, huertas y espacios verdes para acercar hábitos sustentables a más personas.",
-    porcentajeAvance: 20,
     hitos: [
       "Identificamos veinte puntos de reciclaje.",
       "Definimos las primeras pantallas con vecinos del barrio.",

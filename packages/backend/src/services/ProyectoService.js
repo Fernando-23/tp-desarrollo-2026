@@ -89,13 +89,13 @@ export class ProyectoService {
         }));
     }
 
-    async buscarPorHabilidadesDeColaborador(colaboradorId) {
+    async buscarPorHabilidadesDeColaborador(colaboradorId, { q } = {}) {
         const colaborador = await this.colaboradorService.obtenerColaboradorPorId(colaboradorId);
         if (!colaborador) throw new ColaboradorNotFoundError(colaboradorId);
 
         const codigos = colaborador.habilidades.map(h => h.codigo);
 
-        const proyectos = await this.proyectoRepository.findAbiertosParaHabilidades(codigos);
+        const proyectos = await this.proyectoRepository.findAbiertosParaHabilidades(codigos, { q });
         await this.postulacionRepository.cargarEnProyectos(proyectos);
         return proyectos;
     }
@@ -122,11 +122,18 @@ export class ProyectoService {
         return proyectos;
     }
 
-    async obtenerPorColectivoConPostulaciones(colectivoId) {
+    async obtenerPorColectivoConPostulaciones(colectivoId, { q } = {}) {
         await this.colectivoService.obtenerColectivoPorId(colectivoId);
-        const proyectos = await this.proyectoRepository.findByColectivoId(colectivoId);
+        const proyectos = q
+            ? await this.proyectoRepository.findByInput(q, { colectivoId })
+            : await this.proyectoRepository.findByColectivoId(colectivoId);
         await this.postulacionRepository.cargarEnProyectos(proyectos);
         return proyectos;
     }
     
+    async buscarProyectoPorInput (query) {
+       const proyectos = await this.proyectoRepository.findByInput(query);
+       await this.postulacionRepository.cargarEnProyectos(proyectos);
+       return proyectos;
+    }
 }

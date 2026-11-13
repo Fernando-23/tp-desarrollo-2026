@@ -23,6 +23,7 @@ export const actualizarColaboradorSchema = z.object({
     pronombres: z.array(z.string()).optional(),
     presentacion: z.string().optional(),
     aceptaMensajeriaInterna: z.boolean().optional().openapi({ example: false }),
+    habilidades: z.array(z.string().trim().min(1)).optional().openapi({ example: ["react", "node.js"] }),
 }).strict().refine(datos => Object.values(datos).some(valor => valor !== undefined), {
     message: "Debe indicar al menos un dato de la persona colaboradora",
 });

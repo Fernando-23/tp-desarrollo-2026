@@ -12,7 +12,8 @@ import { TipoColectivo } from '../../domain/TipoColectivo.js';
 import { Habilidad } from '../../domain/Habilidad.js';
 
 const crearDatos = () => {
-  const personaColaboradora = new PersonaColaboradora({ nombre: 'Ana', apellido: 'Pérez' });
+  const personaColaboradora = new PersonaColaboradora({ nombre: 'Ana', apellido: 'Pérez',
+    habilidades: [new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' })] });
   const colectivo = new Colectivo({ nombre: 'Colectivo', descripcion: 'Prueba', tipo: new TipoColectivo({ nombre: 'ong' }) });
   const proyecto = new Proyecto({
     titulo: 'Proyecto', descripcion: 'Proyecto de prueba', colectivo,
@@ -142,10 +143,10 @@ describe('Postulacion', () => {
 });
 
 describe('Postulación a un perfil', () => {
-  test('crea una pendiente y comparte la misma instancia con el perfil y la persona, sin exigir habilidades', () => {
+  test('crea una pendiente con una habilidad requerida y comparte la misma instancia con el perfil y la persona', () => {
     const { personaColaboradora, perfil } = crearDatos();
     const otros = crearDatos();
-    expect(personaColaboradora.habilidades).toHaveLength(0);
+    expect(personaColaboradora.habilidades).toHaveLength(1);
     expect(perfil.habilidadesRequeridas).toHaveLength(1);
 
     const postulacion = perfil.postular(personaColaboradora);
@@ -161,6 +162,25 @@ describe('Postulación a un perfil', () => {
     expect(perfil.proyecto).not.toHaveProperty("colaboraciones");
     expect(otros.perfil.postulaciones).toHaveLength(0);
     expect(otros.personaColaboradora.postulaciones).toHaveLength(0);
+  });
+
+  test('permite coincidencia parcial sin exigir todas las habilidades ni mensajería', () => {
+    const { personaColaboradora, perfil } = crearDatos();
+    perfil.agregarHabilidadRequerida(new Habilidad({ codigo: 'node.js', titulo: 'Node.js', descripcion: 'Backend' }));
+    expect(perfil.cumpleRequisitos(personaColaboradora)).toBe(false);
+    expect(personaColaboradora.aceptaMensajeriaInterna).toBe(false);
+    expect(perfil.postular(personaColaboradora).estado).toBe(EstadoPostulacion.PENDIENTE);
+  });
+
+  test.each(['sin habilidades', 'solo opcionales'])('rechaza %s sin modificar las colecciones', caso => {
+    const { personaColaboradora, perfil } = crearDatos();
+    const opcional = new Habilidad({ codigo: 'css', titulo: 'CSS', descripcion: 'Estilos' });
+    perfil.agregarHabilidadOpcional(opcional);
+    personaColaboradora.habilidades = caso === 'sin habilidades' ? [] : [opcional];
+
+    expect(() => perfil.postular(personaColaboradora)).toThrow('al menos una de las habilidades requeridas');
+    expect(perfil.postulaciones).toHaveLength(0);
+    expect(personaColaboradora.postulaciones).toHaveLength(0);
   });
 
   test('permite postularse de forma anónima', () => {

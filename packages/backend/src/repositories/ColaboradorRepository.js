@@ -33,6 +33,39 @@ export class ColaboradorRepository {
         const docs = await this.model.find({ habilidades: { $all: codigos } }).lean();
         return Promise.all(docs.map(doc => this._aDominio(doc)));
     }
+    
+    async findByInput(query, habilidad) {
+        const texto = String(query ?? "").trim();
+        const skill = String(habilidad ?? "").trim();
+
+        const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const filtro = {};
+
+        if (texto) {
+            const regex = new RegExp(escapar(texto), "i");
+            filtro.$or = [
+                { nombreFantasia: regex },
+                { nombre: regex },
+                { apellido: regex },
+                { $expr: { $regexMatch: {
+                    input: { $concat: [{ $ifNull: ["$nombre", ""] }, " ", { $ifNull: ["$apellido", ""] }] },
+                    regex,
+                } } },
+                { presentacion: regex },
+                { "cuentas.nombreUsuario": regex }
+            ];
+        }
+
+        const sinFiltroHabilidad = !skill || skill.toLowerCase() === "todas las habilidades";
+
+        if (!sinFiltroHabilidad) {
+            filtro.habilidades = new RegExp(`^${escapar(skill)}$`, "i");
+        }
+
+        const docs = await this.model.find(filtro).lean();
+
+        return Promise.all(docs.map(doc => this._aDominio(doc)));
+    }
 
     _aDocumento(c) {
         return {

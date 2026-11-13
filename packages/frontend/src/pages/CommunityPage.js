@@ -1,19 +1,11 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { colaboradoresService } from "../services/colaboradores";
 import { proyectosService } from "../services/proyectos";
 import { useActor } from "../hooks/useActor";
 import { useResource } from "../hooks/useResource";
-import {
-  Badge,
-  Empty,
-  Field,
-  Notice,
-  PageHeader,
-  Resource,
-  Skills,
-  personName,
-} from "../components/UI";
+import { useDebouncedValue } from "../hooks/useDebounce";
+import { Badge, Empty, Field, Notice, PageHeader, Resource, Skills, personName } from "../components/UI";
 
 export default function CommunityPage() {
   const { actor, isOrganization, canManageProject } = useActor();
@@ -22,40 +14,28 @@ export default function CommunityPage() {
   const projectId = isOrganization ? params.get("proyecto") || "" : "";
   const profileId = isOrganization ? params.get("perfil") || "" : "";
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 400);
   const [skill, setSkill] = useState("");
-  const projects = useResource(
-    useCallback(
-      (signal) =>
-        colectivoId
-          ? proyectosService.listarPorColectivo(colectivoId, signal)
-          : [],
-      [colectivoId],
-    ),
-  );
+  const [knownSkills, setKnownSkills] = useState([]);
+  const projects = useResource(useCallback(signal => (colectivoId ? proyectosService.listarPorColectivo(colectivoId, signal) : []), [colectivoId]));
   const ownProjects = projects.data?.filter(canManageProject) || [];
-  const project = ownProjects.find((p) => p.id === projectId);
-  const profile = project?.perfiles.find((p) => p.id === profileId);
+  const project = ownProjects.find(p => p.id === projectId);
+  const profile = project?.perfiles.find(p => p.id === profileId);
   const hasSelection = !!(projectId || profileId);
   const selectionPending = hasSelection && projects.loading;
-  const selectionError =
-    hasSelection && !projects.loading
-      ? projects.error ||
-        (!project
-          ? "El proyecto seleccionado no está disponible entre los proyectos de tu colectivo."
-          : profileId && !profile
-            ? "El perfil seleccionado no pertenece a este proyecto."
-            : "")
-      : "";
+  const selectionError = hasSelection && !projects.loading ? projects.error || (!project ? "El proyecto seleccionado no está disponible entre los proyectos de tu colectivo." : profileId && !profile ? "El perfil seleccionado no pertenece a este proyecto." : "") : "";
   const canLoadPeople = !selectionPending && !selectionError;
+  const compatibleMode = !!(projectId && profileId);
+  const serverQuery = compatibleMode ? "" : debouncedQuery;
+  const serverSkill = compatibleMode ? "" : skill;
   const people = useResource(
     useCallback(
-      (signal) => {
+      signal => {
         if (!canLoadPeople) return [];
-        return projectId && profileId
-          ? proyectosService.personasCompatibles(projectId, profileId, signal)
-          : colaboradoresService.listar(signal);
+        if (compatibleMode) return proyectosService.personasCompatibles(projectId, profileId, signal);
+        return colaboradoresService.buscar({ texto: serverQuery, habilidad: serverSkill }, signal);
       },
-      [projectId, profileId, canLoadPeople],
+      [projectId, profileId, canLoadPeople, compatibleMode, serverQuery, serverSkill],
     ),
   );
   const listing = {
@@ -64,45 +44,33 @@ export default function CommunityPage() {
     error: selectionError || people.error,
     reload: selectionError ? projects.reload : people.reload,
   };
-  const skills = [
-    ...new Map(
-      (people.data || [])
-        .flatMap((p) => p.habilidades)
-        .map((h) => [h.codigo, h]),
-    ).values(),
-  ];
-  const filtered = (people.data || []).filter(
-    (p) =>
-      `${personName(p)} ${p.presentacion || ""}`
-        .toLowerCase()
-        .includes(query.toLowerCase()) &&
-      (!skill || p.habilidades.some((h) => h.codigo === skill)),
-  );
+
+  // Fuera del modo compatibles el servidor filtra por habilidad, así que acumulamos
+  // las habilidades ya vistas para que el select no se achique al elegir una.
+  useEffect(() => {
+    if (compatibleMode || !people.data) return;
+    setKnownSkills(prev => {
+      const map = new Map(prev.map(h => [h.codigo, h]));
+      people.data.forEach(p => p.habilidades.forEach(h => map.set(h.codigo, h)));
+      return map.size === prev.length ? prev : [...map.values()];
+    });
+  }, [people.data, compatibleMode]);
+
+  const skills = compatibleMode ? [...new Map((people.data || []).flatMap(p => p.habilidades).map(h => [h.codigo, h])).values()] : knownSkills;
+  const filtered = (people.data || []).filter(p => (!compatibleMode || `${personName(p)} ${[p.nombre, p.apellido].filter(Boolean).join(" ")} ${p.presentacion || ""}`.toLowerCase().includes(query.trim().toLowerCase())) && (!skill || p.habilidades.some(h => h.codigo === skill)));
   const detailParams = new URLSearchParams();
   if (projectId) detailParams.set("proyecto", projectId);
   if (profileId) detailParams.set("perfil", profileId);
   const detailSearch = detailParams.toString();
   return (
     <>
-      <PageHeader title="Personas que hacen la diferencia.">
-        Encontrá habilidades, compartí ideas y construí nuevas conexiones.
-      </PageHeader>
+      <PageHeader title="Personas que hacen la diferencia.">Encontrá habilidades, compartí ideas y construí nuevas conexiones.</PageHeader>
       <div className="panel filters">
-        <Field
-          label="Buscar en la comunidad"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Nombre o presentación…"
-        />
-        <Field
-          label="Habilidad"
-          value={skill}
-          onChange={(e) => setSkill(e.target.value)}
-        >
+        <Field label="Buscar en la comunidad" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Nombre o presentación…" />
+        <Field label="Habilidad" value={skill} onChange={e => setSkill(e.target.value)}>
           <select>
             <option value="">Todas las habilidades</option>
-            {skills.map((h) => (
+            {skills.map(h => (
               <option key={h.codigo} value={h.codigo}>
                 {h.titulo}
               </option>
@@ -114,29 +82,20 @@ export default function CommunityPage() {
         <details className="panel" open={!!projectId}>
           <summary>Buscar personas compatibles con un perfil</summary>
           <Resource resource={projects}>
-            {!projects.loading && !projects.error && !ownProjects.length && (
-              <Notice>
-                Tu colectivo todavía no tiene proyectos para buscar personas
-                compatibles.
-              </Notice>
-            )}
-            {project && !project.perfiles.length && (
-              <Notice>
-                Este proyecto todavía no tiene perfiles definidos.
-              </Notice>
-            )}
+            {!projects.loading && !projects.error && !ownProjects.length && <Notice>Tu colectivo todavía no tiene proyectos para buscar personas compatibles.</Notice>}
+            {project && !project.perfiles.length && <Notice>Este proyecto todavía no tiene perfiles definidos.</Notice>}
             <div className="form-grid">
               <Field
                 label="Proyecto"
                 value={projectId}
-                onChange={(e) => {
+                onChange={e => {
                   setParams(e.target.value ? { proyecto: e.target.value } : {});
                   setSkill("");
                 }}
               >
                 <select>
                   <option value="">Elegir proyecto</option>
-                  {ownProjects.map((p) => (
+                  {ownProjects.map(p => (
                     <option key={p.id} value={p.id}>
                       {p.titulo}
                     </option>
@@ -147,7 +106,7 @@ export default function CommunityPage() {
                 label="Perfil necesario"
                 value={profileId}
                 disabled={!project}
-                onChange={(e) => {
+                onChange={e => {
                   setParams({
                     proyecto: projectId,
                     ...(e.target.value ? { perfil: e.target.value } : {}),
@@ -157,7 +116,7 @@ export default function CommunityPage() {
               >
                 <select>
                   <option value="">Elegir perfil</option>
-                  {project?.perfiles.map((p) => (
+                  {project?.perfiles.map(p => (
                     <option key={p.id} value={p.id}>
                       {p.nombre}
                     </option>
@@ -170,48 +129,25 @@ export default function CommunityPage() {
       )}
       <Resource resource={listing}>
         <p className="result-count" aria-live="polite">
-          {filtered.length} personas{" "}
-          {projectId && profileId
-            ? "compatibles con el perfil"
-            : "en la comunidad"}
+          {filtered.length} personas {projectId && profileId ? "compatibles con el perfil" : "en la comunidad"}
         </p>
         {filtered.length ? (
           <div className="people-grid">
-            {filtered.map((person) => (
+            {filtered.map(person => (
               <article className="panel person-card" key={person.id}>
-                <span className="avatar large">
-                  {personName(person).slice(0, 2).toUpperCase()}
-                </span>
+                <span className="avatar large">{personName(person).slice(0, 2).toUpperCase()}</span>
                 <h2>
-                  <Link
-                    to={`/comunidad/${encodeURIComponent(person.id)}${detailSearch ? `?${detailSearch}` : ""}`}
-                  >
-                    {personName(person)}
-                  </Link>
+                  <Link to={`/comunidad/${encodeURIComponent(person.id)}${detailSearch ? `?${detailSearch}` : ""}`}>{personName(person)}</Link>
                 </h2>
                 <p className="muted">{person.pronombres?.join(" / ")}</p>
                 <p>{person.presentacion || "Sin presentación."}</p>
                 <Skills skills={person.habilidades} />
-                <Badge tone={person.aceptaMensajeriaInterna ? "green" : ""}>
-                  {person.aceptaMensajeriaInterna
-                    ? "Acepta mensajes internos"
-                    : "Mensajería no habilitada"}
-                </Badge>
+                <Badge tone={person.aceptaMensajeriaInterna ? "green" : ""}>{person.aceptaMensajeriaInterna ? "Acepta mensajes internos" : "Mensajería no habilitada"}</Badge>
               </article>
             ))}
           </div>
         ) : (
-          <Empty
-            title={
-              people.data?.length || (projectId && profileId)
-                ? "No encontramos coincidencias"
-                : "Todavía no hay personas en la comunidad"
-            }
-          >
-            {query || skill || (projectId && profileId)
-              ? "Probá con otra búsqueda o con un perfil diferente."
-              : "Los perfiles aparecerán cuando haya personas registradas."}
-          </Empty>
+          <Empty title={query.trim() || skill || compatibleMode || people.data?.length ? "No encontramos coincidencias" : "Todavía no hay personas en la comunidad"}>{query.trim() || skill || compatibleMode ? "Probá con otra búsqueda o con un perfil diferente." : "Los perfiles aparecerán cuando haya personas registradas."}</Empty>
         )}
       </Resource>
     </>

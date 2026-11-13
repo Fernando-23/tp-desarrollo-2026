@@ -18,7 +18,7 @@ export const crearPostulacionesColaboradorRoutes = (postulacionService) => {
     const controller = new PostulacionController(postulacionService);
 
     router.post("/", controller.postular);
-    router.get("/", controller.listarAceptadasPorPersona);
+    router.get("/", controller.listarPorPersona);
 
     return router;
 };

@@ -11,8 +11,9 @@ export const crearColaboradorRoutes = (services, autenticar) => {
     const controller = new ColaboradorController(services.colaboradorService);
     // No hay alta suelta: la persona se crea junto con su usuario en POST /api/auth/registro.
     // Perfil público (el DTO no incluye medios de contacto).
-    router.get("/:id", controller.obtenerPorId);
     router.get("/", controller.listarTodos);
+    router.get("/buscador", controller.buscarPorInput);
+    router.get("/:id", controller.obtenerPorId);
     router.patch("/:id", propia, controller.actualizar);
 
     // Los medios de contacto son privados: solo la propia persona los ve y edita.

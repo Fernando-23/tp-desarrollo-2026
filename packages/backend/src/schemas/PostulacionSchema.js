@@ -89,3 +89,9 @@ export const postulacionColectivoResponseSchema = z.discriminatedUnion("estado",
     postulacionAceptadaColectivoResponseSchema,
     postulacionSinDatosColectivoResponseSchema,
 ]);
+
+export const listarPostulacionesPersonaQuerySchema = z
+  .object({
+    estado: z.preprocess(valor => (valor === "" ? undefined : valor), z.enum(Object.values(EstadoPostulacion)).optional()),
+  })
+  .strict();

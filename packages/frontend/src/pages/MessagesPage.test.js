@@ -4,7 +4,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
-import { mensajesService, proyectosService } from "../services/api";
+import { mensajesService, proyectosService as proyectosMock } from "../services/api";
 import MessagesPage from "./MessagesPage";
 
 jest.mock("../hooks/useActor", () => ({ useActor: jest.fn() }));
@@ -86,6 +86,11 @@ test("lista mensajes HTTP del colectivo y conserva búsqueda local y actualizaci
   expect(await screen.findByText(/Para Ana/)).toBeInTheDocument();
   expect(screen.getByText(/Perfil perfil-e/)).toBeInTheDocument();
   expect(screen.getByText(/Para persona persona-/)).toBeInTheDocument();
+  expect(screen.getAllByRole("heading", { name: "Proyecto real" })).toHaveLength(2);
+  expect(screen.getAllByRole("link", { name: "Ver proyecto ↗" })).toHaveLength(2);
+  screen.getAllByRole("link", { name: "Ver proyecto ↗" }).forEach(link => {
+    expect(link).toHaveAttribute("href", "/proyectos/proyecto-real");
+  });
   expect(screen.getAllByRole("article")[0]).toHaveTextContent(
     "Colaboración con React",
   );
@@ -174,6 +179,10 @@ test("fallos de nombres no impiden ver el mensaje y actualizar permite recuperar
   expect(
     screen.getAllByRole("heading", { name: "Proyecto proyecto" }),
   ).toHaveLength(2);
+  expect(screen.getAllByRole("link", { name: "Ver proyecto ↗" })).toHaveLength(2);
+  expect(screen.getAllByRole("link", { name: "Ver proyecto ↗" })[0]).toHaveAttribute(
+    "href", "/proyectos/proyecto-real",
+  );
   axios.request.mockImplementation(defaultRequest);
   userEvent.click(screen.getByRole("button", { name: "Actualizar bandeja" }));
   expect(await screen.findByText(/Para Ana/)).toBeInTheDocument();
@@ -194,15 +203,63 @@ test("al desmontar aborta las lecturas y descarta respuestas tardías", async ()
   expect(screen.queryByRole("article")).toBeNull();
 });
 
-test("el recorrido de recibidos de colaboradora conserva mock", async () => {
-  const actor = { tipo: "colaboradora", id: "persona-mock" };
+test("recibidos consulta HTTP y resuelve proyectos reales aunque se haya eliminado un perfil", async () => {
+  const actor = { tipo: "colaboradora", id: "persona-real" };
   useActor.mockReturnValue({ actor });
-  const mock = jest.spyOn(mensajesService, "listar").mockResolvedValue([]);
-  jest.spyOn(proyectosService, "listar").mockResolvedValue([]);
+  const mockMessages = jest.spyOn(mensajesService, "listar");
+  const mockProjects = jest.spyOn(proyectosMock, "listar");
+  const recibidosPath = `colaboradores/${actor.id}/notificaciones`;
+  messages[1] = {
+    ...messages[1],
+    personaId: actor.id,
+    colectivoId: "otro-colectivo",
+    proyectoId: "otro-proyecto",
+  };
+  axios.request.mockImplementation(({ url }) => {
+    if (url === recibidosPath) return Promise.resolve(response(messages));
+    if (url === "proyectos") return Promise.resolve(response([
+      {
+        id: "proyecto-real",
+        colectivo: "Colectivo de la invitación",
+        titulo: "Proyecto real",
+        perfiles: [{ id: "perfil-real", nombre: "Desarrollo" }],
+      },
+      {
+        id: "otro-proyecto",
+        colectivo: "Otro colectivo",
+        titulo: "Proyecto sin el perfil anterior",
+        perfiles: [],
+      },
+    ]));
+    throw new Error(`Petición inesperada: ${url}`);
+  });
   showPage();
+  expect(await screen.findByText("Colaboración con React")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Proyecto real" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Proyecto sin el perfil anterior" })).toBeInTheDocument();
+  expect(screen.getByText(/De Colectivo de la invitación/)).toBeInTheDocument();
+  expect(screen.getByText(/De Otro colectivo/)).toBeInTheDocument();
+  expect(screen.getByText(/Perfil perfil-e/)).toBeInTheDocument();
+  const links = screen.getAllByRole("link", { name: "Ver proyecto ↗" });
+  expect(links[0]).toHaveAttribute("href", "/proyectos/proyecto-real");
+  expect(links[1]).toHaveAttribute("href", "/proyectos/otro-proyecto");
+  expect(axios.request).toHaveBeenCalledWith(expect.objectContaining({
+    url: recibidosPath,
+    signal: expect.any(AbortSignal),
+  }));
+  expect(axios.request).toHaveBeenCalledWith(expect.objectContaining({
+    url: "proyectos",
+    signal: expect.any(AbortSignal),
+  }));
+  expect(axios.request).toHaveBeenCalledTimes(2);
+  expect(mockMessages).not.toHaveBeenCalled();
+  expect(mockProjects).not.toHaveBeenCalled();
+
+  messages = [];
+  userEvent.click(screen.getByRole("button", { name: "Actualizar bandeja" }));
   expect(
     await screen.findByText(/Acá vas a encontrar las invitaciones/),
   ).toBeInTheDocument();
-  expect(mock).toHaveBeenCalledWith(actor, expect.any(AbortSignal));
-  expect(axios.request).not.toHaveBeenCalled();
+  expect(axios.request.mock.calls.filter(([config]) => config.url === recibidosPath)).toHaveLength(2);
+  expect(axios.request.mock.calls.filter(([config]) => config.url === "proyectos")).toHaveLength(2);
 });
