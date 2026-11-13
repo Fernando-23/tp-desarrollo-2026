@@ -14,12 +14,23 @@ const coincidenciaValida = perfil => {
     (nivel === "TOTAL" ? cantidadCoincidentes === cantidadRequeridas : cantidadCoincidentes < cantidadRequeridas);
 };
 
+const filtrosQuery = filtros => {
+  const params = new URLSearchParams();
+  (filtros.habilidades || []).forEach(codigo => params.append("habilidades", codigo));
+  if (filtros.modalidad) params.set("modalidad", filtros.modalidad);
+  if (filtros.orden) params.set("orden", filtros.orden);
+  if (filtros.abiertos) params.set("abiertos", "1");
+  return params.toString();
+};
+
 export const proyectosService = {
-  compatibles: async (colaboradorId, signal, query = "") => {
+  compatibles: async (colaboradorId, signal, query = "", filtros = {}) => {
     const texto = query.trim();
-    const proyectos = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}`, { signal });
+    const adicionales = filtrosQuery(filtros);
+    const proyectos = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}${adicionales ? `&${adicionales}` : ""}`, { signal });
     if (!Array.isArray(proyectos) || !proyectos.every(p => p && typeof p.id === "string" && typeof p.titulo === "string" && typeof p.descripcion === "string" && ["PUBLICADO", "CERRADO"].includes(p.estado) && Array.isArray(p.perfiles) && p.perfiles.every(perfil => perfil && typeof perfil.id === "string" && Array.isArray(perfil.habilidadesRequeridas) && perfil.habilidadesRequeridas.every(codigo => typeof codigo === "string") && Array.isArray(perfil.postulacionesAceptadas)))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     if (!proyectos.every(p => p.perfiles.every(coincidenciaValida) && p.perfiles.some(perfil => perfil.coincidencia !== null))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
+    if (!proyectos.every(p => p.perfilesCoincidentes === undefined || (Array.isArray(p.perfilesCoincidentes) && p.perfilesCoincidentes.length > 0 && p.perfilesCoincidentes.every(id => typeof id === "string" && p.perfiles.some(perfil => perfil.id === id && perfil.coincidencia))))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     return proyectos;
   },
   crear: async (body) => {
@@ -89,16 +100,18 @@ export const proyectosService = {
       throw new Error("El servidor no devolvió un detalle de proyecto válido.");
     return proyecto;
   },
-  listar: async (signal) => {
-    const proyectos = await request("/proyectos", { signal });
+  listar: async (signal, filtros = {}) => {
+    const parametros = filtrosQuery(filtros);
+    const proyectos = await request(`/proyectos${parametros ? `?${parametros}` : ""}`, { signal });
     if (!Array.isArray(proyectos))
       throw new Error(
         "El servidor no devolvió un listado de proyectos válido.",
       );
     return proyectos;
   },
-  buscar: async (query, signal) => {
-    const proyectos = await request(`/proyectos/buscador?q=${encodeURIComponent(query)}`, { signal });
+  buscar: async (query, signal, filtros = {}) => {
+    const adicionales = filtrosQuery(filtros);
+    const proyectos = await request(`/proyectos/buscador?q=${encodeURIComponent(query)}${adicionales ? `&${adicionales}` : ""}`, { signal });
     if (!Array.isArray(proyectos)) throw new Error("El servidor no devolvió resultados de búsqueda válidos.");
     return proyectos;
   },

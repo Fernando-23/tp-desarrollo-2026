@@ -3,7 +3,7 @@ import { registry } from "../config/swagger.js";
 import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
 import { colaboradorResponseSchema } from "../schemas/ColaboradorSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
-import { busquedaProyectoSchema, busquedaProyectoInputSchema, busquedaProyectosColectivoSchema } from "../schemas/BusquedaProyectoSchema.js";
+import { busquedaProyectoSchema, busquedaProyectoInputSchema, busquedaProyectosColectivoSchema, listadoProyectosSchema } from "../schemas/BusquedaProyectoSchema.js";
 import { postulacionAceptadaResponseSchema } from "../schemas/PostulacionSchema.js";
 const proyectoSchemaDoc = registry.register("Proyecto", proyectoSchema);
 const proyectoActualizacionDoc = registry.register("ProyectoActualizacion", actualizarProyectoSchema);
@@ -35,6 +35,7 @@ const coincidenciaPerfilDoc = registry.register("CoincidenciaPerfil", z.object({
     habilidadesFaltantes: z.array(z.object({ codigo: z.string(), titulo: z.string() })),
 }));
 const proyectoCompatibleRespuestaDoc = registry.register("ProyectoCompatibleRespuesta", proyectoRespuestaDoc.extend({
+    perfilesCoincidentes: z.array(z.string()).optional().openapi({ description: "IDs de perfiles que cumplen habilidades seleccionadas, modalidad y compatibilidad en el mismo perfil. Se incluye cuando se filtra por habilidades o modalidad; perfiles conserva la información completa del proyecto." }),
     perfiles: z.array(proyectoRespuestaDoc.shape.perfiles.element.extend({
         coincidencia: coincidenciaPerfilDoc.nullable().openapi({ description: "Comparación con las habilidades vigentes del colaborador, por código y sin contar duplicados ni opcionales. Null si no coincide ninguna requerida de este perfil." }),
     })),
@@ -103,11 +104,15 @@ registry.registerPath({
     method: "get",
     path: "/api/proyectos",
     summary: "Obtiene el listado de todos los proyectos",
+    description: "Admite habilidades repetidas como parámetros (coincide alguna requerida), modalidad, abiertos=1 y orden=recientes o antiguos. Las condiciones de habilidades y modalidad se aplican al mismo perfil. Al especificar filtros se ordena por fechaAlta, recientes por defecto, con desempate por ID. Abiertos exige proyecto PUBLICADO, búsqueda habilitada y no vencida.",
+    request: { query: listadoProyectosSchema },
     responses: {
         200: {
             description: "Array con todos los proyectos",
             content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
         },
+        400: { description: "Filtros inválidos, modalidad u orden desconocidos." },
+        404: { description: "Habilidad seleccionada inexistente." },
     },
 });
 
@@ -142,7 +147,7 @@ registry.registerPath({
     method: "get",
     path: "/api/proyectos/compatibles",
     summary: "Busca proyectos abiertos con algún perfil compatible con las habilidades de un colaborador",
-    description: "Consulta pública. El colaborador debe poseer al menos una habilidad requerida de algún perfil. Cada perfil informa coincidencia TOTAL si posee todas sus requeridas, PARCIAL si posee algunas, o null si no posee ninguna; incluye cantidades y habilidades faltantes. Las opcionales no condicionan la compatibilidad ni se mezclan requisitos de distintos perfiles. Excluye proyectos CERRADOS, pero no exige busquedaAbierta ni vencimiento vigente: la UI ofrece un filtro de apertura separado. q es opcional y combina compatibilidad AND texto literal sobre título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales. Omitido o vacío conserva todos los compatibles. Sin habilidades devuelve []. Cada proyecto aparece una sola vez e incluye perfiles completos y aceptadas con el mismo anonimato del catálogo; no modifica postulaciones ni filtra por cupos o mensajería.",
+    description: "Consulta pública. El colaborador debe poseer al menos una habilidad requerida de algún perfil. Cada perfil informa coincidencia TOTAL si posee todas sus requeridas, PARCIAL si posee algunas, o null si no posee ninguna; incluye cantidades y habilidades faltantes. Las opcionales no condicionan la compatibilidad ni se mezclan requisitos de distintos perfiles. Excluye proyectos CERRADOS. Admite habilidades seleccionadas y modalidad, que deben coincidir en el mismo perfil compatible. abiertos=1 exige búsqueda habilitada y no vencida; orden=recientes o antiguos ordena por fechaAlta con desempate por ID. q es opcional y combina compatibilidad AND texto literal sobre título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales. Omitido o vacío conserva todos los compatibles. Sin habilidades propias devuelve []. Cada proyecto aparece una sola vez e incluye perfiles completos y aceptadas con el mismo anonimato del catálogo; no modifica postulaciones ni filtra por cupos o mensajería.",
     request: { query: busquedaProyectoSchema },
     responses: {
         200: {
@@ -150,7 +155,7 @@ registry.registerPath({
             content: { "application/json": { schema: z.array(proyectoCompatibleRespuestaDoc) } },
         },
         400: { description: "Falta el colaboradorId, UUID o texto inválido, parámetros repetidos o desconocidos" },
-        404: { description: "Colaborador no encontrado" },
+        404: { description: "Colaborador o habilidad seleccionada no encontrados" },
     },
 });
 
@@ -168,7 +173,7 @@ registry.registerPath({
   method: "get",
   path: "/api/proyectos/buscador",
   summary: "Busca proyectos por título, descripción, colectivo y habilidades de sus perfiles",
-  description: "Consulta pública por coincidencia parcial literal, sin distinguir mayúsculas. Busca por nombre del colectivo y códigos de habilidades requeridas u opcionales, además de título y descripción. Recorta espacios en los extremos; q vacío devuelve una lista vacía. Incluye las mismas participaciones aceptadas y el mismo anonimato del listado general. No filtra por apertura ni modifica las reglas de compatibilidad.",
+  description: "Consulta pública por coincidencia parcial literal, sin distinguir mayúsculas. Busca por nombre del colectivo y códigos de habilidades requeridas u opcionales, además de título y descripción. Recorta espacios en los extremos; q vacío devuelve una lista vacía. Admite los mismos filtros de habilidades, modalidad, abiertos y orden del catálogo, combinados con el texto. Habilidades y modalidad deben coincidir en el mismo perfil. Incluye las mismas participaciones aceptadas y el mismo anonimato del listado general.",
   request: {
     query: busquedaProyectoInputSchema,
   },
@@ -178,5 +183,6 @@ registry.registerPath({
       content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
     },
     400: { description: "Falta q, su tipo no es válido o hay parámetros desconocidos" },
+    404: { description: "Habilidad seleccionada inexistente" },
   },
 });

@@ -27,10 +27,12 @@ function valores(dato, ruta) {
 }
 function compara(valor, condicion) {
     if (condicion instanceof RegExp) return (Array.isArray(valor) ? valor : [valor]).some(v => typeof v === 'string' && condicion.test(v));
-    if (!condicion || typeof condicion !== 'object') return valor === condicion;
+    if (!condicion || typeof condicion !== 'object') return condicion === null ? valor == null : Array.isArray(valor) ? valor.includes(condicion) : valor === condicion;
     if (Object.keys(condicion).some(key => !key.startsWith('$'))) return coincide(valor, condicion);
     return Object.entries(condicion).every(([operador, esperado]) => {
         if (operador === '$ne') return valor !== esperado;
+        if (operador === '$gt') return valor > esperado;
+        if (operador === '$and') return esperado.every(filtro => coincide(valor, filtro));
         if (operador === '$nin') return (Array.isArray(valor) ? valor : [valor]).every(v => !esperado.includes(v));
         if (operador === '$in') return (Array.isArray(valor) ? valor : [valor]).some(v => esperado.includes(v));
         if (operador === '$not') return !compara(valor, esperado);
@@ -39,7 +41,7 @@ function compara(valor, condicion) {
     });
 }
 function coincide(doc, filtro) {
-    return Object.entries(filtro).every(([campo, condicion]) => campo === '$or'
+    return Object.entries(filtro).every(([campo, condicion]) => campo === '$and' ? condicion.every(opcion => coincide(doc, opcion)) : campo === '$or'
         ? condicion.some(opcion => coincide(doc, opcion))
         : valores(doc, campo.split('.')).some(valor => compara(valor, condicion)));
 }
@@ -69,7 +71,18 @@ describe('Proyectos compatibles con texto opcional', () => {
         documentos = new Map();
         model = {
             updateOne: jest.fn(async ({ _id }, { $set }) => documentos.set(_id, copiar({ _id, ...$set }))),
-            find: jest.fn((filtro = {}) => ({ lean: async () => copiar([...documentos.values()].filter(doc => coincide(doc, filtro))) })),
+            find: jest.fn((filtro = {}) => {
+                let orden;
+                const consulta = {
+                    sort: valor => { orden = valor; return consulta; },
+                    lean: async () => {
+                        const encontrados = [...documentos.values()].filter(doc => coincide(doc, filtro));
+                        if (orden) encontrados.sort((a, b) => (a.fechaAlta - b.fechaAlta) * orden.fechaAlta || a._id.localeCompare(b._id));
+                        return copiar(encontrados);
+                    },
+                };
+                return consulta;
+            }),
         };
         const colectivo = new Colectivo({ nombre: 'Red Sur (UTN)', descripcion: 'Comunidad', tipo: new TipoColectivo({ nombre: 'ong' }) });
         const catalogo = new Map([react, node, css].map(h => [h.codigo, h]));
@@ -104,7 +117,7 @@ describe('Proyectos compatibles con texto opcional', () => {
             for (const proyecto of encontrados) for (const perfil of proyecto.perfiles) perfil.postulaciones = perfil.id === total.perfiles[0].id ? [aceptada] : [];
         });
         const colaboradorService = new ColaboradorService({ findById: async id => id === persona.id ? persona : null });
-        const proyectoService = new ProyectoService(proyectos, null, null, colaboradorService, { cargarEnProyectos });
+        const proyectoService = new ProyectoService(proyectos, null, { buscarPorCodigo: async codigo => catalogo.get(codigo) }, colaboradorService, { cargarEnProyectos });
         const app = express();
         app.use('/api', crearRoutes({ proyectoService }, autenticarDePrueba));
         app.use(errorHandler);
@@ -194,5 +207,74 @@ describe('Proyectos compatibles con texto opcional', () => {
         expect(operacion.description).toContain('al menos una habilidad requerida');
         expect(operacion.responses['200'].content['application/json'].schema.items.$ref).toBe('#/components/schemas/ProyectoCompatibleRespuesta');
         expect(doc.components.schemas.CoincidenciaPerfil.properties.nivel.enum).toEqual(['TOTAL', 'PARCIAL']);
+        expect(operacion.parameters.map(p => p.name)).toEqual(expect.arrayContaining(['habilidades', 'modalidad', 'orden', 'abiertos']));
+    });
+
+    test.each([
+        '/api/proyectos?', '/api/proyectos/buscador?q=Mapa&',
+        () => `/api/proyectos/compatibles?colaboradorId=${persona.id}&`,
+    ])('habilidades y modalidad deben coincidir en el mismo perfil (%p)', async ruta => {
+        documentos.get(separados.id).perfiles[0].modalidadesColaboracion = ['CON_INCENTIVO_ECONOMICO'];
+        const respuesta = await consultar(`${typeof ruta === 'function' ? ruta() : ruta}habilidades=react&modalidad=GRATUITA&abiertos=1&orden=recientes`);
+        expect(respuesta.status).toBe(200);
+        expect(respuesta.body.map(p => p.id)).toEqual(expect.arrayContaining([total.id, parcial.id]));
+        expect(respuesta.body.map(p => p.id)).not.toContain(separados.id);
+        expect(model.updateOne).not.toHaveBeenCalled();
+        const aceptadas = respuesta.body.find(p => p.id === total.id).perfiles[0].postulacionesAceptadas;
+        expect(aceptadas[0]).toMatchObject({ id: aceptada.id, personaId: null, esAnonima: true });
+    });
+
+    test('habilidades seleccionadas usan OR sobre requeridas, sin contar las opcionales', async () => {
+        const soloCss = await consultar('/api/proyectos?habilidades=css&abiertos=1');
+        expect(soloCss.status).toBe(200);
+        expect(soloCss.body.map(p => p.id)).not.toContain(total.id);
+        const combinadas = await consultar('/api/proyectos?habilidades=css&habilidades=react&habilidades=react&abiertos=1');
+        expect(combinadas.status).toBe(200);
+        expect(combinadas.body.map(p => p.id)).toContain(total.id);
+        expect(combinadas.body).toHaveLength(new Set(combinadas.body.map(p => p.id)).size);
+    });
+
+    test('compatibilidad y filtros manuales seleccionan perfiles para las tarjetas sin cambiar su evaluación', async () => {
+        persona.habilidades = [react, css];
+        documentos.get(separados.id).perfiles[0].modalidadesColaboracion = ['CON_INCENTIVO_ECONOMICO'];
+        const ruta = `/api/proyectos/compatibles?colaboradorId=${persona.id}&q=perfiles%20separados&habilidades=react&modalidad=CON_INCENTIVO_ECONOMICO`;
+        const resultado = await consultar(ruta);
+        expect(resultado.status).toBe(200);
+        expect(resultado.body).toHaveLength(1);
+        expect(resultado.body[0].perfilesCoincidentes).toEqual([separados.perfiles[0].id]);
+        expect(resultado.body[0].perfiles.map(p => p.coincidencia.nivel)).toEqual(['PARCIAL', 'TOTAL']);
+        // React está en un perfil y CSS en otro: no deben combinarse entre ellos.
+        persona.habilidades = [react];
+        const cruzadas = await consultar(`/api/proyectos/compatibles?colaboradorId=${persona.id}&q=perfiles%20separados&habilidades=css`);
+        expect(cruzadas).toEqual({ status: 200, body: [] });
+    });
+
+    test.each(['recientes', 'antiguos'])('ordena por fecha y desempata por ID (%s)', async orden => {
+        [...documentos.values()].forEach((doc, index) => { doc.fechaAlta = new Date(2026, 0, Math.floor(index / 2) + 1); });
+        const respuesta = await consultar(`/api/proyectos?orden=${orden}`);
+        expect(respuesta.status).toBe(200);
+        const esperadas = [...documentos.values()].sort((a, b) => (a.fechaAlta - b.fechaAlta) * (orden === 'recientes' ? -1 : 1) || a._id.localeCompare(b._id));
+        expect(respuesta.body.map(p => p.id)).toEqual(esperadas.map(p => p._id));
+    });
+
+    test('apertura admite documentos antiguos y excluye búsquedas vencidas, deshabilitadas y proyectos cerrados', async () => {
+        delete documentos.get(total.id).busquedaAbierta;
+        delete documentos.get(total.id).busquedaAbiertaHasta;
+        const respuesta = await consultar(`/api/proyectos/compatibles?colaboradorId=${persona.id}&abiertos=1`);
+        expect(respuesta.status).toBe(200);
+        expect(respuesta.body.map(p => p.id).sort()).toEqual([total.id, parcial.id, varios.id, separados.id].sort());
+    });
+
+    test.each(['modalidad=INVALIDA', 'modalidad=GRATUITA&modalidad=GRATUITA', 'orden=otro', 'orden=recientes&orden=antiguos', 'habilidades=', 'habilidades[valor]=react', 'abiertos=true', 'abiertos=1&abiertos=0'])('rechaza filtros inválidos %s', async query => {
+        for (const ruta of ['/api/proyectos?', '/api/proyectos/buscador?q=Mapa&', `/api/proyectos/compatibles?colaboradorId=${persona.id}&`]) {
+            expect((await consultar(ruta + query)).status).toBe(400);
+        }
+        expect(model.find).not.toHaveBeenCalled();
+    });
+
+    test('informa habilidad inexistente y devuelve vacío para combinaciones válidas sin resultados', async () => {
+        expect((await consultar('/api/proyectos?habilidades=inexistente')).status).toBe(404);
+        expect(model.find).not.toHaveBeenCalled();
+        expect(await consultar('/api/proyectos?modalidad=CON_POSIBILIDAD_CONTRATACION&abiertos=1')).toEqual({ status: 200, body: [] });
     });
 });

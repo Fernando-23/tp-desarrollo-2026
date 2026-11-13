@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo } from "react";
 import PropTypes from "prop-types";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
@@ -17,6 +17,7 @@ import {
   isSearchOpen,
 } from "../components/UI";
 import { useDebouncedValue } from "../hooks/useDebounce";
+import ProjectFilters, { emptyProjectFilters } from "../components/ProjectFilters";
 
 export function ProjectCard({ project, index = 0, returnTo, showCompatibility = false }) {
   const skills = [
@@ -40,7 +41,7 @@ export function ProjectCard({ project, index = 0, returnTo, showCompatibility = 
         </h2>
         <p className="clamp">{project.descripcion}</p>
         <Skills skills={skills.slice(0, 4)} />
-        {showCompatibility && project.perfiles.filter(perfil => perfil.coincidencia).map(perfil => (
+        {showCompatibility && project.perfiles.filter(perfil => perfil.coincidencia && (!project.perfilesCoincidentes || project.perfilesCoincidentes.includes(perfil.id))).map(perfil => (
           <div className="optional-skills" key={perfil.id}>
             <strong>{perfil.nombre}</strong>{" "}
             <Badge tone={perfil.coincidencia.nivel === "TOTAL" ? "green" : "amber"}>
@@ -83,10 +84,17 @@ export default function ProjectsPage({ ownOnly = false }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const query = params.get("q") || "";
-  const debouncedQuery = useDebouncedValue(query, 400);
+  const ownQuery = useDebouncedValue(ownOnly ? query : "", 400);
+  const search = params.toString();
+  const applied = useMemo(() => {
+    const current = new URLSearchParams(search);
+    return { ...emptyProjectFilters, q: current.get("q") || "", habilidades: [...new Set(current.getAll("habilidades"))].sort(), modalidad: current.get("modalidad") || "", orden: current.get("orden") || "recientes", abiertos: current.get("abiertos") === "1", compatibles: !!isCollaborator && current.get("compatibles") === "1" };
+  }, [search, isCollaborator]);
+  const debouncedQuery = ownOnly ? ownQuery : query;
+  const filtros = useMemo(() => ownOnly ? null : ({ habilidades: applied.habilidades, modalidad: applied.modalidad, orden: applied.orden, abiertos: applied.abiertos }), [ownOnly, applied]);
   const onlyOpen = params.get("abiertos") === "1";
   const compatibleId = !ownOnly && actor?.tipo === "colaboradora" && params.get("compatibles") === "1" ? actor.id : null;
-  const scope = JSON.stringify([ownOnly, colectivoId, compatibleId, debouncedQuery]);
+  const scope = JSON.stringify([ownOnly, colectivoId, compatibleId, debouncedQuery, ownOnly ? null : filtros]);
   const projects = useResource(
     useCallback(
       async signal => {
@@ -96,11 +104,11 @@ export default function ProjectsPage({ ownOnly = false }) {
           const person = await colaboradoresService.obtener(compatibleId, signal);
           if (signal.aborted) throw new DOMException("La consulta ya no está activa.", "AbortError");
           if (!person.habilidades.length) return { items: [], sinHabilidades: true, scope };
-          items = await proyectosService.compatibles(compatibleId, signal, debouncedQuery);
-        } else items = debouncedQuery.trim() ? await proyectosService.buscar(debouncedQuery, signal) : await proyectosService.listar(signal);
+          items = await proyectosService.compatibles(compatibleId, signal, debouncedQuery, filtros);
+        } else items = debouncedQuery.trim() ? await proyectosService.buscar(debouncedQuery, signal, filtros) : await proyectosService.listar(signal, filtros);
         return { items, sinHabilidades: false, scope };
       },
-      [ownOnly, colectivoId, compatibleId, debouncedQuery, scope],
+      [ownOnly, colectivoId, compatibleId, debouncedQuery, filtros, scope],
     ),
   );
   const resource = projects.data && projects.data.scope !== scope ? { ...projects, data: null, loading: true } : projects;
@@ -120,6 +128,19 @@ export default function ProjectsPage({ ownOnly = false }) {
 
   const handleField = e => {
     changeURL("q", e.target.value);
+  };
+
+  const searchProjects = next => {
+    const updated = new URLSearchParams(params);
+    ["q", "habilidades", "modalidad", "orden", "abiertos", "compatibles"].forEach(key => updated.delete(key));
+    if (next.q) updated.set("q", next.q);
+    next.habilidades.forEach(codigo => updated.append("habilidades", codigo));
+    if (next.modalidad) updated.set("modalidad", next.modalidad);
+    updated.set("orden", next.orden);
+    if (next.abiertos) updated.set("abiertos", "1");
+    if (next.compatibles && isCollaborator) updated.set("compatibles", "1");
+    if (updated.toString() === search) projects.reload();
+    else setParams(updated);
   };
 
   return (
@@ -171,7 +192,7 @@ export default function ProjectsPage({ ownOnly = false }) {
             <h2 id="projects-title">{ownOnly ? "Tus proyectos publicados" : "Proyectos que nos mueven"}</h2>
           </div>
         </div>
-        <div className="filters">
+        {ownOnly ? <div className="filters">
           <Field label="Buscar proyectos" placeholder="Nombre, causa o habilidad…" type="search" value={query} onChange={handleField} />
           <Check label="Con búsqueda abierta" checked={onlyOpen} onChange={e => changeURL("abiertos", e.target.checked ? "1" : "")} />
           {!ownOnly && actor?.tipo === "colaboradora" && <Check label="Compatibles conmigo" checked={!!compatibleId} onChange={e => changeURL("compatibles", e.target.checked ? "1" : "")} />}
@@ -180,7 +201,7 @@ export default function ProjectsPage({ ownOnly = false }) {
             ["q", "abiertos", "compatibles"].forEach(key => next.delete(key));
             return next;
           }, { replace: true })}>Limpiar filtros</button>}
-        </div>
+        </div> : <ProjectFilters key={actor?.id || "publico"} applied={applied} onSearch={searchProjects} isCollaborator={isCollaborator} loading={resource.loading} />}
         {compatibleId && <Notice>Estos proyectos tienen al menos un perfil con habilidades requeridas que coinciden con las tuyas. Combiná con “Con búsqueda abierta” para ver los que reciben postulaciones.</Notice>}
         <Resource resource={resource}>
           <p className="result-count" aria-live="polite">
@@ -203,7 +224,7 @@ export default function ProjectsPage({ ownOnly = false }) {
                 ) : undefined
               }
             >
-              {resource.data?.sinHabilidades ? "Tu perfil todavía no tiene habilidades cargadas. Podés agregarlas en Mi perfil o desactivar este filtro para explorar todos los proyectos." : query || onlyOpen || compatibleId ? "No hay coincidencias. Probá ajustar los filtros." : ownOnly ? "Publicá una idea e invitá a la comunidad a construirla." : "Todavía no hay proyectos publicados para explorar."}
+              {resource.data?.sinHabilidades ? "Tu perfil todavía no tiene habilidades cargadas. Podés agregarlas en Mi perfil o desactivar este filtro y presionar Buscar para explorar todos los proyectos." : query || onlyOpen || compatibleId || applied.habilidades.length || applied.modalidad ? "No hay coincidencias. Probá ajustar los filtros." : ownOnly ? "Publicá una idea e invitá a la comunidad a construirla." : "Todavía no hay proyectos publicados para explorar."}
             </Empty>
           )}
         </Resource>

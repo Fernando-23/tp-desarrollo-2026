@@ -27,7 +27,7 @@ test("abre el catálogo público desde la raíz y conserva la navegación", asyn
       "/comunidad",
     );
     expect(axios.request).toHaveBeenCalledWith(
-      expect.objectContaining({ url: "proyectos", signal: expect.anything() }),
+      expect.objectContaining({ url: "proyectos?orden=recientes", signal: expect.anything() }),
     );
   } finally {
     scroll.mockRestore();

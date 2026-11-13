@@ -1,8 +1,9 @@
 import { ProyectoDTO } from "./ProyectoDTO.js";
 
 export class ProyectoCompatibleDTO extends ProyectoDTO {
-    constructor(proyecto, coincidencias) {
+    constructor(proyecto, coincidencias, perfilesCoincidentes) {
         super(proyecto);
+        if (perfilesCoincidentes) this.perfilesCoincidentes = perfilesCoincidentes;
         const porPerfil = new Map(coincidencias.map(({ perfilId, coincidencia }) => [perfilId, coincidencia]));
         this.perfiles = this.perfiles.map(perfil => {
             const coincidencia = porPerfil.get(perfil.id);

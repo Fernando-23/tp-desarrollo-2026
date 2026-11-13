@@ -21,6 +21,6 @@ export class ProyectoMapper {
     }
 
     static toCompatiblesDtoList(resultados) {
-        return resultados.map(({ proyecto, coincidencias }) => new ProyectoCompatibleDTO(proyecto, coincidencias));
+        return resultados.map(({ proyecto, coincidencias, perfilesCoincidentes }) => new ProyectoCompatibleDTO(proyecto, coincidencias, perfilesCoincidentes));
     }
 }

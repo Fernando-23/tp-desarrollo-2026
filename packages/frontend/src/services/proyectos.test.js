@@ -54,3 +54,20 @@ test.each([
   axios.request.mockResolvedValue({ status: 200, data: [{ ...project, perfiles: [{ ...project.perfiles[0], coincidencia }] }] });
   await expect(proyectosService.compatibles("persona")).rejects.toThrow(/formato válido/);
 });
+
+test.each(["listar", "buscar", "compatibles"])("%s envía todos los filtros y conserva la cancelación", async metodo => {
+  const signal = new AbortController().signal;
+  const filtros = { habilidades: ["react", "node.js"], modalidad: "GRATUITA", orden: "antiguos", abiertos: true };
+  axios.request.mockResolvedValue({ status: 200, data: [project] });
+  if (metodo === "listar") await proyectosService.listar(signal, filtros);
+  if (metodo === "buscar") await proyectosService.buscar("Mapa solidario", signal, filtros);
+  if (metodo === "compatibles") await proyectosService.compatibles("persona", signal, "Mapa solidario", filtros);
+  const { url, signal: recibido } = axios.request.mock.calls[0][0];
+  const params = new URLSearchParams(url.split("?")[1]);
+  expect(params.getAll("habilidades")).toEqual(["react", "node.js"]);
+  expect(params.get("modalidad")).toBe("GRATUITA");
+  expect(params.get("orden")).toBe("antiguos");
+  expect(params.get("abiertos")).toBe("1");
+  if (metodo !== "listar") expect(params.get("q")).toBe("Mapa solidario");
+  expect(recibido).toBe(signal);
+});

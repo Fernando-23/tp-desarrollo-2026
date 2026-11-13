@@ -19,6 +19,7 @@ import { proyectosService } from "../services/proyectos";
 import ProjectsPage from "./ProjectsPage";
 import ProjectDetailPage from "./ProjectDetailPage";
 import ApplicationsPage from "./ApplicationsPage";
+import { habilidadesService } from "../services/habilidades";
 
 jest.mock("axios", () => ({
   create: jest.fn().mockReturnThis(),
@@ -98,6 +99,7 @@ const showPage = (entry = "/proyectos/proyecto-real") =>
   );
 
 beforeEach(() => {
+  jest.spyOn(habilidadesService, "listar").mockResolvedValue([]);
   useActor.mockReturnValue({
     actor: null,
     isOrganization: false,
@@ -199,8 +201,10 @@ test("conserva texto, compatibilidad y apertura al visitar detalle, avance y vol
     url === "colaboradores/persona-real" ? { id: "persona-real", habilidades: [{ codigo: "react", titulo: "React" }], aceptaMensajeriaInterna: false }
       : url.startsWith("proyectos/compatibles") ? [compatible] : project(),
   )));
-  const entry = "/proyectos?q=Mapa&compatibles=1&abiertos=1";
+  const entry = "/proyectos?q=Mapa&compatibles=1&abiertos=1&habilidades=react&modalidad=GRATUITA&orden=antiguos";
   showPage(entry);
+  await screen.findByText("1 proyectos para explorar");
+  userEvent.type(screen.getByRole("searchbox"), " sin aplicar");
   userEvent.click(await screen.findByRole("link", { name: "Mapa solidario" }));
   await screen.findByRole("heading", { name: "Mapa solidario", level: 1 });
   userEvent.click(screen.getByRole("link", { name: "Avance y resultados" }));
@@ -212,8 +216,10 @@ test("conserva texto, compatibilidad y apertura al visitar detalle, avance y vol
   expect(screen.getByRole("searchbox")).toHaveValue("Mapa");
   expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).toBeChecked();
+  expect(screen.getByRole("combobox", { name: "Modalidad" })).toHaveValue("GRATUITA");
+  expect(screen.getByRole("combobox", { name: "Ordenar por" })).toHaveValue("antiguos");
   expect(screen.getByText("Coincidencia TOTAL")).toBeInTheDocument();
-  expect(axios.request.mock.calls.filter(([config]) => config.url === "proyectos")).toHaveLength(0);
+  expect(axios.request.mock.calls.filter(([config]) => config.url === "proyectos?orden=recientes")).toHaveLength(0);
 });
 
 test.each([false, true])("envía una postulación con anonimato %s y permite verla PENDIENTE en Mis postulaciones", async anonymous => {
@@ -225,7 +231,7 @@ test.each([false, true])("envía una postulación con anonimato %s y permite ver
       applications.push(created);
       return Promise.resolve({ status: 201, data: created });
     }
-    return Promise.resolve(response(url.endsWith("/postulaciones") ? applications : url === "proyectos" ? [project()] : project()));
+    return Promise.resolve(response(url.endsWith("/postulaciones") ? applications : url === "proyectos?orden=recientes" ? [project()] : project()));
   });
   showPage();
   userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
@@ -341,7 +347,7 @@ test.each(["/proyectos", "/mis-proyectos"])(
     axios.request.mockImplementation(({ url }) =>
       Promise.resolve(
         response(
-          url === "proyectos" || url === "colectivos/colectivo-real/proyectos"
+          url === "proyectos?orden=recientes" || url === "colectivos/colectivo-real/proyectos"
             ? [project()]
             : project(),
         ),
@@ -527,7 +533,7 @@ test("el servicio de actualización codifica el ID y no envía la identidad en h
 
 test("navega desde el catálogo real al detalle, avance y vuelta sin inventar datos", async () => {
   axios.request.mockImplementation(({ url }) =>
-    Promise.resolve(response(url === "proyectos" ? [project()] : project())),
+    Promise.resolve(response(url === "proyectos?orden=recientes" ? [project()] : project())),
   );
   showPage("/proyectos");
   userEvent.click(await screen.findByRole("link", { name: "Mapa solidario" }));
