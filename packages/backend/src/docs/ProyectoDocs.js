@@ -130,13 +130,14 @@ registry.registerPath({
     method: "get",
     path: "/api/proyectos/compatibles",
     summary: "Busca proyectos abiertos con algún perfil compatible con las habilidades de un colaborador",
+    description: "Consulta pública. El colaborador debe poseer todas las habilidades requeridas de al menos un mismo perfil; las opcionales no condicionan la compatibilidad. Excluye proyectos CERRADOS, pero no exige busquedaAbierta ni vencimiento vigente: la UI ofrece un filtro de apertura separado. q es opcional y combina compatibilidad AND texto literal sobre título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales. Omitido o vacío conserva todos los compatibles. Sin habilidades devuelve []. Incluye perfiles completos y aceptadas con el mismo anonimato del catálogo; no modifica postulaciones ni filtra por cupos o mensajería.",
     request: { query: busquedaProyectoSchema },
     responses: {
         200: {
             description: "Proyectos compatibles",
             content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
         },
-        400: { description: "Falta el colaboradorId o es inválido" },
+        400: { description: "Falta el colaboradorId, UUID o texto inválido, parámetros repetidos o desconocidos" },
         404: { description: "Colaborador no encontrado" },
     },
 });

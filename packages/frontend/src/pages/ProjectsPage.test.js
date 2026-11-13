@@ -468,13 +468,16 @@ test("cambiar de colectivo cancela la consulta y descarta la respuesta anterior 
   expect(screen.queryByRole("link", { name: "Mapa solidario" })).toBeNull();
 });
 
-test("el filtro compatible pendiente no cambia el catálogo real por datos mock", async () => {
+test("el filtro compatible consulta al backend con el actor activo y no utiliza datos mock", async () => {
   useActor.mockReturnValue({
     actor: { id: "persona-mock", tipo: "colaboradora" },
     isOrganization: false,
     isCollaborator: true,
     canManageProject: () => false,
   });
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(url === "colaboradores/persona-mock"
+    ? { id: "persona-mock", habilidades: [{ codigo: "react", titulo: "React" }], aceptaMensajeriaInterna: false }
+    : [project("proyecto-real")])));
   const mock = jest.spyOn(proyectosMock, "compatibles");
   showPage({}, "/proyectos?compatibles=1");
   expect(
@@ -482,11 +485,111 @@ test("el filtro compatible pendiente no cambia el catálogo real por datos mock"
   ).toBeInTheDocument();
   expect(
     screen.getByRole("checkbox", { name: "Compatibles conmigo" }),
-  ).toBeDisabled();
-  expect(
-    screen.getByText(
-      /La búsqueda de proyectos compatibles estará disponible próximamente/,
-    ),
-  ).toBeInTheDocument();
+  ).toBeChecked();
+  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-mock" }));
+  expect(screen.queryByText(/estará disponible próximamente/)).toBeNull();
   expect(mock).not.toHaveBeenCalled();
+});
+
+const seleccionarPersona = (id = "persona-real") => useActor.mockReturnValue({
+  actor: { id, tipo: "colaboradora" }, isCollaborator: true, isOrganization: false, canManageProject: () => false,
+});
+const person = (id = "persona-real", habilidades = [{ codigo: "react", titulo: "React" }]) => ({ id, habilidades, aceptaMensajeriaInterna: false });
+
+test("combina texto, compatibilidad y apertura; desactivar compatibilidad conserva los otros filtros", async () => {
+  seleccionarPersona();
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(url.startsWith("colaboradores/") ? person() : [
+    project("abierto"), project("cerrado-busqueda", { titulo: "Búsqueda deshabilitada", busquedaAbierta: false }),
+  ])));
+  showPage();
+  await screen.findByText("2 proyectos para explorar");
+  userEvent.type(screen.getByRole("searchbox"), "Mapa");
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/buscador?q=Mapa" })));
+  userEvent.click(screen.getByRole("checkbox", { name: "Compatibles conmigo" }));
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-real&q=Mapa" })));
+  await screen.findByText("2 proyectos para explorar");
+  const count = axios.request.mock.calls.length;
+  userEvent.click(screen.getByRole("checkbox", { name: "Con búsqueda abierta" }));
+  expect(screen.getByText("1 proyectos para explorar")).toBeInTheDocument();
+  expect(axios.request).toHaveBeenCalledTimes(count);
+  userEvent.click(screen.getByRole("checkbox", { name: "Compatibles conmigo" }));
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/buscador?q=Mapa" })));
+  expect(await screen.findByText("1 proyectos para explorar")).toBeInTheDocument();
+  expect(screen.getByRole("searchbox")).toHaveValue("Mapa");
+  expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).toBeChecked();
+  userEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+  expect(await screen.findByText("2 proyectos para explorar")).toBeInTheDocument();
+  expect(screen.getByRole("searchbox")).toHaveValue("");
+  expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).not.toBeChecked();
+});
+
+test("restaura los filtros de la URL y permite quitar el texto sin desactivar compatibilidad", async () => {
+  seleccionarPersona();
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(url.startsWith("colaboradores/") ? person() : [project("real")])));
+  showPage({}, "/proyectos?q=Mapa&compatibles=1&abiertos=1");
+  await screen.findByText("1 proyectos para explorar");
+  expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).toBeChecked();
+  userEvent.clear(screen.getByRole("searchbox"));
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-real" })));
+  expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).toBeChecked();
+});
+
+test("sin habilidades explica el motivo y no consulta compatibles ni muestra el catálogo como resultado", async () => {
+  seleccionarPersona();
+  axios.request.mockResolvedValue(response(person("persona-real", [])));
+  showPage({}, "/proyectos?compatibles=1");
+  expect(await screen.findByRole("link", { name: "Editar mis habilidades" })).toHaveAttribute("href", "/mi-perfil");
+  expect(screen.getByText("0 proyectos para explorar")).toBeInTheDocument();
+  expect(axios.request).toHaveBeenCalledTimes(1);
+  expect(axios.request.mock.calls[0][0].url).toBe("colaboradores/persona-real");
+});
+
+test.each(["perfil", "compatibles"])("un fallo de %s reintenta la misma búsqueda sin recurrir al catálogo", async fallo => {
+  seleccionarPersona();
+  let fail = true;
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(
+    fail && (fallo === "perfil" ? url.startsWith("colaboradores/") : url.startsWith("proyectos/compatibles"))
+      ? { message: "Consulta no disponible" } : url.startsWith("colaboradores/") ? person() : [project("real")],
+    fail && (fallo === "perfil" ? url.startsWith("colaboradores/") : url.startsWith("proyectos/compatibles")) ? 503 : 200,
+  )));
+  showPage({}, "/proyectos?q=Mapa&compatibles=1");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Consulta no disponible");
+  expect(screen.queryByRole("article")).toBeNull();
+  fail = false;
+  userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+  expect(await screen.findByText("1 proyectos para explorar")).toBeInTheDocument();
+  expect(axios.request.mock.calls.map(([config]) => config.url)).not.toContain("proyectos");
+  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-real&q=Mapa" }));
+});
+
+test.each([null, "colectivo"])("sin colaboradora activa ignora compatibles de la URL (actor %p)", async tipo => {
+  useActor.mockReturnValue({ actor: tipo ? { id: "colectivo", tipo } : null, canManageProject: () => false });
+  showPage({}, "/proyectos?compatibles=1");
+  expect(await screen.findByText("1 proyectos para explorar")).toBeInTheDocument();
+  expect(screen.queryByRole("checkbox", { name: "Compatibles conmigo" })).toBeNull();
+  expect(axios.request).toHaveBeenCalledTimes(1);
+  expect(axios.request.mock.calls[0][0].url).toBe("proyectos");
+});
+
+test("cambiar de colaboradora cancela compatibles y descarta la respuesta de la anterior", async () => {
+  seleccionarPersona();
+  let resolve, oldSignal;
+  axios.request.mockImplementation(({ url, signal }) => {
+    if (url.startsWith("colaboradores/")) return Promise.resolve(response(person(url.split("/")[1])));
+    if (url.endsWith("colaboradorId=persona-real")) {
+      oldSignal = signal;
+      return new Promise(done => { resolve = done; });
+    }
+    return Promise.resolve(response([project("nuevo", { titulo: "Proyecto del actor vigente" })]));
+  });
+  const view = showPage({}, "/proyectos?compatibles=1");
+  await waitFor(() => expect(oldSignal).toBeDefined());
+  seleccionarPersona("otra-persona");
+  view.rerender(<MemoryRouter initialEntries={["/proyectos?compatibles=1"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ProjectsPage /></MemoryRouter>);
+  expect(await screen.findByRole("link", { name: "Proyecto del actor vigente" })).toBeInTheDocument();
+  expect(oldSignal.aborted).toBe(true);
+  await act(async () => resolve(response([project("viejo", { titulo: "Resultado de otra persona" })])));
+  expect(screen.queryByText("Resultado de otra persona")).toBeNull();
 });

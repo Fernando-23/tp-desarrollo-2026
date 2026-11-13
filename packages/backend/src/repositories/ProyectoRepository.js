@@ -49,13 +49,23 @@ export class ProyectoRepository {
         const texto = String(query ?? "").trim();
         if (!texto) return [];
 
+        const filtroTexto = await this._filtroTexto(texto);
+        const docs = await this.model.find({
+            ...(colectivoId ? { colectivoId } : {}),
+            ...filtroTexto,
+        }).lean();
+
+        return Promise.all(docs.map(doc => this._aDominio(doc)));
+    }
+
+    async _filtroTexto(query) {
+        const texto = String(query ?? "").trim();
+        if (!texto) return {};
         const escapado = texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const regex = new RegExp(escapado, "i");
         const colectivos = await this.colectivoRepository.findIdsByNombre(regex);
 
-        const docs = await this.model
-          .find({
-            ...(colectivoId ? { colectivoId } : {}),
+        return {
             $or: [
               { titulo: regex },
               { descripcion: regex },
@@ -63,10 +73,7 @@ export class ProyectoRepository {
               { "perfiles.habilidadesRequeridas": regex },
               { "perfiles.habilidadesOpcionales": regex },
             ],
-          })
-          .lean();
-
-        return Promise.all(docs.map(doc => this._aDominio(doc)));
+        };
     }
 
 
@@ -169,8 +176,11 @@ export class ProyectoRepository {
         }));
     }
 
-    async findAbiertosParaHabilidades(codigos) {
+    async findAbiertosParaHabilidades(codigos, { q } = {}) {
+        if (codigos.length === 0) return [];
+        const filtroTexto = await this._filtroTexto(q);
         const docs = await this.model.find({
+            ...filtroTexto,
             estado: { $ne: EstadoProyecto.CERRADO },
             perfiles: {
                 $elemMatch: {

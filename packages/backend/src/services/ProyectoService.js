@@ -89,13 +89,13 @@ export class ProyectoService {
         }));
     }
 
-    async buscarPorHabilidadesDeColaborador(colaboradorId) {
+    async buscarPorHabilidadesDeColaborador(colaboradorId, { q } = {}) {
         const colaborador = await this.colaboradorService.obtenerColaboradorPorId(colaboradorId);
         if (!colaborador) throw new ColaboradorNotFoundError(colaboradorId);
 
         const codigos = colaborador.habilidades.map(h => h.codigo);
 
-        const proyectos = await this.proyectoRepository.findAbiertosParaHabilidades(codigos);
+        const proyectos = await this.proyectoRepository.findAbiertosParaHabilidades(codigos, { q });
         await this.postulacionRepository.cargarEnProyectos(proyectos);
         return proyectos;
     }

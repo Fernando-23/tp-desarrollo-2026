@@ -317,8 +317,15 @@ describe('ProyectoService', () => {
 
             // ------------- assert
             expect(mockColaboradorService.obtenerColaboradorPorId).toHaveBeenCalledWith('colab-1');
-            expect(mockProyectoRepo.findAbiertosParaHabilidades).toHaveBeenCalledWith(['react', 'javascript']);
+            expect(mockProyectoRepo.findAbiertosParaHabilidades).toHaveBeenCalledWith(['react', 'javascript'], { q: undefined });
             expect(resultado).toEqual(proyectosCompatibles);
+        });
+
+        test('combina el texto con las habilidades vigentes del colaborador', async () => {
+            mockColaboradorService.obtenerColaboradorPorId.mockResolvedValue({ habilidades: [{ codigo: 'react' }] });
+            mockProyectoRepo.findAbiertosParaHabilidades.mockResolvedValue([]);
+            expect(await proyectoService.buscarPorHabilidadesDeColaborador('colab-1', { q: 'Mapa' })).toEqual([]);
+            expect(mockProyectoRepo.findAbiertosParaHabilidades).toHaveBeenCalledWith(['react'], { q: 'Mapa' });
         });
 
         test('Se lanza NotFoundError si el colaborador no existe', async () => {

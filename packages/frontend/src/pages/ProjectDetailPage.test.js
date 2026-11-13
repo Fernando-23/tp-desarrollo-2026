@@ -189,6 +189,28 @@ const pendiente = (anonymous = false) => ({
   fechaRevision: null, fechaBaja: null, origenBaja: null,
 });
 
+test("conserva texto, compatibilidad y apertura al visitar detalle, avance y volver", async () => {
+  seleccionarActor("colaboradora", "persona-real");
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(
+    url === "colaboradores/persona-real" ? { id: "persona-real", habilidades: [{ codigo: "react", titulo: "React" }], aceptaMensajeriaInterna: false }
+      : url.startsWith("proyectos/compatibles") ? [project()] : project(),
+  )));
+  const entry = "/proyectos?q=Mapa&compatibles=1&abiertos=1";
+  showPage(entry);
+  userEvent.click(await screen.findByRole("link", { name: "Mapa solidario" }));
+  await screen.findByRole("heading", { name: "Mapa solidario", level: 1 });
+  userEvent.click(screen.getByRole("link", { name: "Avance y resultados" }));
+  await screen.findByText("40% completado");
+  const back = screen.getByRole("link", { name: "← Explorar proyectos" });
+  expect(back).toHaveAttribute("href", entry);
+  userEvent.click(back);
+  await screen.findByText("1 proyectos para explorar");
+  expect(screen.getByRole("searchbox")).toHaveValue("Mapa");
+  expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).toBeChecked();
+  expect(axios.request.mock.calls.filter(([config]) => config.url === "proyectos")).toHaveLength(0);
+});
+
 test.each([false, true])("envía una postulación con anonimato %s y permite verla PENDIENTE en Mis postulaciones", async anonymous => {
   seleccionarActor("colaboradora", "persona-real");
   const applications = [];

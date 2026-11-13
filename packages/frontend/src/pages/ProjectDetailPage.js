@@ -73,6 +73,8 @@ export default function ProjectDetailPage() {
   const [editing, setEditing] = useState(null);
   const [savedProjectId, setSavedProjectId] = useState(null);
   const location = useLocation();
+  const requestedReturn = location.state?.returnTo;
+  const returnTo = typeof requestedReturn === "string" && /^\/(proyectos|mis-proyectos)(\?|$)/.test(requestedReturn) ? requestedReturn : "/proyectos";
   const advance = location.pathname.endsWith("/avance");
   const resource = useResource(
     useCallback((signal) => proyectosService.obtener(id, signal), [id]),
@@ -80,8 +82,8 @@ export default function ProjectDetailPage() {
   const project = resource.data;
   return (
     <>
-      <Link to="/proyectos" className="back-link">
-        ← Explorar proyectos
+      <Link to={returnTo} className="back-link">
+        {returnTo.startsWith("/mis-proyectos") ? "← Mis proyectos" : "← Explorar proyectos"}
       </Link>
       {savedProjectId === id && (
         <Notice kind="success">Proyecto actualizado.</Notice>
@@ -108,12 +110,14 @@ export default function ProjectDetailPage() {
               <Link
                 aria-current={!advance ? "page" : undefined}
                 to={`/proyectos/${id}`}
+                state={{ returnTo }}
               >
                 Sobre el proyecto
               </Link>
               <Link
                 aria-current={advance ? "page" : undefined}
                 to={`/proyectos/${id}/avance`}
+                state={{ returnTo }}
               >
                 Avance y resultados
               </Link>

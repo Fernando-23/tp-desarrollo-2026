@@ -61,7 +61,7 @@ export class ProyectoController {
         if (!validacion.success) 
             throw new ValidationError(validacion.error.issues);
 
-        const proyectos = await this.proyectoService.buscarPorHabilidadesDeColaborador(validacion.data.colaboradorId);
+        const proyectos = await this.proyectoService.buscarPorHabilidadesDeColaborador(validacion.data.colaboradorId, { q: validacion.data.q });
         res.status(200).json(ProyectoMapper.toDtoList(proyectos));
     };
 

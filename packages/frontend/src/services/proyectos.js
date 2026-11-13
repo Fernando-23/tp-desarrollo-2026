@@ -2,6 +2,12 @@ import { request } from "./http";
 import { validarPersonas } from "./colaboradores";
 
 export const proyectosService = {
+  compatibles: async (colaboradorId, signal, query = "") => {
+    const texto = query.trim();
+    const proyectos = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}`, { signal });
+    if (!Array.isArray(proyectos) || !proyectos.every(p => p && typeof p.id === "string" && typeof p.titulo === "string" && typeof p.descripcion === "string" && ["PUBLICADO", "CERRADO"].includes(p.estado) && Array.isArray(p.perfiles) && p.perfiles.every(perfil => perfil && typeof perfil.id === "string" && Array.isArray(perfil.habilidadesRequeridas) && perfil.habilidadesRequeridas.every(codigo => typeof codigo === "string") && Array.isArray(perfil.postulacionesAceptadas)))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
+    return proyectos;
+  },
   crear: async (body) => {
     const proyecto = await request("/proyectos", { method: "POST", body });
     if (

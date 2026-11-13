@@ -1,7 +1,8 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback } from "react";
 import PropTypes from "prop-types";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
+import { colaboradoresService } from "../services/colaboradores";
 import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
 import {
@@ -17,7 +18,7 @@ import {
 } from "../components/UI";
 import { useDebouncedValue } from "../hooks/useDebounce";
 
-export function ProjectCard({ project, index = 0 }) {
+export function ProjectCard({ project, index = 0, returnTo }) {
   const skills = [
     ...new Set(project.perfiles.flatMap((p) => p.habilidadesRequeridas)),
   ];
@@ -35,7 +36,7 @@ export function ProjectCard({ project, index = 0 }) {
           </Badge>
         </div>
         <h2>
-          <Link to={`/proyectos/${project.id}`}>{project.titulo}</Link>
+          <Link to={`/proyectos/${project.id}`} state={returnTo ? { returnTo } : undefined}>{project.titulo}</Link>
         </h2>
         <p className="clamp">{project.descripcion}</p>
         <Skills skills={skills.slice(0, 4)} />
@@ -50,6 +51,7 @@ export function ProjectCard({ project, index = 0 }) {
           </span>
           <Link
             to={`/proyectos/${project.id}`}
+            state={returnTo ? { returnTo } : undefined}
             aria-label={`Ver proyecto ${project.titulo}`}
           >
             ↗
@@ -62,33 +64,44 @@ export function ProjectCard({ project, index = 0 }) {
 ProjectCard.propTypes = {
   project: PropTypes.object.isRequired,
   index: PropTypes.number,
+  returnTo: PropTypes.string,
 };
 
 export default function ProjectsPage({ ownOnly = false }) {
   const { actor, isOrganization, isCollaborator, canManageProject } = useActor();
   const colectivoId = ownOnly && actor?.tipo === "colectivo" ? actor.id : null;
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const query = params.get("q") || "";
   const debouncedQuery = useDebouncedValue(query, 400);
-  const [onlyOpen, setOnlyOpen] = useState(false);
+  const onlyOpen = params.get("abiertos") === "1";
+  const compatibleId = !ownOnly && actor?.tipo === "colaboradora" && params.get("compatibles") === "1" ? actor.id : null;
+  const scope = JSON.stringify([ownOnly, colectivoId, compatibleId, debouncedQuery]);
   const projects = useResource(
     useCallback(
-      signal => {
-        if (ownOnly) return colectivoId ? proyectosService.listarPorColectivo(colectivoId, signal, debouncedQuery) : [];
-        if (debouncedQuery.trim()) return proyectosService.buscar(debouncedQuery, signal);
-        return proyectosService.listar(signal);
+      async signal => {
+        let items;
+        if (ownOnly) items = colectivoId ? await proyectosService.listarPorColectivo(colectivoId, signal, debouncedQuery) : [];
+        else if (compatibleId) {
+          const person = await colaboradoresService.obtener(compatibleId, signal);
+          if (signal.aborted) throw new DOMException("La consulta ya no está activa.", "AbortError");
+          if (!person.habilidades.length) return { items: [], sinHabilidades: true, scope };
+          items = await proyectosService.compatibles(compatibleId, signal, debouncedQuery);
+        } else items = debouncedQuery.trim() ? await proyectosService.buscar(debouncedQuery, signal) : await proyectosService.listar(signal);
+        return { items, sinHabilidades: false, scope };
       },
-      [ownOnly, colectivoId, debouncedQuery],
+      [ownOnly, colectivoId, compatibleId, debouncedQuery, scope],
     ),
   );
-  const filtered = (projects.data || []).filter(p => (!ownOnly || canManageProject(p)) && (!onlyOpen || isSearchOpen(p)));
+  const resource = projects.data && projects.data.scope !== scope ? { ...projects, data: null, loading: true } : projects;
+  const filtered = (resource.data?.items || []).filter(p => (!ownOnly || canManageProject(p)) && (!onlyOpen || isSearchOpen(p)));
 
-  const changeURL = e => {
+  const changeURL = (key, value) => {
     setParams(
       current => {
         const next = new URLSearchParams(current);
-        if (e.target.value) next.set("q", e.target.value);
-        else next.delete("q");
+        if (value) next.set(key, value);
+        else next.delete(key);
         return next;
       },
       { replace: true },
@@ -96,7 +109,7 @@ export default function ProjectsPage({ ownOnly = false }) {
   };
 
   const handleField = e => {
-    changeURL(e);
+    changeURL("q", e.target.value);
   };
 
   return (
@@ -150,32 +163,37 @@ export default function ProjectsPage({ ownOnly = false }) {
         </div>
         <div className="filters">
           <Field label="Buscar proyectos" placeholder="Nombre, causa o habilidad…" type="search" value={query} onChange={handleField} />
-          <Check label="Con búsqueda abierta" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} />
-          {actor?.tipo === "colaboradora" && <Check label="Compatibles conmigo" checked={false} disabled />}
+          <Check label="Con búsqueda abierta" checked={onlyOpen} onChange={e => changeURL("abiertos", e.target.checked ? "1" : "")} />
+          {!ownOnly && actor?.tipo === "colaboradora" && <Check label="Compatibles conmigo" checked={!!compatibleId} onChange={e => changeURL("compatibles", e.target.checked ? "1" : "")} />}
+          {(query || onlyOpen || compatibleId) && <button className="text-button" onClick={() => setParams(current => {
+            const next = new URLSearchParams(current);
+            ["q", "abiertos", "compatibles"].forEach(key => next.delete(key));
+            return next;
+          }, { replace: true })}>Limpiar filtros</button>}
         </div>
-        {isCollaborator && <Notice>La búsqueda de proyectos compatibles estará disponible próximamente.</Notice>}
-        <Resource resource={projects}>
+        {compatibleId && <Notice>Estos proyectos tienen al menos un perfil para el que tenés todas las habilidades requeridas. Combiná con “Con búsqueda abierta” para ver los que reciben postulaciones.</Notice>}
+        <Resource resource={resource}>
           <p className="result-count" aria-live="polite">
             {filtered?.length} proyectos {ownOnly ? "de tu colectivo" : "para explorar"}
           </p>
           {filtered?.length ? (
             <div className="project-grid">
               {filtered.map((p, index) => (
-                <ProjectCard project={p} index={index} key={p.id} />
+                <ProjectCard project={p} index={index} key={p.id} returnTo={location.pathname + location.search} />
               ))}
             </div>
           ) : (
             <Empty
-              title={ownOnly ? "Tu próximo proyecto empieza acá" : "Todo gran proyecto empieza con una idea"}
+              title={resource.data?.sinHabilidades ? "Agregá tus habilidades para encontrar proyectos compatibles" : ownOnly ? "Tu próximo proyecto empieza acá" : "Todo gran proyecto empieza con una idea"}
               action={
-                ownOnly && !query && !onlyOpen ? (
+                resource.data?.sinHabilidades ? <Link className="button secondary" to="/mi-perfil">Editar mis habilidades</Link> : ownOnly && !query && !onlyOpen ? (
                   <Link className="button" to="/proyectos/nuevo">
                     Crear mi primer proyecto
                   </Link>
                 ) : undefined
               }
             >
-              {query || onlyOpen ? "No hay coincidencias. Probá ajustar los filtros." : ownOnly ? "Publicá una idea e invitá a la comunidad a construirla." : "Todavía no hay proyectos publicados para explorar."}
+              {resource.data?.sinHabilidades ? "Tu perfil todavía no tiene habilidades cargadas. Podés agregarlas en Mi perfil o desactivar este filtro para explorar todos los proyectos." : query || onlyOpen || compatibleId ? "No hay coincidencias. Probá ajustar los filtros." : ownOnly ? "Publicá una idea e invitá a la comunidad a construirla." : "Todavía no hay proyectos publicados para explorar."}
             </Empty>
           )}
         </Resource>
