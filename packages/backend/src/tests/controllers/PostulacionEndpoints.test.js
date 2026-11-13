@@ -115,7 +115,7 @@ describe('Endpoints de postulaciones', () => {
             findAll: async () => [proyecto, otroProyecto],
             findByColectivoId: async id => [proyecto, otroProyecto].filter(p => p.colectivo.id === id),
             findById: async id => [proyecto, otroProyecto].find(p => p.id === id) ?? null,
-            findAbiertosParaHabilidades: async codigos => [proyecto, otroProyecto].filter(p => !p.estaCerrado() && p.perfiles.some(perfil => perfil.habilidadesRequeridas.every(h => codigos.includes(h.codigo)))),
+            findAbiertosParaHabilidades: async codigos => [proyecto, otroProyecto].filter(p => !p.estaCerrado() && p.perfiles.some(perfil => perfil.habilidadesRequeridas.some(h => codigos.includes(h.codigo)))),
             save: async p => p,
         };
         const postulacionService = new PostulacionService(repository, proyectoRepository, colectivoService, colaboradorService);

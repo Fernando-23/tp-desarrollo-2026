@@ -1,6 +1,6 @@
 import React from "react";
 import axios from "axios";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
@@ -27,14 +27,18 @@ const project = (id, changes = {}) => ({
   perfiles: [
     {
       id: "rol-frontend",
+      nombre: "Desarrollo frontend",
       habilidadesRequeridas: ["javascript", "react"],
+      coincidencia: { nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [{ codigo: "javascript", titulo: "JavaScript" }] },
       postulacionesAceptadas: [
         { id: "aceptada-1", estado: "ACEPTADA", personaId: "misma-persona" },
       ],
     },
     {
       id: "rol-web",
+      nombre: "Desarrollo web",
       habilidadesRequeridas: ["react"],
+      coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] },
       postulacionesAceptadas: [
         {
           id: "aceptada-2",
@@ -495,6 +499,33 @@ const seleccionarPersona = (id = "persona-real") => useActor.mockReturnValue({
   actor: { id, tipo: "colaboradora" }, isCollaborator: true, isOrganization: false, canManageProject: () => false,
 });
 const person = (id = "persona-real", habilidades = [{ codigo: "react", titulo: "React" }]) => ({ id, habilidades, aceptaMensajeriaInterna: false });
+
+test("mantiene una tarjeta por proyecto y muestra la coincidencia de cada perfil sin mezclar requeridas", async () => {
+  seleccionarPersona();
+  const proyecto = project("mixto");
+  proyecto.perfiles.push({ id: "rol-python", nombre: "Datos en Python", habilidadesRequeridas: ["python"], postulacionesAceptadas: [], coincidencia: null });
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(url.startsWith("colaboradores/") ? person() : [proyecto])));
+  showPage({}, "/proyectos?compatibles=1");
+
+  await screen.findByText("1 proyectos para explorar");
+  const tarjeta = screen.getByRole("article");
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(within(tarjeta).getByRole("link", { name: "Mapa solidario" })).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Desarrollo frontend")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Coincidencia PARCIAL")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Cubrís 1 de 2 habilidades requeridas.")).toBeInTheDocument();
+  expect(within(tarjeta).queryByText(/Te falta:/)).toBeNull();
+  expect(within(tarjeta).getByText("Desarrollo web")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Coincidencia TOTAL")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Cubrís 1 de 1 habilidades requeridas.")).toBeInTheDocument();
+  expect(within(tarjeta).queryByText("Datos en Python")).toBeNull();
+
+  userEvent.click(screen.getByRole("checkbox", { name: "Compatibles conmigo" }));
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos" })));
+  await screen.findByText("1 proyectos para explorar");
+  expect(screen.queryByText("Coincidencia TOTAL")).toBeNull();
+  expect(screen.queryByText("Coincidencia PARCIAL")).toBeNull();
+});
 
 test("combina texto, compatibilidad y apertura; desactivar compatibilidad conserva los otros filtros", async () => {
   seleccionarPersona();

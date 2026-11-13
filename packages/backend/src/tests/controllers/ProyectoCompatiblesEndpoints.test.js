@@ -45,7 +45,7 @@ function coincide(doc, filtro) {
 }
 
 describe('Proyectos compatibles con texto opcional', () => {
-    let server, persona, model, cargarEnProyectos, esperados, aceptada, total, documentos;
+    let server, persona, model, cargarEnProyectos, esperados, aceptada, total, parcial, varios, separados, documentos;
     const react = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' });
     const node = new Habilidad({ codigo: 'node.js', titulo: 'Node.js', descripcion: 'Backend' });
     const css = new Habilidad({ codigo: 'css', titulo: 'CSS', descripcion: 'Estilos' });
@@ -69,7 +69,7 @@ describe('Proyectos compatibles con texto opcional', () => {
         documentos = new Map();
         model = {
             updateOne: jest.fn(async ({ _id }, { $set }) => documentos.set(_id, copiar({ _id, ...$set }))),
-            find: jest.fn(filtro => ({ lean: async () => copiar([...documentos.values()].filter(doc => coincide(doc, filtro))) })),
+            find: jest.fn((filtro = {}) => ({ lean: async () => copiar([...documentos.values()].filter(doc => coincide(doc, filtro))) })),
         };
         const colectivo = new Colectivo({ nombre: 'Red Sur (UTN)', descripcion: 'Comunidad', tipo: new TipoColectivo({ nombre: 'ong' }) });
         const catalogo = new Map([react, node, css].map(h => [h.codigo, h]));
@@ -88,17 +88,17 @@ describe('Proyectos compatibles con texto opcional', () => {
         };
         total = crear('Mapa [solidario]', [[react]]);
         aceptada = total.perfiles[0].postular(persona, { esAnonima: true }).aceptar();
-        const parcial = crear('Mapa parcial', [[react, node]]);
+        parcial = crear('Mapa parcial', [[react, node]]);
         const ninguno = crear('Mapa sin coincidencias', [[css]]);
-        const varios = crear('Otro proyecto compatible', [[css, node], [react]]);
-        const separados = crear('Mapa perfiles separados', [[react, node], [css]]);
+        varios = crear('Otro proyecto compatible', [[css, node], [react]]);
+        separados = crear('Mapa perfiles separados', [[react, node], [css]]);
         const cerrado = crear('Mapa cerrado', [[react]]);
         cerrado.cerrar();
         const deshabilitado = crear('Búsqueda deshabilitada', [[react]], { busquedaAbierta: false });
         const vencido = crear('Búsqueda vencida', [[react]], { busquedaAbiertaHasta: '2020-01-01T00:00:00Z' });
         const sinPerfiles = crear('Mapa sin perfiles', []);
         for (const proyecto of [total, parcial, ninguno, varios, separados, cerrado, deshabilitado, vencido, sinPerfiles]) await proyectos.save(proyecto);
-        esperados = [total, varios, deshabilitado, vencido].map(p => p.id);
+        esperados = [total, parcial, varios, separados, deshabilitado, vencido].map(p => p.id);
         model.updateOne.mockClear();
         cargarEnProyectos = jest.fn(async encontrados => {
             for (const proyecto of encontrados) for (const perfil of proyecto.perfiles) perfil.postulaciones = perfil.id === total.perfiles[0].id ? [aceptada] : [];
@@ -115,17 +115,35 @@ describe('Proyectos compatibles con texto opcional', () => {
         if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     });
 
-    test('exige todas las requeridas de un mismo perfil y mantiene apertura/cupo/mensajería independientes', async () => {
+    test('incluye coincidencias totales y parciales y mantiene apertura/cupo/mensajería independientes', async () => {
         const resultado = await buscar();
         expect(resultado.status).toBe(200);
         expect(resultado.body.map(p => p.id)).toEqual(esperados);
         expect(resultado.body[0].perfiles[0].postulacionesAceptadas).toEqual([expect.objectContaining({ id: aceptada.id, personaId: null, esAnonima: true })]);
-        expect(resultado.body[1].perfiles).toHaveLength(2);
+        expect(resultado.body[0].perfiles[0].coincidencia).toEqual({ nivel: 'TOTAL', cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] });
+        expect(resultado.body[1].perfiles[0].coincidencia).toEqual({ nivel: 'PARCIAL', cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [{ codigo: 'node.js', titulo: 'Node.js' }] });
+        expect(resultado.body[2].perfiles).toHaveLength(2);
+        expect(resultado.body[2].perfiles.map(p => p.coincidencia?.nivel ?? null)).toEqual([null, 'TOTAL']);
         expect(model.updateOne).not.toHaveBeenCalled();
     });
 
+    test('evalúa perfiles sin sumar sus requeridas y devuelve cada proyecto una sola vez', async () => {
+        persona.habilidades = [react, css];
+        const resultado = await buscar('perfiles separados');
+        expect(resultado.body.map(p => p.id)).toEqual([separados.id]);
+        expect(resultado.body[0].perfiles.map(p => p.coincidencia.nivel)).toEqual(['PARCIAL', 'TOTAL']);
+        expect(resultado.body[0].perfiles[0].coincidencia.habilidadesFaltantes).toEqual([{ codigo: 'node.js', titulo: 'Node.js' }]);
+    });
+
+    test('el catálogo conserva su respuesta general sin coincidencias personalizadas', async () => {
+        const resultado = await consultar('/api/proyectos');
+        expect(resultado.status).toBe(200);
+        expect(resultado.body.every(p => p.perfiles.every(perfil => !Object.hasOwn(perfil, 'coincidencia')))).toBe(true);
+        expect(resultado.body.find(p => p.id === total.id).perfiles[0].postulacionesAceptadas[0].personaId).toBeNull();
+    });
+
     test.each(['Mapa', '[solidario]', '  SOLIDARIO  '])('texto %s se combina con compatibilidad', async texto => {
-        expect((await buscar(texto)).body.map(p => p.id)).toEqual([total.id]);
+        expect((await buscar(texto)).body.map(p => p.id)).toEqual(texto === 'Mapa' ? [total.id, parcial.id, separados.id] : [total.id]);
         const filtro = model.find.mock.calls[0][0];
         expect(filtro).toMatchObject({ estado: { $ne: 'CERRADO' }, perfiles: { $elemMatch: expect.any(Object) }, $or: expect.any(Array) });
         expect(cargarEnProyectos).toHaveBeenCalledTimes(1);
@@ -148,7 +166,9 @@ describe('Proyectos compatibles con texto opcional', () => {
         expect(await buscar()).toEqual({ status: 200, body: [] });
         expect(model.find).not.toHaveBeenCalled();
         persona.habilidades = [react, node];
-        expect((await buscar('parcial')).body).toHaveLength(1);
+        const resultado = await buscar('parcial');
+        expect(resultado.body).toHaveLength(1);
+        expect(resultado.body[0].perfiles[0].coincidencia.nivel).toBe('TOTAL');
     });
 
     test.each(['', '?colaboradorId=mal', '?colaboradorId[valor]=otro', '?q=Mapa'])('rechaza parámetros inválidos %s', async query => {
@@ -167,9 +187,12 @@ describe('Proyectos compatibles con texto opcional', () => {
         expect((await buscar()).status).toBe(200);
     });
 
-    test('Swagger declara q opcional y explica la compatibilidad completa', () => {
-        const operacion = generarSwagger().paths['/api/proyectos/compatibles'].get;
+    test('Swagger declara q opcional y la respuesta con coincidencias totales y parciales', () => {
+        const doc = generarSwagger();
+        const operacion = doc.paths['/api/proyectos/compatibles'].get;
         expect(operacion.parameters.find(p => p.name === 'q').required).toBe(false);
-        expect(operacion.description).toContain('todas las habilidades requeridas');
+        expect(operacion.description).toContain('al menos una habilidad requerida');
+        expect(operacion.responses['200'].content['application/json'].schema.items.$ref).toBe('#/components/schemas/ProyectoCompatibleRespuesta');
+        expect(doc.components.schemas.CoincidenciaPerfil.properties.nivel.enum).toEqual(['TOTAL', 'PARCIAL']);
     });
 });

@@ -28,6 +28,18 @@ const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
     })),
 }));
 
+const coincidenciaPerfilDoc = registry.register("CoincidenciaPerfil", z.object({
+    nivel: z.enum(["TOTAL", "PARCIAL"]),
+    cantidadRequeridas: z.number().int().positive(),
+    cantidadCoincidentes: z.number().int().positive(),
+    habilidadesFaltantes: z.array(z.object({ codigo: z.string(), titulo: z.string() })),
+}));
+const proyectoCompatibleRespuestaDoc = registry.register("ProyectoCompatibleRespuesta", proyectoRespuestaDoc.extend({
+    perfiles: z.array(proyectoRespuestaDoc.shape.perfiles.element.extend({
+        coincidencia: coincidenciaPerfilDoc.nullable().openapi({ description: "Comparación con las habilidades vigentes del colaborador, por código y sin contar duplicados ni opcionales. Null si no coincide ninguna requerida de este perfil." }),
+    })),
+}));
+
 const hitoRespuestaDoc = registry.register("HitoRespuesta", z.object({
     id: z.string(),
     fecha: fechaDoc,
@@ -130,12 +142,12 @@ registry.registerPath({
     method: "get",
     path: "/api/proyectos/compatibles",
     summary: "Busca proyectos abiertos con algún perfil compatible con las habilidades de un colaborador",
-    description: "Consulta pública. El colaborador debe poseer todas las habilidades requeridas de al menos un mismo perfil; las opcionales no condicionan la compatibilidad. Excluye proyectos CERRADOS, pero no exige busquedaAbierta ni vencimiento vigente: la UI ofrece un filtro de apertura separado. q es opcional y combina compatibilidad AND texto literal sobre título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales. Omitido o vacío conserva todos los compatibles. Sin habilidades devuelve []. Incluye perfiles completos y aceptadas con el mismo anonimato del catálogo; no modifica postulaciones ni filtra por cupos o mensajería.",
+    description: "Consulta pública. El colaborador debe poseer al menos una habilidad requerida de algún perfil. Cada perfil informa coincidencia TOTAL si posee todas sus requeridas, PARCIAL si posee algunas, o null si no posee ninguna; incluye cantidades y habilidades faltantes. Las opcionales no condicionan la compatibilidad ni se mezclan requisitos de distintos perfiles. Excluye proyectos CERRADOS, pero no exige busquedaAbierta ni vencimiento vigente: la UI ofrece un filtro de apertura separado. q es opcional y combina compatibilidad AND texto literal sobre título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales. Omitido o vacío conserva todos los compatibles. Sin habilidades devuelve []. Cada proyecto aparece una sola vez e incluye perfiles completos y aceptadas con el mismo anonimato del catálogo; no modifica postulaciones ni filtra por cupos o mensajería.",
     request: { query: busquedaProyectoSchema },
     responses: {
         200: {
-            description: "Proyectos compatibles",
-            content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
+            description: "Proyectos con coincidencias totales o parciales por perfil",
+            content: { "application/json": { schema: z.array(proyectoCompatibleRespuestaDoc) } },
         },
         400: { description: "Falta el colaboradorId, UUID o texto inválido, parámetros repetidos o desconocidos" },
         404: { description: "Colaborador no encontrado" },

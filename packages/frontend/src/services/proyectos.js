@@ -1,11 +1,25 @@
 import { request } from "./http";
 import { validarPersonas } from "./colaboradores";
 
+const coincidenciaValida = perfil => {
+  if (typeof perfil.nombre !== "string") return false;
+  const coincidencia = perfil.coincidencia;
+  if (coincidencia === null) return true;
+  if (!coincidencia || !["TOTAL", "PARCIAL"].includes(coincidencia.nivel)) return false;
+  const { cantidadRequeridas, cantidadCoincidentes, habilidadesFaltantes, nivel } = coincidencia;
+  return Number.isInteger(cantidadRequeridas) && cantidadRequeridas > 0 &&
+    Number.isInteger(cantidadCoincidentes) && cantidadCoincidentes > 0 && cantidadCoincidentes <= cantidadRequeridas &&
+    Array.isArray(habilidadesFaltantes) && habilidadesFaltantes.every(h => h && typeof h.codigo === "string" && typeof h.titulo === "string") &&
+    habilidadesFaltantes.length === cantidadRequeridas - cantidadCoincidentes &&
+    (nivel === "TOTAL" ? cantidadCoincidentes === cantidadRequeridas : cantidadCoincidentes < cantidadRequeridas);
+};
+
 export const proyectosService = {
   compatibles: async (colaboradorId, signal, query = "") => {
     const texto = query.trim();
     const proyectos = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}`, { signal });
     if (!Array.isArray(proyectos) || !proyectos.every(p => p && typeof p.id === "string" && typeof p.titulo === "string" && typeof p.descripcion === "string" && ["PUBLICADO", "CERRADO"].includes(p.estado) && Array.isArray(p.perfiles) && p.perfiles.every(perfil => perfil && typeof perfil.id === "string" && Array.isArray(perfil.habilidadesRequeridas) && perfil.habilidadesRequeridas.every(codigo => typeof codigo === "string") && Array.isArray(perfil.postulacionesAceptadas)))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
+    if (!proyectos.every(p => p.perfiles.every(coincidenciaValida) && p.perfiles.some(perfil => perfil.coincidencia !== null))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     return proyectos;
   },
   crear: async (body) => {

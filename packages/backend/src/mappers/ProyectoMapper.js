@@ -1,5 +1,6 @@
 import { ProyectoDTO } from "../dto/ProyectoDTO.js";
 import { ProyectoDetalleDTO } from "../dto/ProyectoDetalleDTO.js";
+import { ProyectoCompatibleDTO } from "../dto/ProyectoCompatibleDTO.js";
 
 export class ProyectoMapper {
     
@@ -17,5 +18,9 @@ export class ProyectoMapper {
     static toDtoList(proyectos) {
         if (!proyectos) return [];
         return proyectos.map(proyecto => this.toDto(proyecto));
+    }
+
+    static toCompatiblesDtoList(resultados) {
+        return resultados.map(({ proyecto, coincidencias }) => new ProyectoCompatibleDTO(proyecto, coincidencias));
     }
 }

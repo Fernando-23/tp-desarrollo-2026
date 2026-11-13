@@ -91,6 +91,21 @@ export class Perfil {
     return personaColaboradora.poseeTodasLasHabilidades(this.habilidadesRequeridas);
   }
 
+  calcularCoincidencia(personaColaboradora) {
+    const requeridas = [...new Map(this.habilidadesRequeridas.map(h => [h.codigo, h])).values()];
+    const propias = new Set(personaColaboradora.habilidades.map(h => h.codigo));
+    const habilidadesFaltantes = requeridas.filter(h => !propias.has(h.codigo));
+    const cantidadCoincidentes = requeridas.length - habilidadesFaltantes.length;
+    if (cantidadCoincidentes === 0) return null;
+
+    return {
+      nivel: habilidadesFaltantes.length === 0 ? "TOTAL" : "PARCIAL",
+      cantidadRequeridas: requeridas.length,
+      cantidadCoincidentes,
+      habilidadesFaltantes,
+    };
+  }
+
   actualizar(datos) {
     const nuevos = {
       nombre: datos.nombre ?? this.nombre,

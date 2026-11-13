@@ -8,6 +8,7 @@ import { PerfilNotFoundError } from '../../domain/errors/PerfilErrors'
 import { describe, jest, test, expect } from '@jest/globals'
 
 import { Habilidad } from '../../domain/Habilidad'
+import { Perfil } from '../../domain/Perfil.js'
 
 const fechaLimiteValida = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 días a futuro
 
@@ -307,7 +308,7 @@ describe('ProyectoService', () => {
             const colaborador = {
                 habilidades: [{ codigo: 'react' }, { codigo: 'javascript' }],
             };
-            const proyectosCompatibles = [{ id: '1' }, { id: '2' }];
+            const proyectosCompatibles = [{ id: '1', perfiles: [] }, { id: '2', perfiles: [] }];
 
             mockColaboradorService.obtenerColaboradorPorId.mockResolvedValue(colaborador);
             mockProyectoRepo.findAbiertosParaHabilidades.mockResolvedValue(proyectosCompatibles);
@@ -318,7 +319,32 @@ describe('ProyectoService', () => {
             // ------------- assert
             expect(mockColaboradorService.obtenerColaboradorPorId).toHaveBeenCalledWith('colab-1');
             expect(mockProyectoRepo.findAbiertosParaHabilidades).toHaveBeenCalledWith(['react', 'javascript'], { q: undefined });
-            expect(resultado).toEqual(proyectosCompatibles);
+            expect(resultado).toEqual(proyectosCompatibles.map(proyecto => ({ proyecto, coincidencias: [] })));
+        });
+
+        test('evalúa cada perfil por separado con habilidades vigentes sin guardar la coincidencia', async () => {
+            const react = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' });
+            const node = new Habilidad({ codigo: 'node.js', titulo: 'Node.js', descripcion: 'Backend' });
+            const colaborador = { habilidades: [react] };
+            const proyecto = new Proyecto({ ...datosValidos('col-1'), colectivo: crearColectivo('col-1'), perfiles: [] });
+            for (const habilidadesRequeridas of [[react], [react, node], [node]]) proyecto.agregarPerfil(new Perfil({
+                ...datosValidos('col-1').perfiles[0], habilidadesRequeridas, proyecto,
+            }));
+            mockColaboradorService.obtenerColaboradorPorId.mockResolvedValue(colaborador);
+            mockProyectoRepo.findAbiertosParaHabilidades.mockResolvedValue([proyecto]);
+
+            const [resultado] = await proyectoService.buscarPorHabilidadesDeColaborador('colab-1');
+            expect(resultado.proyecto).toBe(proyecto);
+            expect(resultado.coincidencias).toEqual([
+                { perfilId: proyecto.perfiles[0].id, coincidencia: { nivel: 'TOTAL', cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] } },
+                { perfilId: proyecto.perfiles[1].id, coincidencia: { nivel: 'PARCIAL', cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [node] } },
+                { perfilId: proyecto.perfiles[2].id, coincidencia: null },
+            ]);
+            expect(proyecto.perfiles.every(perfil => !Object.hasOwn(perfil, 'coincidencia'))).toBe(true);
+
+            colaborador.habilidades = [react, node];
+            const [actualizado] = await proyectoService.buscarPorHabilidadesDeColaborador('colab-1');
+            expect(actualizado.coincidencias.map(({ coincidencia }) => coincidencia.nivel)).toEqual(['TOTAL', 'TOTAL', 'TOTAL']);
         });
 
         test('combina el texto con las habilidades vigentes del colaborador', async () => {

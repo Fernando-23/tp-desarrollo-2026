@@ -184,7 +184,7 @@ export class ProyectoRepository {
             estado: { $ne: EstadoProyecto.CERRADO },
             perfiles: {
                 $elemMatch: {
-                    habilidadesRequeridas: { $not: { $elemMatch: { $nin: codigos } } },
+                    habilidadesRequeridas: { $in: codigos },
                 },
             },
         }).lean();

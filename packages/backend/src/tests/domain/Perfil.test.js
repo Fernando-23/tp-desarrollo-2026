@@ -302,6 +302,42 @@ describe("Perfil", () => {
     })
   })
 
+  describe("calcularCoincidencia", () => {
+    const react = new Habilidad(habilidadFake("react"))
+    const node = new Habilidad(habilidadFake("node.js"))
+    const css = new Habilidad(habilidadFake("css"))
+    const crearPerfil = (requeridas = [react, node]) => new Perfil({
+      ...datosValidos(), habilidadesRequeridas: requeridas, habilidadesOpcionales: [css],
+    })
+
+    it("clasifica coincidencia total sin contar habilidades adicionales u opcionales", () => {
+      expect(crearPerfil().calcularCoincidencia({ habilidades: [react, node, css] })).toEqual({
+        nivel: "TOTAL", cantidadRequeridas: 2, cantidadCoincidentes: 2, habilidadesFaltantes: [],
+      })
+    })
+
+    it("clasifica coincidencia parcial e identifica las requeridas faltantes por código", () => {
+      const otraInstancia = new Habilidad({ ...habilidadFake("react"), titulo: "Otro título" })
+      expect(crearPerfil().calcularCoincidencia({ habilidades: [otraInstancia, css] })).toEqual({
+        nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [node],
+      })
+    })
+
+    it.each([[], [css]].map(habilidades => [habilidades]))("no encuentra coincidencia con habilidades %p", habilidades => {
+      expect(crearPerfil().calcularCoincidencia({ habilidades })).toBeNull()
+    })
+
+    it("cuenta habilidades distintas sin alterar el perfil ni la persona", () => {
+      const perfil = crearPerfil([react, react, node, node])
+      const persona = { habilidades: [react, react] }
+      expect(perfil.calcularCoincidencia(persona)).toEqual({
+        nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [node],
+      })
+      expect(perfil.habilidadesRequeridas).toEqual([react, react, node, node])
+      expect(persona.habilidades).toEqual([react, react])
+    })
+  })
+
   describe("cumpleRequisitos", () => {
     it("delega en la persona usando las habilidades requeridas", () => {
       const perfil = new Perfil(datosValidos())

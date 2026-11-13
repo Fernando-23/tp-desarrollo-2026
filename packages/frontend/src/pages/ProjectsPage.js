@@ -18,7 +18,7 @@ import {
 } from "../components/UI";
 import { useDebouncedValue } from "../hooks/useDebounce";
 
-export function ProjectCard({ project, index = 0, returnTo }) {
+export function ProjectCard({ project, index = 0, returnTo, showCompatibility = false }) {
   const skills = [
     ...new Set(project.perfiles.flatMap((p) => p.habilidadesRequeridas)),
   ];
@@ -40,6 +40,15 @@ export function ProjectCard({ project, index = 0, returnTo }) {
         </h2>
         <p className="clamp">{project.descripcion}</p>
         <Skills skills={skills.slice(0, 4)} />
+        {showCompatibility && project.perfiles.filter(perfil => perfil.coincidencia).map(perfil => (
+          <div className="optional-skills" key={perfil.id}>
+            <strong>{perfil.nombre}</strong>{" "}
+            <Badge tone={perfil.coincidencia.nivel === "TOTAL" ? "green" : "amber"}>
+              Coincidencia {perfil.coincidencia.nivel}
+            </Badge>
+            <small>Cubrís {perfil.coincidencia.cantidadCoincidentes} de {perfil.coincidencia.cantidadRequeridas} habilidades requeridas.</small>
+          </div>
+        ))}
         <div className="card-bottom">
           <span>
             {project.perfiles.length} perfiles ·{" "}
@@ -65,6 +74,7 @@ ProjectCard.propTypes = {
   project: PropTypes.object.isRequired,
   index: PropTypes.number,
   returnTo: PropTypes.string,
+  showCompatibility: PropTypes.bool,
 };
 
 export default function ProjectsPage({ ownOnly = false }) {
@@ -171,7 +181,7 @@ export default function ProjectsPage({ ownOnly = false }) {
             return next;
           }, { replace: true })}>Limpiar filtros</button>}
         </div>
-        {compatibleId && <Notice>Estos proyectos tienen al menos un perfil para el que tenés todas las habilidades requeridas. Combiná con “Con búsqueda abierta” para ver los que reciben postulaciones.</Notice>}
+        {compatibleId && <Notice>Estos proyectos tienen al menos un perfil con habilidades requeridas que coinciden con las tuyas. Combiná con “Con búsqueda abierta” para ver los que reciben postulaciones.</Notice>}
         <Resource resource={resource}>
           <p className="result-count" aria-live="polite">
             {filtered?.length} proyectos {ownOnly ? "de tu colectivo" : "para explorar"}
@@ -179,7 +189,7 @@ export default function ProjectsPage({ ownOnly = false }) {
           {filtered?.length ? (
             <div className="project-grid">
               {filtered.map((p, index) => (
-                <ProjectCard project={p} index={index} key={p.id} returnTo={location.pathname + location.search} />
+                <ProjectCard project={p} index={index} key={p.id} returnTo={location.pathname + location.search} showCompatibility={!!compatibleId} />
               ))}
             </div>
           ) : (

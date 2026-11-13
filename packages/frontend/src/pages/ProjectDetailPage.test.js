@@ -191,9 +191,13 @@ const pendiente = (anonymous = false) => ({
 
 test("conserva texto, compatibilidad y apertura al visitar detalle, avance y volver", async () => {
   seleccionarActor("colaboradora", "persona-real");
+  const compatible = project();
+  compatible.perfiles = compatible.perfiles.map(perfil => ({ ...perfil, coincidencia: {
+    nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [],
+  } }));
   axios.request.mockImplementation(({ url }) => Promise.resolve(response(
     url === "colaboradores/persona-real" ? { id: "persona-real", habilidades: [{ codigo: "react", titulo: "React" }], aceptaMensajeriaInterna: false }
-      : url.startsWith("proyectos/compatibles") ? [project()] : project(),
+      : url.startsWith("proyectos/compatibles") ? [compatible] : project(),
   )));
   const entry = "/proyectos?q=Mapa&compatibles=1&abiertos=1";
   showPage(entry);
@@ -208,6 +212,7 @@ test("conserva texto, compatibilidad y apertura al visitar detalle, avance y vol
   expect(screen.getByRole("searchbox")).toHaveValue("Mapa");
   expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).toBeChecked();
+  expect(screen.getByText("Coincidencia TOTAL")).toBeInTheDocument();
   expect(axios.request.mock.calls.filter(([config]) => config.url === "proyectos")).toHaveLength(0);
 });
 

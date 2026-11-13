@@ -97,7 +97,13 @@ export class ProyectoService {
 
         const proyectos = await this.proyectoRepository.findAbiertosParaHabilidades(codigos, { q });
         await this.postulacionRepository.cargarEnProyectos(proyectos);
-        return proyectos;
+        return proyectos.map(proyecto => ({
+            proyecto,
+            coincidencias: proyecto.perfiles.map(perfil => ({
+                perfilId: perfil.id,
+                coincidencia: perfil.calcularCoincidencia(colaborador),
+            })),
+        }));
     }
     
     async buscarPorPerfilDeProyecto(proyectoId,perfilId){
