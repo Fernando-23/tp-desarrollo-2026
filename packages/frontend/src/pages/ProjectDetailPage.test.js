@@ -152,7 +152,7 @@ test.each([null, "colectivo", "colaboradora"])(
       ).toBeInTheDocument();
     else if (tipo === "colaboradora")
       expect(screen.getByRole("button", { name: "Postularme" })).toBeInTheDocument();
-    else expect(screen.queryByRole("button")).toBeNull();
+    else expect(screen.getByRole("button", { name: "Copiar enlace" })).toBeInTheDocument();
     expect(
       screen.queryByRole("link", {
         name: /postular|postulaciones|compatibles/i,

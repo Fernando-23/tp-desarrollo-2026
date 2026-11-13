@@ -22,10 +22,12 @@ import ApplicationsPage from "./pages/ApplicationsPage";
 import MessagesPage from "./pages/MessagesPage";
 import StatisticsPage from "./pages/StatisticsPage";
 import IntegrationsPage from "./pages/IntegrationsPage";
+import LinkedInPanel from "./components/LinkedInPanel";
 import "./App.css";
 
 function ProfileRoute({
   organizationOnly = false,
+  collaboratorOnly = false,
   guestOnly = false,
   children,
 }) {
@@ -44,10 +46,13 @@ function ProfileRoute({
     );
   if (organizationOnly && !isOrganization)
     return <Navigate to="/proyectos" replace />;
+  if (collaboratorOnly && isOrganization)
+    return <Navigate to="/proyectos" replace />;
   return children;
 }
 ProfileRoute.propTypes = {
   organizationOnly: PropTypes.bool,
+  collaboratorOnly: PropTypes.bool,
   guestOnly: PropTypes.bool,
   children: PropTypes.node.isRequired,
 };
@@ -91,6 +96,7 @@ export default function App() {
                 </ProfileRoute>
               }
             />
+            <Route path="linkedin" element={<ProfileRoute collaboratorOnly><LinkedInPanel /></ProfileRoute>} />
             <Route path="comunidad" element={<CommunityPage />} />
             <Route path="estadisticas" element={<StatisticsPage />} />
             <Route path="comunidad/:id" element={<PersonDetailPage />} />

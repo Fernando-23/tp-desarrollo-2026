@@ -51,6 +51,7 @@ import { PostulacionService } from "./services/PostulacionService.js";
 import { AuthService } from "./services/AuthService.js";
 import { WebhookService } from "./services/WebhookService.js";
 import { EstadisticasService } from "./services/EstadisticasService.js";
+import { LinkedInService } from "./services/LinkedInService.js";
 
 import { errorHandler } from "./middlewares/ErrorHandler.js";
 import { crearAutenticacion } from "./middlewares/Autenticacion.js";
@@ -107,6 +108,7 @@ const perfilService = new PerfilService(perfilRepository, proyectoService, habil
 const webhookService = new WebhookService();
 webhookService.worker.iniciar();
 const estadisticasService = new EstadisticasService();
+const linkedInService = new LinkedInService();
 const postulacionService = new PostulacionService(postulacionRepository, proyectoRepository, colectivoService, colaboradorService, webhookService);
 proyectoService.webhookService = webhookService;
 
@@ -114,7 +116,7 @@ proyectoService.webhookService = webhookService;
 const authService = new AuthService(usuarioRepository, colectivoService, colaboradorService, configuracionAuth);
 const autenticar = crearAutenticacion(authService, configuracionAuth.cookie.nombre);
 
-const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colectivoService, habilidadService, perfilService, postulacionService, webhookService, estadisticasService };
+const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colectivoService, habilidadService, perfilService, postulacionService, webhookService, estadisticasService, linkedInService };
 
 app.use("/api/auth", crearAuthRoutes(authService, configuracionAuth, autenticar));
 app.use("/api", crearRoutes(services, autenticar));

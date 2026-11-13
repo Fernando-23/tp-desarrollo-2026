@@ -8,7 +8,7 @@ import { ConflictError } from "./errors/ConflictError.js";
 import { ColectivoMissingFieldError, ColectivoParamInvalidoError } from './errors/ColectivoErrors.js';
 
 export class Colectivo {
-  constructor({ id, nombre, descripcion, tipo, pais = null, provincia = null, ciudad = null }) {
+  constructor({ id, nombre, descripcion, tipo, pais = null, provincia = null, ciudad = null, redesSociales = [] }) {
     if (!nombre) throw new ColectivoMissingFieldError("nombre");
     if (!descripcion) throw new ColectivoMissingFieldError("descripcion");
     if (!(tipo instanceof TipoColectivo)) throw new ColectivoParamInvalidoError("tipo");
@@ -23,13 +23,14 @@ export class Colectivo {
     this.pais = pais;
     this.provincia = provincia;
     this.ciudad = ciudad;
+    this.redesSociales = redesSociales;
     this.proyectos = [];
     this.notificacionesEnviadas = [];
   }
 
   actualizarDatosGenerales(datos) {
     if (!datos || typeof datos !== "object" || Array.isArray(datos) ||
-        Object.keys(datos).some(campo => !["nombre", "descripcion", "ciudad"].includes(campo))) {
+        Object.keys(datos).some(campo => !["nombre", "descripcion", "ciudad", "redesSociales"].includes(campo))) {
       throw new DomainError("Solo se pueden editar nombre, descripción y ciudad.");
     }
     const cambios = {};
@@ -49,6 +50,10 @@ export class Colectivo {
         throw new DomainError("La ciudad debe tener al menos 3 caracteres o quedar vacía.");
       }
       cambios.ciudad = ciudad;
+    }
+    if (datos.redesSociales !== undefined) {
+      if (!Array.isArray(datos.redesSociales)) throw new DomainError("Las redes sociales deben ser una lista.");
+      cambios.redesSociales = datos.redesSociales;
     }
     if (!Object.keys(cambios).length) throw new DomainError("Debe indicar al menos un dato del colectivo.");
     Object.assign(this, cambios);

@@ -1,6 +1,7 @@
 import express from "express";
 import { crearWebhookRoutes } from "./WebhookRoutes.js";
 import { crearEstadisticasRoutes } from "./EstadisticasRoutes.js";
+import { crearLinkedInRoutes } from "./LinkedInRoutes.js";
 import { crearProyectoRoutes, crearProyectosColectivoRoutes } from "./ProyectoRoutes.js";
 import { crearColaboradorRoutes } from "./ColaboradorRoutes.js";
 import { crearHealthRoutes } from "./HealthRoutes.js";
@@ -20,6 +21,7 @@ export const crearRoutes = (services, autenticar) => {
 
     router.use("/colectivos", crearWebhookRoutes(services.webhookService, autenticar));
     router.use("/estadisticas", crearEstadisticasRoutes(services.estadisticasService, autenticar));
+    router.use("/linkedin", crearLinkedInRoutes(services.linkedInService, autenticar));
 
     router.use("/proyectos", crearProyectoRoutes(services.proyectoService, autenticar));
     router.use("/colaboradores", crearColaboradorRoutes(services, autenticar));

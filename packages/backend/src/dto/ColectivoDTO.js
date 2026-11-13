@@ -9,6 +9,7 @@ export class ColectivoDTO {
         this.pais = colectivo.pais?.nombre ?? null;
         this.provincia = colectivo.provincia?.nombre ?? null;
         this.ciudad = colectivo.ciudad;
+        this.redesSociales = colectivo.redesSociales ?? [];
         this.proyectos = colectivo.proyectos
             .map(proyecto => ProyectoMapper.toDto(proyecto));
     }
