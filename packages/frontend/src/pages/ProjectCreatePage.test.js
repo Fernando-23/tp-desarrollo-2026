@@ -62,6 +62,7 @@ const defaultRequest = ({ url, method, data }) => {
       perfiles: data.perfiles.map((p, index) => ({
         ...p,
         id: `perfil-real-${index}`,
+        cuposDisponibles: p.limiteColaboraciones ?? null,
         postulacionesAceptadas: [],
       })),
     };

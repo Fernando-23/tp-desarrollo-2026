@@ -4,7 +4,7 @@ import { proyectosService } from "./proyectos";
 jest.mock("axios", () => ({ create: jest.fn().mockReturnThis(), request: jest.fn(), isCancel: () => false }));
 const project = {
   id: "proyecto", titulo: "Mapa", descripcion: "Proyecto comunitario", estado: "PUBLICADO",
-  perfiles: [{ id: "perfil", nombre: "Desarrollo", habilidadesRequeridas: ["react"], coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] }, postulacionesAceptadas: [{ id: "aceptada", personaId: null, esAnonima: true }] }],
+  perfiles: [{ id: "perfil", nombre: "Desarrollo", cuposDisponibles: 0, habilidadesRequeridas: ["react"], coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] }, postulacionesAceptadas: [{ id: "aceptada", estado: "ACEPTADA", personaId: null, esAnonima: true, personaPublica: null }] }],
 };
 beforeEach(() => jest.clearAllMocks());
 
@@ -70,4 +70,22 @@ test.each(["listar", "buscar", "compatibles"])("%s envía todos los filtros y co
   expect(params.get("abiertos")).toBe("1");
   if (metodo !== "listar") expect(params.get("q")).toBe("Mapa solidario");
   expect(recibido).toBe(signal);
+});
+
+test.each([undefined, -1, "1", 1.5])("rechaza cupos ausentes o inválidos en detalle y compatibles: %p", async cuposDisponibles => {
+  const data = { ...project, perfiles: [{ ...project.perfiles[0], cuposDisponibles }], hitos: [], porcentajeAvance: null };
+  axios.request.mockResolvedValueOnce({ status: 200, data }).mockResolvedValueOnce({ status: 200, data: [data] });
+  await expect(proyectosService.obtener("proyecto")).rejects.toThrow(/detalle de proyecto válido/);
+  await expect(proyectosService.compatibles("persona")).rejects.toThrow(/formato válido/);
+});
+
+test("admite identidad pública mínima y cupos ilimitados, y rechaza identidad en participaciones anónimas", async () => {
+  const perfil = { ...project.perfiles[0], cuposDisponibles: null, postulacionesAceptadas: [{
+    id: "publica", estado: "ACEPTADA", personaId: "persona", esAnonima: false, personaPublica: { id: "persona", nombreFantasia: "Nube" },
+  }] };
+  axios.request.mockResolvedValueOnce({ status: 200, data: [{ ...project, perfiles: [perfil] }] });
+  await expect(proyectosService.compatibles("persona")).resolves.toHaveLength(1);
+  perfil.postulacionesAceptadas[0].esAnonima = true;
+  axios.request.mockResolvedValueOnce({ status: 200, data: [{ ...project, perfiles: [perfil] }] });
+  await expect(proyectosService.compatibles("persona")).rejects.toThrow(/formato válido/);
 });

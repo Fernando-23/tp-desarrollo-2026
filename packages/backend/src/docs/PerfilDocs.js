@@ -1,14 +1,15 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
 import { perfilSchema, actualizarPerfilSchema } from "../schemas/PerfilSchema.js";
-import { postulacionAceptadaResponseSchema } from "../schemas/PostulacionSchema.js";
+import { postulacionAceptadaPublicaResponseSchema } from "../schemas/PostulacionSchema.js";
 
 const perfilCreacionDoc = registry.register("PerfilCreacion", perfilSchema);
 const perfilActualizacionDoc = registry.register("PerfilActualizacion", actualizarPerfilSchema);
 const perfilDoc = registry.register("Perfil", perfilSchema.required({ limiteColaboraciones: true }).extend({
   id: z.string().openapi({ example: "204835a7-d364-421f-8a65-ac2ec1ceaac9" }),
   proyectoId: z.string().openapi({ description: "ID del proyecto al que pertenece el perfil" }),
-  postulacionesAceptadas: z.array(postulacionAceptadaResponseSchema).openapi({ description: "Participaciones aceptadas de este perfil; personaId null si son anónimas." }),
+  cuposDisponibles: z.number().int().nonnegative().nullable().openapi({ description: "Límite menos aceptadas, incluidas las anónimas; null indica sin límite." }),
+  postulacionesAceptadas: z.array(postulacionAceptadaPublicaResponseSchema).openapi({ description: "Aceptadas públicas: personaPublica con ID y nombre de perfil. Anónimas: personaId y personaPublica null. Sin nombres civiles ni contactos." }),
 }));
 const paramsProyecto = z.object({ proyectoId: z.string() });
 const paramsPerfil = paramsProyecto.extend({ perfilId: z.string() });

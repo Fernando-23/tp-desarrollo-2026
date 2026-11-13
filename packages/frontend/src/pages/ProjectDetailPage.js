@@ -8,6 +8,7 @@ import ProjectEditForm from "../components/ProjectEditForm";
 import ApplicationForm from "../components/ApplicationForm";
 import {
   Badge,
+  CuposBadge,
   Empty,
   Notice,
   ExternalLink,
@@ -29,10 +30,7 @@ function RoleCard({ profile, children }) {
           </p>
           <h3>{profile.nombre}</h3>
         </div>
-        <Badge tone="purple">
-          {profile.postulacionesAceptadas.length}
-          {` / ${profile.limiteColaboraciones ?? "sin límite"}`} ocupantes
-        </Badge>
+        <CuposBadge cupos={profile.cuposDisponibles} />
       </div>
       <p>{profile.descripcion}</p>
       <Skills skills={profile.habilidadesRequeridas} />
@@ -51,8 +49,8 @@ function RoleCard({ profile, children }) {
           <ul>
             {profile.postulacionesAceptadas.map((p) => (
               <li key={p.id}>
-                {p.personaId
-                  ? `Participante · ${p.personaId.slice(0, 8)}`
+                {!p.esAnonima && p.personaPublica
+                  ? <Link to={`/comunidad/${encodeURIComponent(p.personaPublica.id)}`}>{p.personaPublica.nombreFantasia || "Ver perfil"}</Link>
                   : "Participación anónima"}
               </li>
             ))}

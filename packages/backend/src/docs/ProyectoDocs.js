@@ -4,7 +4,7 @@ import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchem
 import { colaboradorResponseSchema } from "../schemas/ColaboradorSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
 import { busquedaProyectoSchema, busquedaProyectoInputSchema, busquedaProyectosColectivoSchema, listadoProyectosSchema } from "../schemas/BusquedaProyectoSchema.js";
-import { postulacionAceptadaResponseSchema } from "../schemas/PostulacionSchema.js";
+import { postulacionAceptadaPublicaResponseSchema } from "../schemas/PostulacionSchema.js";
 const proyectoSchemaDoc = registry.register("Proyecto", proyectoSchema);
 const proyectoActualizacionDoc = registry.register("ProyectoActualizacion", actualizarProyectoSchema);
 const fechaDoc = z.iso.datetime();
@@ -24,7 +24,8 @@ const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
     colectivoId: z.string().openapi({ description: "Identificador del colectivo propietario del proyecto." }),
     perfiles: z.array(perfilSchema.required({ limiteColaboraciones: true }).extend({
         id: z.string(),
-        postulacionesAceptadas: z.array(postulacionAceptadaResponseSchema).openapi({ description: "Participaciones del perfil; las anónimas ocultan personaId. No incluye pendientes ni rechazadas." }),
+        cuposDisponibles: z.number().int().nonnegative().nullable().openapi({ description: "Límite menos aceptadas, incluidas las anónimas; null indica sin límite. Pendientes, rechazadas y bajas no ocupan cupo." }),
+        postulacionesAceptadas: z.array(postulacionAceptadaPublicaResponseSchema).openapi({ description: "Participaciones aceptadas. Las públicas incluyen solo ID y nombre de perfil en personaPublica; las anónimas tienen personaId y personaPublica null. No expone nombres civiles ni contactos." }),
     })),
 }));
 

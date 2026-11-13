@@ -51,6 +51,18 @@ export const postulacionAceptadaResponseSchema = postulacionResponseSchema.exten
     estado: z.literal(EstadoPostulacion.ACEPTADA),
 });
 
+export const postulacionAceptadaPublicaResponseSchema = z.discriminatedUnion("esAnonima", [
+    postulacionAceptadaResponseSchema.extend({
+        esAnonima: z.literal(true), personaId: z.null(), personaPublica: z.null(),
+    }),
+    postulacionAceptadaResponseSchema.extend({
+        esAnonima: z.literal(false), personaId: z.uuid(),
+        personaPublica: z.object({ id: z.uuid(), nombreFantasia: z.string().nullable() }).strict(),
+    }),
+]).refine(postulacion => postulacion.esAnonima || postulacion.personaId === postulacion.personaPublica.id, {
+    message: "La identidad pública debe coincidir con la persona de la participación",
+});
+
 const personaAceptadaResponseSchema = z.object({
     id: z.uuid(),
     nombreFantasia: z.string().nullable(),

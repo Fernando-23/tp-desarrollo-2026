@@ -7,6 +7,7 @@ import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
 import {
   Badge,
+  CuposBadge,
   Check,
   Empty,
   Field,
@@ -48,6 +49,7 @@ export function ProjectCard({ project, index = 0, returnTo, showCompatibility = 
               Coincidencia {perfil.coincidencia.nivel}
             </Badge>
             <small>Cubrís {perfil.coincidencia.cantidadCoincidentes} de {perfil.coincidencia.cantidadRequeridas} habilidades requeridas.</small>
+            <CuposBadge cupos={perfil.cuposDisponibles} />
           </div>
         ))}
         <div className="card-bottom">

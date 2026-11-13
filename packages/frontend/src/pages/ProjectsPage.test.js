@@ -29,15 +29,17 @@ const project = (id, changes = {}) => ({
     {
       id: "rol-frontend",
       nombre: "Desarrollo frontend",
+      cuposDisponibles: 1,
       habilidadesRequeridas: ["javascript", "react"],
       coincidencia: { nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [{ codigo: "javascript", titulo: "JavaScript" }] },
       postulacionesAceptadas: [
-        { id: "aceptada-1", estado: "ACEPTADA", personaId: "misma-persona" },
+        { id: "aceptada-1", estado: "ACEPTADA", personaId: "misma-persona", esAnonima: false, personaPublica: { id: "misma-persona", nombreFantasia: "Nube" } },
       ],
     },
     {
       id: "rol-web",
       nombre: "Desarrollo web",
+      cuposDisponibles: null,
       habilidadesRequeridas: ["react"],
       coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] },
       postulacionesAceptadas: [
@@ -46,6 +48,7 @@ const project = (id, changes = {}) => ({
           estado: "ACEPTADA",
           personaId: null,
           esAnonima: true,
+          personaPublica: null,
         },
       ],
     },
@@ -541,7 +544,7 @@ test("prepara todos los filtros sin consultar y aplica la combinación al buscar
 test("mantiene una tarjeta por proyecto y muestra la coincidencia de cada perfil sin mezclar requeridas", async () => {
   seleccionarPersona();
   const proyecto = project("mixto");
-  proyecto.perfiles.push({ id: "rol-python", nombre: "Datos en Python", habilidadesRequeridas: ["python"], postulacionesAceptadas: [], coincidencia: null });
+  proyecto.perfiles.push({ id: "rol-python", nombre: "Datos en Python", cuposDisponibles: 0, habilidadesRequeridas: ["python"], postulacionesAceptadas: [], coincidencia: null });
   axios.request.mockImplementation(({ url }) => Promise.resolve(response(url.startsWith("colaboradores/") ? person() : [proyecto])));
   showPage({}, "/proyectos?compatibles=1");
 
@@ -555,6 +558,8 @@ test("mantiene una tarjeta por proyecto y muestra la coincidencia de cada perfil
   expect(within(tarjeta).queryByText(/Te falta:/)).toBeNull();
   expect(within(tarjeta).getByText("Desarrollo web")).toBeInTheDocument();
   expect(within(tarjeta).getByText("Coincidencia TOTAL")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("1 cupo disponible")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Cupos sin límite")).toBeInTheDocument();
   expect(within(tarjeta).getByText("Cubrís 1 de 1 habilidades requeridas.")).toBeInTheDocument();
   expect(within(tarjeta).queryByText("Datos en Python")).toBeNull();
 

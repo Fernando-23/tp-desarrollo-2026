@@ -69,6 +69,12 @@ export class Perfil {
     return aceptadas < this.limiteColaboraciones;
   }
 
+  obtenerCuposDisponibles() {
+    if (this.limiteColaboraciones === null) return null;
+    const aceptadas = this.postulaciones.filter(postulacion => postulacion.estado === EstadoPostulacion.ACEPTADA).length;
+    return Math.max(0, this.limiteColaboraciones - aceptadas);
+  }
+
   agregarModalidadColaboracion(nuevaModalidad) {
     if (!Object.values(ModalidadColaboracion).includes(nuevaModalidad)) throw new DomainError("La modalidad de colaboración debe ser un tipo de modalidad válido");
 

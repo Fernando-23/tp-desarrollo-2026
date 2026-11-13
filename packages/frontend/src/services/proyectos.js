@@ -1,6 +1,15 @@
 import { request } from "./http";
 import { validarPersonas } from "./colaboradores";
 
+const perfilPublicoValido = perfil => perfil &&
+  (perfil.cuposDisponibles === null || (Number.isInteger(perfil.cuposDisponibles) && perfil.cuposDisponibles >= 0)) &&
+  Array.isArray(perfil.postulacionesAceptadas) && perfil.postulacionesAceptadas.every(p => {
+    if (!p || p.estado !== "ACEPTADA") return false;
+    if (p.esAnonima === true) return p.personaId === null && p.personaPublica === null;
+    return p.esAnonima === false && typeof p.personaId === "string" && p.personaPublica &&
+      p.personaPublica.id === p.personaId && (p.personaPublica.nombreFantasia === null || typeof p.personaPublica.nombreFantasia === "string");
+  });
+
 const coincidenciaValida = perfil => {
   if (typeof perfil.nombre !== "string") return false;
   const coincidencia = perfil.coincidencia;
@@ -30,6 +39,7 @@ export const proyectosService = {
     const proyectos = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}${adicionales ? `&${adicionales}` : ""}`, { signal });
     if (!Array.isArray(proyectos) || !proyectos.every(p => p && typeof p.id === "string" && typeof p.titulo === "string" && typeof p.descripcion === "string" && ["PUBLICADO", "CERRADO"].includes(p.estado) && Array.isArray(p.perfiles) && p.perfiles.every(perfil => perfil && typeof perfil.id === "string" && Array.isArray(perfil.habilidadesRequeridas) && perfil.habilidadesRequeridas.every(codigo => typeof codigo === "string") && Array.isArray(perfil.postulacionesAceptadas)))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     if (!proyectos.every(p => p.perfiles.every(coincidenciaValida) && p.perfiles.some(perfil => perfil.coincidencia !== null))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
+    if (!proyectos.every(p => p.perfiles.every(perfilPublicoValido))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     if (!proyectos.every(p => p.perfilesCoincidentes === undefined || (Array.isArray(p.perfilesCoincidentes) && p.perfilesCoincidentes.length > 0 && p.perfilesCoincidentes.every(id => typeof id === "string" && p.perfiles.some(perfil => perfil.id === id && perfil.coincidencia))))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     return proyectos;
   },
@@ -91,6 +101,7 @@ export const proyectosService = {
       Array.isArray(proyecto) ||
       typeof proyecto.id !== "string" ||
       !Array.isArray(proyecto.perfiles) ||
+      !proyecto.perfiles.every(perfilPublicoValido) ||
       !Array.isArray(proyecto.hitos) ||
       !(
         proyecto.porcentajeAvance === null ||

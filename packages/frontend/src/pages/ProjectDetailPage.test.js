@@ -19,6 +19,7 @@ import { proyectosService } from "../services/proyectos";
 import ProjectsPage from "./ProjectsPage";
 import ProjectDetailPage from "./ProjectDetailPage";
 import ApplicationsPage from "./ApplicationsPage";
+import PersonDetailPage from "./PersonDetailPage";
 import { habilidadesService } from "../services/habilidades";
 
 jest.mock("axios", () => ({
@@ -51,6 +52,7 @@ const project = (changes = {}) => ({
       cantidadHoras: 8,
       modalidadesColaboracion: ["GRATUITA"],
       limiteColaboraciones: 3,
+      cuposDisponibles: 1,
       habilidadesRequeridas: ["react"],
       habilidadesOpcionales: ["javascript"],
       postulacionesAceptadas: [
@@ -59,8 +61,9 @@ const project = (changes = {}) => ({
           estado: "ACEPTADA",
           personaId: "persona-publica",
           esAnonima: false,
+          personaPublica: { id: "persona-publica", nombreFantasia: "Nube" },
         },
-        { id: "anonima", estado: "ACEPTADA", personaId: null, esAnonima: true },
+        { id: "anonima", estado: "ACEPTADA", personaId: null, esAnonima: true, personaPublica: null },
       ],
     },
   ],
@@ -94,6 +97,7 @@ const showPage = (entry = "/proyectos/proyecto-real") =>
         <Route path="/proyectos/:id" element={<ProjectDetailPage />} />
         <Route path="/proyectos/:id/avance" element={<ProjectDetailPage />} />
         <Route path="/postulaciones" element={<ApplicationsPage />} />
+        <Route path="/comunidad/:id" element={<PersonDetailPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -137,13 +141,13 @@ test.each([null, "colectivo", "colaboradora"])(
       screen.getByRole("heading", { name: "Desarrollo frontend" }),
     ).toBeInTheDocument();
     expect(screen.getByText("8 horas mensuales")).toBeInTheDocument();
-    expect(screen.getByText("2 / 3 ocupantes")).toBeInTheDocument();
+    expect(screen.getByText("1 cupo disponible")).toBeInTheDocument();
     expect(screen.getByText("React")).toBeInTheDocument();
     expect(screen.getByText("Javascript")).toBeInTheDocument();
     expect(screen.getByText("gratuita")).toBeInTheDocument();
     expect(screen.getByText("Búsqueda abierta")).toBeInTheDocument();
     expect(screen.getByText("Sin vencimiento")).toBeInTheDocument();
-    expect(screen.getByText("Participante · persona-")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nube" })).toHaveAttribute("href", "/comunidad/persona-publica");
     expect(screen.getByText("Participación anónima")).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: /perfil de participante/i }),
@@ -183,6 +187,30 @@ const seleccionarActor = (tipo = "colectivo", id = "colectivo-real") => {
       tipo === "colectivo" && value.colectivoId === id,
   });
 };
+
+test("el nombre de perfil público permite navegar a la persona y las anónimas no tienen enlace", async () => {
+  seleccionarActor("colaboradora", "persona-real");
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(url === "colaboradores/persona-publica" ? {
+    id: "persona-publica", nombreFantasia: "Nube", nombre: "Nombre civil", apellido: "Apellido civil", presentacion: "Perfil público de prueba", habilidades: [], aceptaMensajeriaInterna: false,
+  } : project())));
+  showPage();
+  const enlace = await screen.findByRole("link", { name: "Nube" });
+  expect(enlace).toHaveAttribute("href", "/comunidad/persona-publica");
+  expect(screen.getByText("Participación anónima").closest("a")).toBeNull();
+  userEvent.click(enlace);
+  expect(await screen.findByRole("heading", { name: "Nube", level: 1 })).toBeInTheDocument();
+  expect(screen.getByText("Perfil público de prueba")).toBeInTheDocument();
+  expect(screen.queryByText(/Nombre civil|Apellido civil/)).toBeNull();
+});
+
+test("una participación pública antigua sin nombre de perfil ofrece Ver perfil", async () => {
+  const value = project();
+  value.perfiles[0].postulacionesAceptadas[0].personaPublica.nombreFantasia = null;
+  axios.request.mockResolvedValue(response(value));
+  showPage();
+  expect(await screen.findByRole("link", { name: "Ver perfil" })).toHaveAttribute("href", "/comunidad/persona-publica");
+  expect(screen.queryByText(/Participante ·/)).toBeNull();
+});
 
 const pendiente = (anonymous = false) => ({
   id: "postulacion-enviada", personaId: anonymous ? null : "persona-real",
@@ -269,10 +297,12 @@ test("permite cancelar sin enviar, descarta el anonimato elegido y admite postul
   seleccionarActor("colaboradora", "persona-real");
   const value = project();
   value.perfiles[0].limiteColaboraciones = 2;
+  value.perfiles[0].cuposDisponibles = 0;
   axios.request.mockResolvedValue(response(value));
   showPage();
   userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
   userEvent.selectOptions(screen.getByLabelText(/contribución sea anónima/), "true");
+  expect(screen.getByText("0 cupos disponibles")).toBeInTheDocument();
   userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   expect(screen.queryByRole("form")).toBeNull();
   expect(axios.request).toHaveBeenCalledTimes(1);
@@ -637,11 +667,12 @@ test("admite un perfil sin ocupantes, sin habilidades opcionales y sin cupo lím
     habilidadesOpcionales: [],
     postulacionesAceptadas: [],
     limiteColaboraciones: null,
+    cuposDisponibles: null,
   };
   axios.request.mockResolvedValue(response(value));
   showPage();
   expect(
-    await screen.findByText("0 / sin límite ocupantes"),
+    await screen.findByText("Cupos sin límite"),
   ).toBeInTheDocument();
   expect(
     screen.getByText("El equipo todavía está por formarse."),
