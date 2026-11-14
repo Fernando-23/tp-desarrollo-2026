@@ -60,6 +60,23 @@ docker compose up -d --build
 
 Compose conserva Mongo en `mongo-data`. El frontend usa CRA en puerto `FRONTEND_PORT` o 3000; el backend publica `SERVER_PORT`. El arranque del backend precarga únicamente catálogos vacíos mediante `seedBasica.js`. El seed de demostración tiene su invocación comentada; no es necesario para arrancar.
 
+## Deploy en Render
+
+Un solo Web Service con runtime Docker y el `Dockerfile` de la raíz. La imagen compila el front con `REACT_APP_API_URL=/api` y Express lo sirve junto con la API (`middlewares/Frontend.js`): todo queda en el mismo origen, así la cookie de sesión `SameSite=Lax` funciona sin CORS entre sitios. En desarrollo, sin `packages/frontend/build`, ese middleware no hace nada.
+
+Variables en Render:
+
+| Variable | Valor |
+| --- | --- |
+| `MONGO_URI` | URI de Atlas (Network Access con `0.0.0.0/0`). |
+| `JWT_SECRET` | Uno propio del deploy, mínimo 32 caracteres. |
+| `COOKIE_SECURE` | `true`. |
+| `ALLOWED_ORIGINS` | `https://<servicio>.onrender.com`. |
+| `NOTIFICACIONES_EXTERNAS_HABILITADAS`, `EMAIL_PROVEEDOR`, `BREVO_*` | Réplicas por email; ver `.env.example`. |
+| `WEBHOOK_*`, `LINKEDIN_*`, `TWILIO_*` | Opcionales; sin ellas esas integraciones quedan apagadas. |
+
+No definir `PORT` ni `SERVER_PORT`: Render asigna `PORT`. Health check: `/api/health`.
+
 ## Rutas de la interfaz
 
 | Ruta | Función |

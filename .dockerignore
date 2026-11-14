@@ -1,0 +1,10 @@
+.git
+.claude
+**/node_modules
+**/build
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+**/npm-debug.log*
+respaldo-*

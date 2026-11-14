@@ -57,6 +57,7 @@ import { EstadisticasService } from "./services/EstadisticasService.js";
 import { LinkedInService } from "./services/LinkedInService.js";
 
 import { errorHandler } from "./middlewares/ErrorHandler.js";
+import { servirFrontend } from "./middlewares/Frontend.js";
 import { crearAutenticacion } from "./middlewares/Autenticacion.js";
 
 // Lanza un error si falta JWT_SECRET: el servidor no arranca sin secreto.
@@ -126,6 +127,7 @@ const services = { proyectoService, colaboradorService, medioDeContactoService, 
 
 app.use("/api/auth", crearAuthRoutes(authService, configuracionAuth, autenticar));
 app.use("/api", crearRoutes(services, autenticar));
+app.use(servirFrontend());
 app.use(errorHandler);
 
 export default app;
