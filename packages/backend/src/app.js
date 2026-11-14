@@ -39,6 +39,7 @@ import { MedioDeContactoService } from "./services/MedioDeContactoService.js";
 import { NotificacionService } from "./services/NotificacionService.js";
 import { ReplicacionNotificacionService } from "./services/ReplicacionNotificacionService.js";
 import { GmailEmailNotificador } from "./integrations/notificaciones/GmailEmailNotificador.js";
+import { BrevoEmailNotificador } from "./integrations/notificaciones/BrevoEmailNotificador.js";
 import { TwilioSmsNotificador } from "./integrations/notificaciones/TwilioSmsNotificador.js";
 import { TwilioWhatsAppNotificador } from "./integrations/notificaciones/TwilioWhatsAppNotificador.js";
 import { TipoMedioContacto } from "./domain/enums/TipoMedioContacto.js";
@@ -95,7 +96,8 @@ const configuracionNotificaciones = cargarNotificacionesExternas();
 const adaptadoresNotificacion = new Map();
 
 if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.email) {
-    adaptadoresNotificacion.set(TipoMedioContacto.EMAIL, new GmailEmailNotificador(configuracionNotificaciones.email));
+    const NotificadorEmail = configuracionNotificaciones.email.proveedor === "brevo" ? BrevoEmailNotificador : GmailEmailNotificador;
+    adaptadoresNotificacion.set(TipoMedioContacto.EMAIL, new NotificadorEmail(configuracionNotificaciones.email));
 }
 if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.sms) {
     adaptadoresNotificacion.set(TipoMedioContacto.SMS, new TwilioSmsNotificador(configuracionNotificaciones.sms));

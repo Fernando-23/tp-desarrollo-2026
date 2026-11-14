@@ -8,7 +8,7 @@ Trabajo práctico de Desarrollo de Software, UTN FRBA. Monorepo JavaScript con n
 - Autenticación: registro de usuario + actor, login/logout y sesión con JWT en cookie `cav_token` httpOnly. El backend verifica rol, actor y pertenencia de proyectos.
 - Frontend: páginas/componentes → servicios por recurso → cliente Axios con cookies. Los flujos visibles conectados consumen la API; los módulos históricos `services/api.js` y `mockData.js` no sustituyen respuestas fallidas.
 - Mongo: usuarios, colectivos, colaboradores, proyectos, postulaciones, notificaciones y catálogos. Perfiles/hitos están embebidos en proyectos; contactos/cuentas, en colaboradores.
-- Notificaciones internas persistidas; réplicas externas opcionales por Gmail/Twilio. Un mensaje interno creado no acredita entrega externa.
+- Notificaciones internas persistidas; réplicas externas opcionales por email (Brevo o Gmail, según `EMAIL_PROVEEDOR`) y Twilio. Un mensaje interno creado no acredita entrega externa.
 
 ## Preparación local
 

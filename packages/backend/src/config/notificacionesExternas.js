@@ -10,22 +10,7 @@ export function cargarNotificacionesExternas(entorno = process.env) {
         return { habilitadas: false };
     }
 
-    const usuario = entorno.GMAIL_USER?.trim() ?? "";
-    const password = entorno.GMAIL_APP_PASSWORD?.replace(/\s/g, "") ?? "";
-    const timeoutMs = Number(entorno.EMAIL_TIMEOUT_MS ?? "10000");
-    let email = null;
-
-    if (usuario || password) {
-        try {
-            MedioDeContacto.validarValor(TipoMedioContacto.EMAIL, usuario);
-            if (!password || !Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) {
-                throw new Error("Configuración de email inválida.");
-            }
-            email = { usuario, password, timeoutMs };
-        } catch {
-            console.warn("Configuración EMAIL incompleta o inválida. Canal EMAIL deshabilitado; el envío interno continúa disponible.");
-        }
-    }
+    const email = cargarEmail(entorno);
 
     const accountSid = entorno.TWILIO_ACCOUNT_SID?.trim() ?? "";
     const authToken = entorno.TWILIO_AUTH_TOKEN?.trim() ?? "";
@@ -62,4 +47,62 @@ export function cargarNotificacionesExternas(entorno = process.env) {
     }
 
     return { habilitadas: true, email, sms, whatsapp };
+}
+
+const PROVEEDORES_EMAIL = ["gmail", "brevo"];
+const AVISO_EMAIL = "Configuración EMAIL incompleta o inválida. Canal EMAIL deshabilitado; el envío interno continúa disponible.";
+const esTimeoutValido = valor => Number.isInteger(valor) && valor > 0 && valor <= 2_147_483_647;
+
+function cargarEmail(entorno) {
+    const proveedor = entorno.EMAIL_PROVEEDOR?.trim().toLowerCase() || "brevo";
+    if (!PROVEEDORES_EMAIL.includes(proveedor)) {
+        console.warn(`EMAIL_PROVEEDOR debe ser ${PROVEEDORES_EMAIL.join(" o ")}. Canal EMAIL deshabilitado; el envío interno continúa disponible.`);
+        return null;
+    }
+
+    const timeoutMs = Number(entorno.EMAIL_TIMEOUT_MS ?? "10000");
+    return proveedor === "brevo" ? cargarEmailBrevo(entorno, timeoutMs) : cargarEmailGmail(entorno, timeoutMs);
+}
+
+function cargarEmailGmail(entorno, timeoutMs) {
+    const usuario = entorno.GMAIL_USER?.trim() ?? "";
+    const password = entorno.GMAIL_APP_PASSWORD?.replace(/\s/g, "") ?? "";
+    if (!usuario && !password) return null;
+
+    try {
+        MedioDeContacto.validarValor(TipoMedioContacto.EMAIL, usuario);
+        if (!password || !esTimeoutValido(timeoutMs)) throw new Error("Configuración de email inválida.");
+        return { proveedor: "gmail", usuario, password, timeoutMs };
+    } catch {
+        console.warn(AVISO_EMAIL);
+        return null;
+    }
+}
+
+function cargarEmailBrevo(entorno, timeoutMs) {
+    const apiKey = entorno.BREVO_API_KEY?.trim() ?? "";
+    const remitenteEmail = entorno.BREVO_REMITENTE_EMAIL?.trim() ?? "";
+    const remitenteNombre = entorno.BREVO_REMITENTE_NOMBRE?.trim() ?? "";
+    if (!apiKey && !remitenteEmail) return null;
+
+    try {
+        MedioDeContacto.validarValor(TipoMedioContacto.EMAIL, remitenteEmail);
+        if (!apiKey || /\s/.test(apiKey) || remitenteNombre.length > 70 || !esTimeoutValido(timeoutMs)) {
+            throw new Error("Configuración de email inválida.");
+        }
+        // La clave de SMTP (xsmtpsib-) no autentica contra la API HTTP.
+        if (apiKey.startsWith("xsmtpsib-")) {
+            console.warn("BREVO_API_KEY es una clave SMTP; se necesita una API key v3 (xkeysib-).");
+            return null;
+        }
+        return {
+            proveedor: "brevo",
+            apiKey,
+            remitente: { email: remitenteEmail, nombre: remitenteNombre || null },
+            timeoutMs,
+        };
+    } catch {
+        console.warn(AVISO_EMAIL);
+        return null;
+    }
 }
