@@ -109,6 +109,10 @@ test.each([null, "colectivo", "colaboradora"])(
     ).toBeInTheDocument();
     expect(within(screen.getByRole("article")).getAllByText("React")).toHaveLength(1);
     expect(screen.getByText("1 proyectos para explorar")).toBeInTheDocument();
+    expect(screen.getByRole("heading", {
+      name: tipo === "colectivo" ? "Explorá proyectos publicados" : "Buscá tu próximo proyecto",
+    })).toBeInTheDocument();
+    if (tipo === "colectivo") expect(screen.queryByText("ENCONTRÁ DÓNDE APORTAR")).toBeNull();
     expect(axios.request).toHaveBeenCalledWith(
       expect.objectContaining({ url: "proyectos?orden=recientes", signal: expect.anything() }),
     );
@@ -555,7 +559,7 @@ test("mantiene una tarjeta por proyecto y muestra la coincidencia de cada perfil
   expect(within(tarjeta).getByText("Desarrollo frontend")).toBeInTheDocument();
   expect(within(tarjeta).getByText("Coincidencia PARCIAL")).toBeInTheDocument();
   expect(within(tarjeta).getByText("Cubrís 1 de 2 habilidades requeridas.")).toBeInTheDocument();
-  expect(within(tarjeta).queryByText(/Te falta:/)).toBeNull();
+  expect(within(tarjeta).getByText("Te falta: JavaScript.")).toBeInTheDocument();
   expect(within(tarjeta).getByText("Desarrollo web")).toBeInTheDocument();
   expect(within(tarjeta).getByText("Coincidencia TOTAL")).toBeInTheDocument();
   expect(within(tarjeta).getByText("1 cupo disponible")).toBeInTheDocument();

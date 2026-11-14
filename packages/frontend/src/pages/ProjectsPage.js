@@ -49,6 +49,9 @@ export function ProjectCard({ project, index = 0, returnTo, showCompatibility = 
               Coincidencia {perfil.coincidencia.nivel}
             </Badge>
             <small>Cubrís {perfil.coincidencia.cantidadCoincidentes} de {perfil.coincidencia.cantidadRequeridas} habilidades requeridas.</small>
+            {perfil.coincidencia.nivel === "PARCIAL" && (
+              <small>Te {perfil.coincidencia.habilidadesFaltantes.length === 1 ? "falta" : "faltan"}: {perfil.coincidencia.habilidadesFaltantes.map(habilidad => habilidad.titulo).join(", ")}.</small>
+            )}
             <CuposBadge cupos={perfil.cuposDisponibles} />
           </div>
         ))}
@@ -203,7 +206,7 @@ export default function ProjectsPage({ ownOnly = false }) {
             ["q", "abiertos", "compatibles"].forEach(key => next.delete(key));
             return next;
           }, { replace: true })}>Limpiar filtros</button>}
-        </div> : <ProjectFilters key={actor?.id || "publico"} applied={applied} onSearch={searchProjects} isCollaborator={isCollaborator} loading={resource.loading} />}
+        </div> : <ProjectFilters key={actor?.id || "publico"} applied={applied} onSearch={searchProjects} isCollaborator={isCollaborator} isOrganization={isOrganization} loading={resource.loading} />}
         {compatibleId && <Notice>Estos proyectos tienen al menos un perfil con habilidades requeridas que coinciden con las tuyas. Combiná con “Con búsqueda abierta” para ver los que reciben postulaciones.</Notice>}
         <Resource resource={resource}>
           <p className="result-count" aria-live="polite">
