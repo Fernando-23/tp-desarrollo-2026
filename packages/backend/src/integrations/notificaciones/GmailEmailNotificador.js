@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { armarEmailNotificacion } from "./plantillaEmailNotificacion.js";
 
 export class GmailEmailNotificador {
     constructor({ usuario, password, timeoutMs = 10000 }, crearTransporte = nodemailer.createTransport) {
@@ -14,17 +15,12 @@ export class GmailEmailNotificador {
     }
 
     async enviar({ destino, contenido, contexto }) {
+        const { asunto, texto } = armarEmailNotificacion(contenido, contexto);
         const resultado = await this.transporte.sendMail({
             from: this.remitente,
             to: destino,
-            subject: "Nueva notificación de colaboración",
-            text: [
-                `Colectivo: ${contexto.colectivo}`,
-                `Proyecto: ${contexto.proyecto}`,
-                `Perfil: ${contexto.perfil}`,
-                "",
-                contenido,
-            ].join("\n"),
+            subject: asunto,
+            text: texto,
         });
 
         const aceptado = Array.isArray(resultado?.accepted) && resultado.accepted.some(email =>

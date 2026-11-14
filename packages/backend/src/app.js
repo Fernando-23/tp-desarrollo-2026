@@ -39,6 +39,7 @@ import { MedioDeContactoService } from "./services/MedioDeContactoService.js";
 import { NotificacionService } from "./services/NotificacionService.js";
 import { ReplicacionNotificacionService } from "./services/ReplicacionNotificacionService.js";
 import { GmailEmailNotificador } from "./integrations/notificaciones/GmailEmailNotificador.js";
+import { BrevoEmailNotificador } from "./integrations/notificaciones/BrevoEmailNotificador.js";
 import { TwilioSmsNotificador } from "./integrations/notificaciones/TwilioSmsNotificador.js";
 import { TwilioWhatsAppNotificador } from "./integrations/notificaciones/TwilioWhatsAppNotificador.js";
 import { TipoMedioContacto } from "./domain/enums/TipoMedioContacto.js";
@@ -56,6 +57,7 @@ import { EstadisticasService } from "./services/EstadisticasService.js";
 import { LinkedInService } from "./services/LinkedInService.js";
 
 import { errorHandler } from "./middlewares/ErrorHandler.js";
+import { servirFrontend } from "./middlewares/Frontend.js";
 import { crearAutenticacion } from "./middlewares/Autenticacion.js";
 
 // Lanza un error si falta JWT_SECRET: el servidor no arranca sin secreto.
@@ -95,7 +97,8 @@ const configuracionNotificaciones = cargarNotificacionesExternas();
 const adaptadoresNotificacion = new Map();
 
 if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.email) {
-    adaptadoresNotificacion.set(TipoMedioContacto.EMAIL, new GmailEmailNotificador(configuracionNotificaciones.email));
+    const NotificadorEmail = configuracionNotificaciones.email.proveedor === "brevo" ? BrevoEmailNotificador : GmailEmailNotificador;
+    adaptadoresNotificacion.set(TipoMedioContacto.EMAIL, new NotificadorEmail(configuracionNotificaciones.email));
 }
 if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.sms) {
     adaptadoresNotificacion.set(TipoMedioContacto.SMS, new TwilioSmsNotificador(configuracionNotificaciones.sms));
@@ -124,6 +127,7 @@ const services = { proyectoService, colaboradorService, medioDeContactoService, 
 
 app.use("/api/auth", crearAuthRoutes(authService, configuracionAuth, autenticar));
 app.use("/api", crearRoutes(services, autenticar));
+app.use(servirFrontend());
 app.use(errorHandler);
 
 export default app;

@@ -62,9 +62,46 @@ describe('AuthService', () => {
         test('con rol COLABORADORA crea la persona y no un colectivo', async () => {
             const { usuario } = await registrarPersona();
 
-            expect(colaboradorService.crearColaborador).toHaveBeenCalledWith(datosPersona);
+            expect(colaboradorService.crearColaborador).toHaveBeenCalledWith(expect.objectContaining(datosPersona));
             expect(colectivoService.cargarColectivo).not.toHaveBeenCalled();
             expect(usuario).toMatchObject({ rol: 'COLABORADORA', actorId: personaId });
+        });
+
+        describe('email de la cuenta como medio de contacto', () => {
+            const registrarPersonaCon = (persona, email = 'Ada@Ejemplo.org') => service.registrar({
+                email, password: 'clave-segura', rol: RolUsuario.COLABORADORA, persona,
+            });
+            const mediosEnviados = () => colaboradorService.crearColaborador.mock.calls[0][0].mediosDeContacto;
+
+            test('sin medios cargados agrega el email de la cuenta normalizado como EMAIL', async () => {
+                await registrarPersonaCon(datosPersona);
+
+                expect(mediosEnviados()).toEqual([{ tipo: 'EMAIL', valor: 'ada@ejemplo.org' }]);
+                expect(datosPersona).not.toHaveProperty('mediosDeContacto');
+            });
+
+            test('conserva los medios que cargó la persona y suma el email de la cuenta al final', async () => {
+                const whatsapp = { tipo: 'WHATSAPP', valor: '+5491112345678' };
+                const otroEmail = { tipo: 'EMAIL', valor: 'personal@ejemplo.org' };
+
+                await registrarPersonaCon({ ...datosPersona, mediosDeContacto: [whatsapp, otroEmail] });
+
+                expect(mediosEnviados()).toEqual([whatsapp, otroEmail, { tipo: 'EMAIL', valor: 'ada@ejemplo.org' }]);
+            });
+
+            test('no lo duplica si ya lo cargó como EMAIL, aunque cambien mayúsculas o espacios', async () => {
+                const mismoEmail = { tipo: 'EMAIL', valor: ' ADA@ejemplo.org ' };
+
+                await registrarPersonaCon({ ...datosPersona, mediosDeContacto: [mismoEmail] });
+
+                expect(mediosEnviados()).toEqual([mismoEmail]);
+            });
+
+            test('el registro de un colectivo no recibe medios de contacto', async () => {
+                await registrarColectivo();
+
+                expect(colectivoService.cargarColectivo).toHaveBeenCalledWith(datosColectivo);
+            });
         });
 
         test('rechaza un email ya registrado sin crear otro actor', async () => {
