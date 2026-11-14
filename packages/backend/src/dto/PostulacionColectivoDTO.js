@@ -9,6 +9,10 @@ export class PostulacionColectivoDTO extends PostulacionDTO {
         this.resumenEvaluacion = {
             habilidades: persona.habilidades.map(habilidad => ({ codigo: habilidad.codigo, titulo: habilidad.titulo })),
         };
+        if (!comparteDatos) {
+            this.resumenEvaluacion.nombreFantasia = persona.nombreFantasia ?? null;
+            this.resumenEvaluacion.presentacion = persona.presentacion ?? null;
+        }
         this.personaId = comparteDatos ? persona.id : null;
         this.personaColaboradora = comparteDatos ? {
             id: persona.id,

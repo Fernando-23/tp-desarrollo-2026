@@ -91,7 +91,10 @@ export const postulacionAceptadaColectivoResponseSchema = postulacionAceptadaRes
 });
 
 export const postulacionSinDatosColectivoResponseSchema = postulacionResponseSchema.extend({
-    resumenEvaluacion: resumenEvaluacionSchema,
+    resumenEvaluacion: resumenEvaluacionSchema.extend({
+        nombreFantasia: z.string().nullable(),
+        presentacion: z.string().nullable(),
+    }),
     estado: z.enum([EstadoPostulacion.PENDIENTE, EstadoPostulacion.RECHAZADA, EstadoPostulacion.BAJA]),
     personaId: z.null(),
     personaColaboradora: z.null(),

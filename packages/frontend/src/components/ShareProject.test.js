@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import ShareProject, { mensajeProyecto, MAX_MENSAJE_LINKEDIN } from "./ShareProject";
 import { useActor } from "../hooks/useActor";
@@ -11,15 +11,36 @@ jest.mock("../services/linkedin", () => ({
 }));
 
 const proyecto = { colectivoId: "ong", id: "014e8f92-5288-40af-a02b-14f352e02df6", titulo: "Mapa solidario", descripcion: "Una app para colaborar" };
-function mostrar(tipo = "colaboradora") {
+function mostrar(tipo = "colectivo", abrir = true) {
   useActor.mockReturnValue({ actor: tipo ? { tipo, id: tipo === "colectivo" ? "ong" : "persona-demo" } : null });
-  return render(<MemoryRouter><ShareProject project={proyecto} /></MemoryRouter>);
+  const vista = render(<MemoryRouter><ShareProject project={proyecto} /></MemoryRouter>);
+  const boton = screen.queryByRole("button", { name: "Compartir proyecto" });
+  if (abrir && boton) fireEvent.click(boton);
+  return vista;
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
   linkedinService.estado.mockResolvedValue({ configurado: true, conectado: true });
   linkedinService.publicarProyecto.mockResolvedValue({ publicado: true, publicacionId: "urn:li:share:123" });
+});
+
+test("el editor se abre a pedido sin consultar LinkedIn y conserva el borrador al cerrarlo", () => {
+  mostrar("colectivo", false);
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Compartir proyecto" }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Mi borrador" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar publicación" }));
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Compartir proyecto" }));
+  expect(screen.getByRole("textbox")).toHaveValue("Mi borrador");
+  expect(linkedinService.estado).not.toHaveBeenCalled();
+});
+
+test("no muestra la acción de difundir a una colaboradora", () => {
+  mostrar("colaboradora");
+  expect(screen.queryByRole("button", { name: "Compartir proyecto" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
 
 test("muestra un editor precargado con el enlace directo al proyecto", () => {
@@ -68,6 +89,28 @@ test("bloquea el envío vacío y limita la longitud", () => {
   fireEvent.change(editor, { target: { value: "   " } });
   expect(screen.getByRole("button", { name: "Publicar en LinkedIn" })).toBeDisabled();
   expect(linkedinService.publicarProyecto).not.toHaveBeenCalled();
+});
+
+test("cambiar de proyecto descarta el editor y el borrador anteriores", () => {
+  const vista = mostrar();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Borrador anterior" } });
+  vista.rerender(<MemoryRouter><ShareProject project={{ ...proyecto, id: "otro", titulo: "Otro proyecto" }} /></MemoryRouter>);
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Compartir proyecto" }));
+  expect(screen.getByRole("textbox").value).toContain("Otro proyecto");
+  expect(screen.getByRole("textbox").value).not.toContain("Borrador anterior");
+});
+
+test("no publica si cambia el actor durante la comprobación de conexión", async () => {
+  let resolver;
+  linkedinService.estado.mockImplementation(() => new Promise(resolve => { resolver = resolve; }));
+  const vista = mostrar();
+  fireEvent.click(screen.getByRole("button", { name: "Publicar en LinkedIn" }));
+  useActor.mockReturnValue({ actor: { tipo: "colaboradora", id: "otra-persona" } });
+  vista.rerender(<MemoryRouter><ShareProject project={proyecto} /></MemoryRouter>);
+  await act(async () => { resolver({ configurado: true, conectado: true }); });
+  expect(linkedinService.publicarProyecto).not.toHaveBeenCalled();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
 
 test("pide conectar LinkedIn si todavía no hay autorización", async () => {

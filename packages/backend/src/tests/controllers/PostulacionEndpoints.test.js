@@ -503,7 +503,7 @@ describe('Endpoints de postulaciones', () => {
         expect(repository.save).not.toHaveBeenCalled();
     });
 
-    test('lista solo las postulaciones del colectivo y serializa un resumen sin datos personales ni ciclos', async () => {
+    test('lista solo las postulaciones del colectivo con alias y presentación sin datos de contacto ni ciclos', async () => {
         const { status, body } = await consultar('GET', ruta());
 
         expect(status).toBe(200);
@@ -512,11 +512,35 @@ describe('Endpoints de postulaciones', () => {
             id: primera.id, personaId: null, proyectoId: perfil.proyecto.id, perfilId: perfil.id,
             fechaPostulacion: primera.fechaPostulacion.toISOString(), fechaRevision: null, estado: 'PENDIENTE', esAnonima: false,
             fechaBaja: null, origenBaja: null, personaColaboradora: null,
-            resumenEvaluacion: { habilidades: [{ codigo: 'react', titulo: 'React' }] },
+            resumenEvaluacion: { habilidades: [{ codigo: 'react', titulo: 'React' }], nombreFantasia: 'Ana', presentacion: null },
         });
         expect(body[1].personaId).toBeNull();
         for (const dto of body) expect(postulacionColectivoResponseSchema.safeParse(dto).success).toBe(true);
         expect(JSON.stringify(body)).not.toMatch(/privado|mediosDeContacto/);
+    });
+
+    test('admite nombre de fantasía y presentación ausentes en la evaluación de una pendiente', async () => {
+        primera.personaColaboradora.nombreFantasia = null;
+        const pendiente = (await consultar('GET', ruta())).body.find(p => p.id === primera.id);
+        expect(pendiente.resumenEvaluacion).toMatchObject({ nombreFantasia: null, presentacion: null });
+        expect(postulacionColectivoResponseSchema.safeParse(pendiente).success).toBe(true);
+        for (const dato of [{ nombre: 'Nombre privado' }, { apellido: 'Apellido privado' }, { cuentas: [] }, { mediosDeContacto: [] }]) {
+            expect(postulacionColectivoResponseSchema.safeParse({
+                ...pendiente, resumenEvaluacion: { ...pendiente.resumenEvaluacion, ...dato },
+            }).success).toBe(false);
+        }
+    });
+
+    test.each(['PENDIENTE', 'RECHAZADA', 'BAJA'])('el resumen de una %s muestra alias y presentación sin contactos', async estado => {
+        primera.personaColaboradora.presentacion = 'Experiencia en pruebas';
+        primera.estado = estado;
+        const dto = (await consultar('GET', ruta())).body.find(p => p.id === primera.id);
+        expect(dto).toMatchObject({ personaId: null, personaColaboradora: null });
+        expect(dto.resumenEvaluacion).toEqual({ habilidades: [{ codigo: 'react', titulo: 'React' }], nombreFantasia: 'Ana', presentacion: 'Experiencia en pruebas' });
+        expect(postulacionColectivoResponseSchema.safeParse(dto).success).toBe(true);
+        expect(postulacionColectivoResponseSchema.safeParse({
+            ...dto, resumenEvaluacion: { ...dto.resumenEvaluacion, mediosDeContacto: [] },
+        }).success).toBe(false);
     });
 
     test('devuelve lista vacía si el colectivo no tiene postulaciones', async () => {
@@ -562,9 +586,9 @@ describe('Endpoints de postulaciones', () => {
         expect(creada.body).not.toHaveProperty('personaColaboradora');
         const pendiente = (await consultar('GET', ruta())).body.find(p => p.id === creada.body.id);
         expect(pendiente).toMatchObject({ personaId: null, personaColaboradora: null });
-        expect(pendiente.resumenEvaluacion).toEqual({ habilidades: [{ codigo: 'react', titulo: 'React' }] });
+        expect(pendiente.resumenEvaluacion).toEqual({ habilidades: [{ codigo: 'react', titulo: 'React' }], nombreFantasia: 'Dani', presentacion: 'Desarrollo web' });
         expect(postulacionColectivoResponseSchema.safeParse({
-            ...pendiente, resumenEvaluacion: { habilidades: [{ codigo: 'react', titulo: 'React', nombre: 'Nombre privado' }] },
+            ...pendiente, resumenEvaluacion: { ...pendiente.resumenEvaluacion, habilidades: [{ codigo: 'react', titulo: 'React', nombre: 'Nombre privado' }] },
         }).success).toBe(false);
         expect(JSON.stringify(pendiente)).not.toMatch(/Nombre privado|Apellido privado|privado@example.com|nombreUsuario|mediosDeContacto/);
         expect(creada.body).not.toHaveProperty('resumenEvaluacion');
