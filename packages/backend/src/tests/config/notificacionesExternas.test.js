@@ -11,6 +11,7 @@ const brevo = {
 
 const gmail = {
     NOTIFICACIONES_EXTERNAS_HABILITADAS: "true",
+    EMAIL_PROVEEDOR: "gmail",
     GMAIL_USER: "cuenta@gmail.com",
     GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop",
 };
@@ -90,7 +91,19 @@ describe("cargarNotificacionesExternas: canal EMAIL", () => {
         expect(aviso).toHaveBeenCalledWith(expect.stringMatching(/EMAIL_PROVEEDOR/));
     });
 
-    test("sin EMAIL_PROVEEDOR se mantiene Gmail", () => {
+    test("sin EMAIL_PROVEEDOR se usa Brevo", () => {
+        const { EMAIL_PROVEEDOR, ...sinProveedor } = brevo;
+        const { email } = cargarNotificacionesExternas(sinProveedor);
+
+        expect(email.proveedor).toBe("brevo");
+    });
+
+    test("sin EMAIL_PROVEEDOR las variables de Gmail no alcanzan para activar EMAIL", () => {
+        const { EMAIL_PROVEEDOR, ...soloGmail } = gmail;
+        expect(cargarNotificacionesExternas(soloGmail).email).toBeNull();
+    });
+
+    test("con EMAIL_PROVEEDOR=gmail arma la configuración de Gmail", () => {
         const { email } = cargarNotificacionesExternas(gmail);
 
         expect(email).toEqual({ proveedor: "gmail", usuario: "cuenta@gmail.com", password: "abcdefghijklmnop", timeoutMs: 10000 });
@@ -102,7 +115,7 @@ describe("cargarNotificacionesExternas: canal EMAIL", () => {
     });
 
     test("con EMAIL_PROVEEDOR=gmail se ignoran las variables de Brevo", () => {
-        const { email } = cargarNotificacionesExternas({ ...brevo, ...gmail, EMAIL_PROVEEDOR: "gmail" });
+        const { email } = cargarNotificacionesExternas({ ...brevo, ...gmail });
         expect(email.proveedor).toBe("gmail");
     });
 

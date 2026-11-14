@@ -93,7 +93,10 @@ describe('Endpoints de autenticación con cookie httpOnly', () => {
 
         expect(res.status).toBe(201);
         expect(res.body).toMatchObject({ rol: 'COLABORADORA', actorId: personaId });
-        expect(colaboradorService.crearColaborador).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'Ada' }));
+        expect(colaboradorService.crearColaborador).toHaveBeenCalledWith(expect.objectContaining({
+            nombre: 'Ada',
+            mediosDeContacto: [{ tipo: 'EMAIL', valor: 'ada@ejemplo.org' }],
+        }));
     });
 
     test.each([

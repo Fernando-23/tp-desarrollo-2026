@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { Usuario } from "../domain/Usuario.js";
 import { RolUsuario } from "../domain/enums/RolUsuario.js";
+import { TipoMedioContacto } from "../domain/enums/TipoMedioContacto.js";
 import { ConflictError } from "../domain/errors/ConflictError.js";
 import { CredencialesInvalidasError, NoAutenticadoError } from "../domain/errors/AuthErrors.js";
 
@@ -27,7 +28,7 @@ export class AuthService {
         // Si los datos del actor son inválidos falla acá, antes de guardar el usuario.
         const actor = rol === RolUsuario.COLECTIVO
             ? await this.colectivoService.cargarColectivo(colectivo)
-            : await this.colaboradorService.crearColaborador(persona);
+            : await this.colaboradorService.crearColaborador(this._conEmailDeCuenta(persona, email));
 
         let usuario;
         try {
@@ -40,6 +41,17 @@ export class AuthService {
             throw error;
         }
         return { usuario, token: this._firmar(usuario) };
+    }
+
+    // El email de la cuenta arranca como medio de contacto EMAIL para recibir las réplicas de
+    // las notificaciones. Es una copia: la persona puede editarlo o borrarlo desde sus medios.
+    _conEmailDeCuenta(persona, email) {
+        const mediosDeContacto = persona.mediosDeContacto ?? [];
+        const emailCuenta = Usuario.normalizarEmail(email);
+        const yaCargado = mediosDeContacto.some(medio =>
+            medio.tipo === TipoMedioContacto.EMAIL && medio.valor?.trim().toLowerCase() === emailCuenta);
+        if (yaCargado) return persona;
+        return { ...persona, mediosDeContacto: [...mediosDeContacto, { tipo: TipoMedioContacto.EMAIL, valor: emailCuenta }] };
     }
 
     async iniciarSesion({ email, password }) {
