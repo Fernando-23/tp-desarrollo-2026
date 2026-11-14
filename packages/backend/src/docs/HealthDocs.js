@@ -7,6 +7,7 @@ extendZodWithOpenApi(z);
 const healthDoc = registry.register("EstadoServicio", z.object({ estado: z.literal("ok") }));
 
 registry.registerPath({
+    tags: ["Health"],
     method: "get",
     path: "/api/health",
     summary: "Comprueba que el backend responde",

@@ -15,6 +15,7 @@ const respuestasAuth = {
 };
 
 registry.registerPath({
+    tags: ["Postulaciones"],
     method: "patch",
     path: "/api/colectivos/{colectivoId}/postulaciones/{id}/baja",
     summary: "Da de baja una única postulación aceptada de un perfil",
@@ -34,6 +35,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Postulaciones"],
     method: "delete",
     path: "/api/colaboradores/{personaId}/proyectos/{proyectoId}/participacion",
     summary: "Da de baja la participación de una persona en todos los perfiles de un proyecto",
@@ -53,6 +55,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Postulaciones"],
     method: "delete",
     path: "/api/colectivos/{colectivoId}/proyectos/{proyectoId}/participantes/{personaId}",
     summary: "Desasocia una persona de todos los perfiles en los que participa en un proyecto",
@@ -72,6 +75,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Postulaciones"],
     method: "get",
     path: "/api/colaboradores/{personaId}/postulaciones",
     summary: "Consulta la bandeja privada de postulaciones de la persona autenticada",
@@ -90,6 +94,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Postulaciones"],
     method: "post",
     path: "/api/colaboradores/{personaId}/postulaciones",
     summary: "Postula una persona colaboradora a un perfil de un proyecto",
@@ -112,6 +117,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Postulaciones"],
     method: "get",
     path: "/api/colectivos/{colectivoId}/postulaciones",
     summary: "Lista las postulaciones recibidas por un colectivo",
@@ -130,6 +136,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Postulaciones"],
     method: "patch",
     path: "/api/colectivos/{colectivoId}/postulaciones/{id}/aceptacion",
     summary: "Acepta manualmente una postulación pendiente",
@@ -149,6 +156,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Postulaciones"],
     method: "patch",
     path: "/api/colectivos/{colectivoId}/postulaciones/{id}/rechazo",
     summary: "Rechaza manualmente una postulación pendiente",

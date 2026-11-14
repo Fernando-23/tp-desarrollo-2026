@@ -6,6 +6,7 @@ const crearSchemaDoc = registry.register("CrearNotificacion", crearNotificacionS
 const respuestaSchemaDoc = registry.register("Notificacion", notificacionResponseSchema);
 
 registry.registerPath({
+    tags: ["Notificaciones"],
     method: "get",
     path: "/api/colaboradores/{id}/notificaciones",
     summary: "Consulta las notificaciones recibidas por una persona colaboradora",
@@ -22,6 +23,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Notificaciones"],
     method: "get",
     path: "/api/colectivos/{colectivoId}/notificaciones",
     summary: "Consulta las notificaciones enviadas por un colectivo",
@@ -38,6 +40,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Notificaciones"],
     method: "post",
     path: "/api/colectivos/{colectivoId}/notificaciones",
     summary: "Envía una notificación interna a una persona colaboradora",

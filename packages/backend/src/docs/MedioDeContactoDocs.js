@@ -11,6 +11,7 @@ const rutaColeccion = "/api/colaboradores/{id}/medios-de-contacto";
 const rutaIndividual = `${rutaColeccion}/{medioId}`;
 
 registry.registerPath({
+    tags: ["Medios de contacto"],
     method: "get",
     path: rutaColeccion,
     summary: "Lista los medios de contacto del colaborador",
@@ -25,6 +26,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Medios de contacto"],
     method: "post",
     path: rutaColeccion,
     summary: "Agrega un medio de contacto al colaborador",
@@ -46,6 +48,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Medios de contacto"],
     method: "get",
     path: rutaIndividual,
     summary: "Consulta un medio de contacto del colaborador",
@@ -60,6 +63,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Medios de contacto"],
     method: "patch",
     path: rutaIndividual,
     summary: "Modifica únicamente el medio de contacto indicado",
@@ -80,6 +84,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Medios de contacto"],
     method: "delete",
     path: rutaIndividual,
     summary: "Elimina únicamente el medio de contacto indicado",

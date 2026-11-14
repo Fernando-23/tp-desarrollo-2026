@@ -62,6 +62,7 @@ const proyectoDetalleRespuestaDoc = registry.register("ProyectoDetalleRespuesta"
 }));
 
 registry.registerPath({
+    tags: ["Hitos"],
     method: "patch", path: "/api/proyectos/{proyectoId}/hitos",
     summary: "Guarda el historial completo de hitos, incluido su orden",
     description: "Solo el colectivo dueño. Reemplazo atómico: IDs existentes conservan su fecha, entradas sin ID crean hitos con fecha del servidor y los IDs omitidos se eliminan. Exige descripciones de al menos 3 caracteres, porcentajes enteros de 1 a 100 estrictamente crecientes e IDs únicos pertenecientes al proyecto. [] elimina todos. versionHitos debe ser la de la lectura inicial. No modifica perfiles ni otros datos del proyecto.",
@@ -78,6 +79,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Proyectos"],
     method: "patch",
     path: "/api/proyectos/{id}",
     summary: "Actualiza título, descripción y enlaces de un proyecto",
@@ -97,6 +99,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Proyectos"],
     method: "post",
     path: "/api/proyectos",
     summary: "Crea un nuevo proyecto",
@@ -115,6 +118,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Proyectos"],
     method: "patch",
     path: "/api/proyectos/{id}/cierre",
     summary: "Cierra un proyecto manualmente",
@@ -126,6 +130,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Proyectos"],
     method: "get",
     path: "/api/proyectos",
     summary: "Obtiene el listado de todos los proyectos",
@@ -142,6 +147,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Proyectos"],
     method: "get",
     path: "/api/proyectos/{id}",
     summary: "Busca un proyecto específico por su ID",
@@ -156,6 +162,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Proyectos"],
     method: "get",
     path: "/api/colectivos/{colectivoId}/proyectos",
     summary: "Lista los proyectos de un colectivo",
@@ -169,6 +176,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Proyectos"],
     method: "get",
     path: "/api/proyectos/compatibles",
     summary: "Busca proyectos abiertos con algún perfil compatible con las habilidades de un colaborador",
@@ -185,6 +193,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Proyectos"],
     method: "get",
     path: "/api/proyectos/{id}/perfiles/{perfilId}/colaboradores-compatibles",
     summary: "Busca colaboradores que cumplan todas las habilidades requeridas de un perfil",
@@ -195,6 +204,7 @@ registry.registerPath({
     },
 });
 registry.registerPath({
+    tags: ["Proyectos"],
   method: "get",
   path: "/api/proyectos/buscador",
   summary: "Busca proyectos por título, descripción, colectivo y habilidades de sus perfiles",

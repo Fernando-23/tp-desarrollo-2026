@@ -12,6 +12,7 @@ const personaPublicaSchemaDoc = registry.register('PersonaColaboradoraPublica', 
 
 // Colaborador (el alta se hace en POST /api/auth/registro)
 registry.registerPath({
+    tags: ["Colaboradores"],
     method: 'get',
     path: '/api/colaboradores/{id}',
     summary: 'Busca una persona colaboradora específica por su ID',
@@ -26,6 +27,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Colaboradores"],
     method: 'get',
     path: '/api/colaboradores',
     summary: 'Obtiene la lista de todos los colaboradores registrados',
@@ -38,6 +40,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Colaboradores"],
     method: 'get',
     path: '/api/colaboradores/buscador',
     summary: 'Busca personas por texto y habilidad',
@@ -50,6 +53,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Colaboradores"],
     method: 'patch',
     path: '/api/colaboradores/{id}',
     summary: 'Actualiza datos personales, habilidades y/o aceptación de mensajería interna',
@@ -68,6 +72,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Colaboradores"],
     method: 'post',
     path: '/api/colaboradores/{id}/cuentas',
     summary: 'Agrega una nueva cuenta (GitHub, Gitlab) a un colaborador',
@@ -83,6 +88,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Colaboradores"],
     method: 'delete',
     path: '/api/colaboradores/{id}/cuentas/{tipo}/{nombreUsuario}',
     summary: 'Elimina una cuenta específica de un colaborador',

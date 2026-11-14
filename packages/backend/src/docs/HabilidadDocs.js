@@ -14,6 +14,7 @@ const habilidadDoc = registry.register("Habilidad", z.object({
 }));
 
 registry.registerPath({
+    tags: ["Habilidades"],
     method: "post",
     path: "/api/habilidades",
     summary: "Registra una habilidad en el catálogo",
@@ -32,6 +33,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Habilidades"],
     method: "get",
     path: "/api/habilidades",
     summary: "Lista las habilidades del catálogo",
@@ -44,6 +46,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Habilidades"],
     method: "get",
     path: "/api/habilidades/{codigo}",
     summary: "Consulta una habilidad por su código",

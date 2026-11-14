@@ -197,6 +197,7 @@ export class ProyectoRepository {
 
     async findFiltrados({ q, habilidades = [], modalidad, orden = "recientes", abiertos = false } = {}, codigosColaborador) {
         if (codigosColaborador && codigosColaborador.length === 0) return [];
+
         const condiciones = [];
         if (q?.trim()) condiciones.push(await this._filtroTexto(q));
         if (abiertos || codigosColaborador) condiciones.push({ estado: EstadoProyecto.PUBLICADO });
@@ -204,12 +205,14 @@ export class ProyectoRepository {
             condiciones.push({ busquedaAbierta: { $ne: false } });
             condiciones.push({ $or: [{ busquedaAbiertaHasta: null }, { busquedaAbiertaHasta: { $gt: new Date() } }] });
         }
+        
         const condicionesPerfil = [];
         if (abiertos) condicionesPerfil.push({ busquedaAbierta: { $ne: false } });
         if (habilidades.length) condicionesPerfil.push({ habilidadesRequeridas: { $in: habilidades } });
         if (codigosColaborador) condicionesPerfil.push({ habilidadesRequeridas: { $in: codigosColaborador } });
         if (modalidad) condicionesPerfil.push({ modalidadesColaboracion: modalidad });
         if (condicionesPerfil.length) condiciones.push({ perfiles: { $elemMatch: { $and: condicionesPerfil } } });
+       
         const docs = await this.model.find(condiciones.length ? { $and: condiciones } : {})
             .sort({ fechaAlta: orden === "antiguos" ? 1 : -1, _id: 1 }).lean();
         return Promise.all(docs.map(doc => this._aDominio(doc)));

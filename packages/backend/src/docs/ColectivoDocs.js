@@ -7,6 +7,7 @@ registry.register("Colectivo", ColectivoSchema);
 const colectivoRespuestaDoc = registry.register("ColectivoRespuesta", colectivoResponseSchema);
 
 registry.registerPath({
+    tags: ["Colectivos"],
     method: "get",
     path: "/api/colectivos/{colectivoId}",
     summary: "Busca un colectivo por su ID",
@@ -21,6 +22,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    tags: ["Colectivos"],
     method: "patch",
     path: "/api/colectivos/{colectivoId}",
     summary: "Actualiza nombre, descripción o ciudad del colectivo activo",

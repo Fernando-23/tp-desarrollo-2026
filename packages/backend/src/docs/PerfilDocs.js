@@ -15,6 +15,7 @@ const paramsProyecto = z.object({ proyectoId: z.string() });
 const paramsPerfil = paramsProyecto.extend({ perfilId: z.string() });
 
 registry.registerPath({
+  tags: ["Perfiles de proyecto"],
   method: "post",
   path: "/api/proyectos/{proyectoId}/perfiles",
   summary: "Agrega un perfil al proyecto y lo persiste dentro de él",
@@ -36,6 +37,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  tags: ["Perfiles de proyecto"],
   method: "get",
   path: "/api/proyectos/{proyectoId}/perfiles",
   summary: "Obtiene los perfiles persistidos de un proyecto",
@@ -50,6 +52,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  tags: ["Perfiles de proyecto"],
   method: "get",
   path: "/api/proyectos/{proyectoId}/perfiles/{perfilId}",
   summary: "Obtiene un perfil que pertenece al proyecto indicado",
@@ -61,6 +64,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  tags: ["Perfiles de proyecto"],
   method: "patch",
   path: "/api/proyectos/{proyectoId}/perfiles/{perfilId}",
   summary: "Actualiza un perfil embebido y persiste el proyecto",
@@ -78,6 +82,7 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  tags: ["Perfiles de proyecto"],
   method: "delete",
   path: "/api/proyectos/{proyectoId}/perfiles/{perfilId}",
   summary: "Elimina el perfil del proyecto y persiste el cambio",

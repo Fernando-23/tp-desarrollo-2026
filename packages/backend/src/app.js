@@ -70,7 +70,12 @@ app.use(express.json());
 app.use(cors({ origin: cargarOrigenesPermitidos(), credentials: true }));
 app.use(cookieParser());
 
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger()));
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(generarSwagger(), {
+    swaggerOptions: {
+        operationsSorter: (a, b) => a.get("path").localeCompare(b.get("path"))
+            || a.get("method").localeCompare(b.get("method")),
+    },
+}));
 
 
 const colectivoRepository = new ColectivoRepository();

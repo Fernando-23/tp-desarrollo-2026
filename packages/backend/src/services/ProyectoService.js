@@ -101,12 +101,14 @@ export class ProyectoService {
     }
 
     async buscarPorHabilidadesDeColaborador(colaboradorId, { q, ...filtros } = {}) {
+        
         const colaborador = await this.colaboradorService.obtenerColaboradorPorId(colaboradorId);
         if (!colaborador) throw new ColaboradorNotFoundError(colaboradorId);
 
         const codigos = colaborador.habilidades.map(h => h.codigo);
 
         if (filtros.habilidades?.length) await this._resolverHabilidades(filtros.habilidades);
+
         const proyectos = await this.proyectoRepository.findAbiertosParaHabilidades(codigos, { q, ...filtros });
         await this.postulacionRepository.cargarEnProyectos(proyectos);
         return this._armarResultadosBusqueda(proyectos, { colaborador, filtros, soloCompatibles: true });
