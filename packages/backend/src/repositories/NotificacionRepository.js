@@ -5,6 +5,10 @@ export class NotificacionRepository {
         this.model = model;
     }
 
+    async existeParaPerfil(proyectoId, perfilId) {
+        return !!await this.model.exists({ proyectoId, perfilId });
+    }
+
     async save(notificacion) {
         const { _id, ...campos } = this._aDocumento(notificacion);
         await this.model.updateOne({ _id }, { $set: campos }, { upsert: true, runValidators: true });

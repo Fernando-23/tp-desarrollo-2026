@@ -817,3 +817,28 @@ test("un proyecto sin enlaces permite editar solo el título y agregar un enlace
     await screen.findByRole("link", { name: /Repositorio de código/ }),
   ).toHaveAttribute("href", "https://example.com/nuevo");
 });
+
+test("crear un perfil desde el detalle persiste y recarga el proyecto con su nuevo rol", async () => {
+  seleccionarActor();
+  jest.spyOn(habilidadesService, "listar").mockResolvedValue([{ codigo: "react", titulo: "React" }]);
+  let actual = project();
+  axios.request.mockImplementation(({ url, method, data }) => {
+    if (url === "proyectos/proyecto-real/perfiles" && method === "POST") {
+      const perfil = { ...data, id: "perfil-nuevo", cuposDisponibles: null, postulacionesAceptadas: [] };
+      actual = { ...actual, perfiles: [...actual.perfiles, perfil] };
+      return Promise.resolve({ status: 201, data: { ...perfil, proyectoId: actual.id } });
+    }
+    return Promise.resolve(response(actual));
+  });
+  showPage();
+  userEvent.click(await screen.findByRole("button", { name: "Agregar perfil" }));
+  const form = await screen.findByRole("form", { name: "Agregar perfil" });
+  userEvent.type(within(form).getByLabelText(/Nombre del rol/), "Tester nuevo");
+  userEvent.type(within(form).getByLabelText(/Descripción del rol/), "Pruebas de la aplicación");
+  userEvent.click(within(form).getByRole("checkbox", { name: "React" }));
+  userEvent.click(within(form).getByRole("button", { name: "Guardar perfil" }));
+  expect(await screen.findByText("Perfil creado.")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Tester nuevo" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("form", { name: "Agregar perfil" })).toBeNull());
+  expect(axios.request.mock.calls.filter(([config]) => config.url === "proyectos/proyecto-real" && (config.method ?? "GET") === "GET")).toHaveLength(2);
+});

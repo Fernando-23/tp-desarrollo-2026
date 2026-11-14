@@ -115,8 +115,9 @@ export class ProyectoService {
                 perfilId: perfil.id,
                 coincidencia: perfil.calcularCoincidencia(colaborador),
             })),
-            ...(filtros.habilidades?.length || filtros.modalidad ? {
+            ...(filtros.habilidades?.length || filtros.modalidad || filtros.abiertos ? {
                 perfilesCoincidentes: proyecto.perfiles.filter(perfil =>
+                    (!filtros.abiertos || perfil.estaBusquedaAbierta()) &&
                     perfil.habilidadesRequeridas.some(h => codigos.includes(h.codigo)) &&
                     (!filtros.habilidades?.length || perfil.habilidadesRequeridas.some(h => filtros.habilidades.includes(h.codigo))) &&
                     (!filtros.modalidad || perfil.modalidadesColaboracion.includes(filtros.modalidad))

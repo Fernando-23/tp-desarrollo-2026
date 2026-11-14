@@ -23,6 +23,7 @@ export class ProyectoDTO {
         this.perfiles = proyecto.perfiles?.map((perfil) => ({
             id: perfil.id,
             nombre: perfil.nombre,
+            busquedaAbierta: perfil.busquedaAbierta,
             descripcion: perfil.descripcion,
             unidadCompromiso: perfil.unidadCompromiso,
             cantidadHoras: perfil.cantidadHoras,

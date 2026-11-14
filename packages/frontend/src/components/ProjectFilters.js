@@ -22,6 +22,7 @@ export default function ProjectFilters({
   applied,
   onSearch,
   isCollaborator,
+  isOrganization,
   loading,
 }) {
   const [form, setForm] = useState(applied);
@@ -59,8 +60,8 @@ export default function ProjectFilters({
     >
       <div className="project-search-heading">
         <div>
-          <p className="eyebrow">ENCONTRÁ DÓNDE APORTAR</p>
-          <h3>Buscá tu próximo proyecto</h3>
+          <p className="eyebrow">{isOrganization ? "PROYECTOS DE LA COMUNIDAD" : "ENCONTRÁ DÓNDE APORTAR"}</p>
+          <h3>{isOrganization ? "Explorá proyectos publicados" : "Buscá tu próximo proyecto"}</h3>
         </div>
         <span>Elegí tus filtros y presioná Buscar.</span>
       </div>
@@ -226,5 +227,6 @@ ProjectFilters.propTypes = {
   applied: PropTypes.object.isRequired,
   onSearch: PropTypes.func.isRequired,
   isCollaborator: PropTypes.bool,
+  isOrganization: PropTypes.bool,
   loading: PropTypes.bool,
 };

@@ -27,12 +27,15 @@ const validarDatos = ({ nombre, descripcion, unidadCompromiso, cantidadHoras, mo
 const aHabilidad = h => (h instanceof Habilidad ? h : new Habilidad(h));
 
 export class Perfil {
-  constructor({ id, nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas = [], habilidadesOpcionales = [], limiteColaboraciones = null, proyecto }) {
+  constructor({ id, nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas = [], habilidadesOpcionales = [], limiteColaboraciones = null, busquedaAbierta = true, proyecto }) {
 
     validarDatos({ nombre, descripcion, unidadCompromiso, cantidadHoras, modalidadesColaboracion, habilidadesRequeridas, habilidadesOpcionales, limiteColaboraciones });
 
     if (!(proyecto instanceof Proyecto)) throw new DomainError("El proyecto debe ser una instancia de Proyecto");
 
+    if (typeof busquedaAbierta !== "boolean") throw new DomainError("La búsqueda del perfil debe ser un boolean");
+
+    this.busquedaAbierta = busquedaAbierta;
     this.id = id ?? randomUUID();
     this.nombre = nombre;
     this.descripcion = descripcion;
@@ -53,6 +56,8 @@ export class Perfil {
       throw new ConflictError("La búsqueda de postulaciones del proyecto no está abierta");
     }
 
+    if (!this.busquedaAbierta) throw new ConflictError("La búsqueda de este perfil está cerrada");
+
     const postulacion = new Postulacion({ personaColaboradora, perfil: this, esAnonima });
     if (!personaColaboradora.poseeAlgunaHabilidad(this.habilidadesRequeridas)) {
       throw new ConflictError("Para postularte necesitás al menos una de las habilidades requeridas del perfil");
@@ -61,6 +66,10 @@ export class Perfil {
     this.postulaciones.push(postulacion);
     personaColaboradora._agregarPostulacion(postulacion);
     return postulacion;
+  }
+
+  estaBusquedaAbierta(ahora = new Date()) {
+    return this.busquedaAbierta && this.proyecto.estaBusquedaAbierta(ahora);
   }
 
   tieneCupoDisponible() {
@@ -114,6 +123,7 @@ export class Perfil {
 
   actualizar(datos) {
     const nuevos = {
+      busquedaAbierta: datos.busquedaAbierta === undefined ? this.busquedaAbierta : datos.busquedaAbierta,
       nombre: datos.nombre ?? this.nombre,
       descripcion: datos.descripcion ?? this.descripcion,
       unidadCompromiso: datos.unidadCompromiso ?? this.unidadCompromiso,
@@ -126,6 +136,11 @@ export class Perfil {
 
     validarDatos(nuevos);
 
+    if (typeof nuevos.busquedaAbierta !== "boolean") throw new DomainError("La búsqueda del perfil debe ser un boolean");
+    const aceptadas = this.postulaciones.filter(p => p.estado === EstadoPostulacion.ACEPTADA).length;
+    if (datos.limiteColaboraciones !== undefined && nuevos.limiteColaboraciones !== null && nuevos.limiteColaboraciones < aceptadas) {
+      throw new ConflictError(`El límite no puede ser menor que las ${aceptadas} colaboraciones aceptadas`);
+    }
     Object.assign(this, nuevos);
   }
 }

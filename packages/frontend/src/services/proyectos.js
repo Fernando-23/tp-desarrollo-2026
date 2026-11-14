@@ -43,6 +43,9 @@ export const proyectosService = {
     if (!proyectos.every(p => p.perfilesCoincidentes === undefined || (Array.isArray(p.perfilesCoincidentes) && p.perfilesCoincidentes.length > 0 && p.perfilesCoincidentes.every(id => typeof id === "string" && p.perfiles.some(perfil => perfil.id === id && perfil.coincidencia))))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     return proyectos;
   },
+  crearPerfil: (proyectoId, body) => request(`/proyectos/${encodeURIComponent(proyectoId)}/perfiles`, { method: "POST", body }),
+  actualizarPerfil: (proyectoId, perfilId, body) => request(`/proyectos/${encodeURIComponent(proyectoId)}/perfiles/${encodeURIComponent(perfilId)}`, { method: "PATCH", body }),
+  eliminarPerfil: (proyectoId, perfilId) => request(`/proyectos/${encodeURIComponent(proyectoId)}/perfiles/${encodeURIComponent(perfilId)}`, { method: "DELETE" }),
   crear: async (body) => {
     const proyecto = await request("/proyectos", { method: "POST", body });
     if (

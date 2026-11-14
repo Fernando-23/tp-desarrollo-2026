@@ -34,6 +34,7 @@ export class NotificacionService {
         }
 
         const perfil = proyecto.obtenerPerfilPorId(perfilId);
+        if (!perfil.estaBusquedaAbierta()) throw new ConflictError("No se pueden enviar invitaciones: la búsqueda de este perfil está cerrada.");
         if (!persona.encajaConPerfil(perfil)) {
             throw new ConflictError("La persona colaboradora no cumple las habilidades requeridas por el perfil.");
         }

@@ -5,6 +5,7 @@ extendZodWithOpenApi(z);
 
 export const perfilSchema = z
   .object({
+    busquedaAbierta: z.boolean().optional().openapi({ description: "Permite recibir postulaciones en este perfil. Por defecto true; también requiere búsqueda abierta del proyecto." }),
     nombre: z.string().min(3).openapi({ example: "Desarrollador Backend" }),
     descripcion: z.string().min(10).openapi({ example: "Buscamos un desarrollador backend que tenga experiencia en el diseño de APIs REST." }),
     unidadCompromiso: z.enum(["HORAS_TOTALES", "HORAS_SEMANALES", "HORAS_MENSUALES"]),
@@ -24,6 +25,6 @@ export const perfilSchema = z
   })
   .strict();
 
-export const actualizarPerfilSchema = perfilSchema.partial();
+export const actualizarPerfilSchema = perfilSchema.partial().refine(datos => Object.values(datos).some(valor => valor !== undefined), { message: "Debe indicar al menos un dato del perfil" });
 
 export const validarePerfilSchema = data => perfilSchema.safeParse(data);
