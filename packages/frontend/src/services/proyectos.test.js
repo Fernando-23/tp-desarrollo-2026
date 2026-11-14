@@ -3,6 +3,7 @@ import { proyectosService } from "./proyectos";
 
 jest.mock("axios", () => ({ create: jest.fn().mockReturnThis(), request: jest.fn(), isCancel: () => false }));
 const project = {
+  versionHitos: 0,
   id: "proyecto", titulo: "Mapa", descripcion: "Proyecto comunitario", estado: "PUBLICADO",
   perfiles: [{ id: "perfil", nombre: "Desarrollo", cuposDisponibles: 0, habilidadesRequeridas: ["react"], coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] }, postulacionesAceptadas: [{ id: "aceptada", estado: "ACEPTADA", personaId: null, esAnonima: true, personaPublica: null }] }],
 };
@@ -88,4 +89,18 @@ test("admite identidad pública mínima y cupos ilimitados, y rechaza identidad 
   perfil.postulacionesAceptadas[0].esAnonima = true;
   axios.request.mockResolvedValueOnce({ status: 200, data: [{ ...project, perfiles: [perfil] }] });
   await expect(proyectosService.compatibles("persona")).rejects.toThrow(/formato válido/);
+});
+
+test("guarda el historial completo por PATCH con su versión y sin inventar fechas", async () => {
+  const body = { versionHitos: 2, hitos: [{ id: "hito", descripcion: "Primera entrega", porcentajeConcrecion: 50 }] };
+  const resultado = { id: "proyecto/id", versionHitos: 3, hitos: [{ ...body.hitos[0], fecha: "2026-01-01T00:00:00.000Z" }], porcentajeAvance: 50 };
+  axios.request.mockResolvedValue({ status: 200, data: resultado });
+  await expect(proyectosService.guardarHitos("proyecto/id", body)).resolves.toEqual(resultado);
+  expect(axios.request).toHaveBeenCalledWith(expect.objectContaining({ url: "proyectos/proyecto%2Fid/hitos", method: "PATCH", data: body }));
+});
+
+test.each([null, {}, { id: "proyecto", versionHitos: 0, hitos: [], porcentajeAvance: null }, { id: "otro", versionHitos: 1, hitos: [], porcentajeAvance: null }])("rechaza una respuesta de guardado inválida %p", async data => {
+  axios.request.mockResolvedValue({ status: 200, data });
+  await expect(proyectosService.guardarHitos("proyecto", { versionHitos: 0, hitos: [] })).rejects.toThrow(/Recargá el historial/);
+  expect(axios.request).toHaveBeenCalledTimes(1);
 });

@@ -6,6 +6,7 @@ import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
 import ProjectEditForm from "../components/ProjectEditForm";
 import ApplicationForm from "../components/ApplicationForm";
+import ProjectMilestones from "../components/ProjectMilestones";
 import {
   Badge,
   CuposBadge,
@@ -70,6 +71,7 @@ export default function ProjectDetailPage() {
   const { actor, canManageProject } = useActor();
   const [editing, setEditing] = useState(null);
   const [savedProjectId, setSavedProjectId] = useState(null);
+  const [savedMilestonesId, setSavedMilestonesId] = useState(null);
   const location = useLocation();
   const requestedReturn = location.state?.returnTo;
   const returnTo = typeof requestedReturn === "string" && /^\/(proyectos|mis-proyectos)(\?|$)/.test(requestedReturn) ? requestedReturn : "/proyectos";
@@ -86,6 +88,7 @@ export default function ProjectDetailPage() {
       {savedProjectId === id && (
         <Notice kind="success">Proyecto actualizado.</Notice>
       )}
+      {savedMilestonesId === id && <Notice kind="success">Hitos actualizados.</Notice>}
       <Resource resource={resource}>
         {project && (
           <>
@@ -136,37 +139,7 @@ export default function ProjectDetailPage() {
               <div>
                 {advance ? (
                   <section className="panel">
-                    <h2>Los pasos que nos acercan al cambio</h2>
-                    {project.porcentajeAvance !== null && (
-                      <div className="progress-placeholder">
-                        <strong>{project.porcentajeAvance}% completado</strong>
-                        <p>Porcentaje registrado en el último hito.</p>
-                        <progress
-                          aria-label="Avance del proyecto"
-                          value={project.porcentajeAvance}
-                          max="100"
-                        />
-                      </div>
-                    )}
-                    <h3>Historial de hitos</h3>
-                    {project.hitos.length ? (
-                      <ul className="record-list">
-                        {project.hitos.map((hito) => (
-                          <li key={hito.id}>
-                            <p>{hito.descripcion}</p>
-                            <small>
-                              <time dateTime={hito.fecha}>
-                                {dateLabel(hito.fecha)}
-                              </time>
-                              {" · "}
-                              {hito.porcentajeConcrecion}% de concreción
-                            </small>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>Sin avances registrados.</p>
-                    )}
+                    <ProjectMilestones key={`${project.id}:${actor?.id || "publico"}`} project={project} canManage={canManageProject(project)} scope={actor?.id || "publico"} onSaved={() => { setSavedMilestonesId(project.id); resource.reload(); }} onReload={resource.reload} />
                     <div className="link-cards">
                       <ExternalLink href={project.enlaceCodigoFuente}>
                         Ver repositorio

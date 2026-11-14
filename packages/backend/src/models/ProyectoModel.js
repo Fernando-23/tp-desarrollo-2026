@@ -45,6 +45,7 @@ const perfilSchema = new mongoose.Schema(
 
 const proyectoSchema = new mongoose.Schema(
   {
+    versionHitos: { type: Number, default: 0, min: 0, validate: Number.isInteger },
     _id: { 
         type: String },
     titulo: { 

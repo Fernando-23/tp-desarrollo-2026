@@ -5,6 +5,7 @@ import { Hito } from "../domain/Hito.js";
 import { EstadoProyecto } from "../domain/enums/EstadoProyecto.js";
 import { HabilidadNotFoundError } from "../domain/errors/HabilidadErrors.js";
 import { ColectivoNotFoundError } from "../domain/errors/ColectivoErrors.js";
+import { ConflictError } from "../domain/errors/ConflictError.js";
 
 
 export class ProyectoRepository {
@@ -18,11 +19,25 @@ export class ProyectoRepository {
 
     async save(proyecto) {
         const { _id, ...campos } = this._aDocumento(proyecto);
-        await this.model.updateOne(
-            { _id },
-            { $set: campos },
-            { upsert: true });
+        try {
+            await this.model.updateOne(
+                { _id, versionHitos: proyecto.versionHitos === 0 ? { $in: [0, null] } : proyecto.versionHitos },
+                { $set: campos },
+                { upsert: true });
+        } catch (error) {
+            if (error.code === 11000) throw new ConflictError("Los hitos del proyecto cambiaron. Recargá el proyecto antes de guardar");
+            throw error;
+        }
         return proyecto;
+    }
+
+    async actualizarHitos(id, versionHitos, hitos) {
+        const resultado = await this.model.updateOne(
+            { _id: id, versionHitos: versionHitos === 0 ? { $in: [0, null] } : versionHitos },
+            { $set: { hitos: hitos.map(hito => this._hitoADocumento(hito)), versionHitos: versionHitos + 1 } },
+            { runValidators: true },
+        );
+        return resultado.matchedCount > 0;
     }
 
     async findById(id) {
@@ -93,6 +108,7 @@ export class ProyectoRepository {
             colectivoId: proyecto.colectivo.id,
             perfiles: proyecto.perfiles.map(perfil => this._perfilADocumento(perfil)),
             hitos: proyecto.hitos.map(hito => this._hitoADocumento(hito)),
+            versionHitos: proyecto.versionHitos,
         };
     }
 
@@ -132,6 +148,7 @@ export class ProyectoRepository {
             fechaAlta: doc.fechaAlta,
             fechaLimite: doc.fechaLimite,
             fechaCierre: doc.fechaCierre,
+            versionHitos: doc.versionHitos ?? 0,
             // Proyectos guardados antes de existir la búsqueda no tienen estos campos (lean() no aplica defaults):
             // se leen con los mismos valores por defecto que usa el dominio al crear.
             busquedaAbierta: doc.busquedaAbierta ?? true,

@@ -6,6 +6,7 @@ import { crearColectivoRoutes } from "./ColectivoRoutes.js";
 import { crearHabilidadRoutes } from "./HabilidadRoutes.js";
 import { crearNotificacionRoutes, crearNotificacionesRecibidasRoutes } from "./NotificacionRoutes.js";
 import { crearPerfilRoutes } from "./PerfilRoutes.js";
+import { crearHitoRoutes } from "./HitoRoutes.js";
 import { crearPostulacionRoutes, crearPostulacionesColaboradorRoutes, crearParticipantesProyectoRoutes, crearParticipacionPersonaRoutes } from "./PostulacionRoutes.js";
 import { soloColaboradoraPropia, soloColectivoPropio } from "../middlewares/Autenticacion.js";
 
@@ -35,6 +36,7 @@ export const crearRoutes = (services, autenticar) => {
         crearParticipantesProyectoRoutes(services.postulacionService));
     router.use("/habilidades", crearHabilidadRoutes(services.habilidadService, autenticar));
     router.use("/proyectos/:proyectoId/perfiles", crearPerfilRoutes(services.perfilService, services.proyectoService, autenticar));
+    router.use("/proyectos/:proyectoId/hitos", crearHitoRoutes(services.hitoService, services.proyectoService, autenticar));
 
     return router;
 };

@@ -5,6 +5,7 @@ import { colaboradorResponseSchema } from "../schemas/ColaboradorSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
 import { busquedaProyectoSchema, busquedaProyectoInputSchema, busquedaProyectosColectivoSchema, listadoProyectosSchema } from "../schemas/BusquedaProyectoSchema.js";
 import { postulacionAceptadaPublicaResponseSchema } from "../schemas/PostulacionSchema.js";
+import { actualizarHitosSchema, hitosParamsSchema } from "../schemas/HitoSchema.js";
 const proyectoSchemaDoc = registry.register("Proyecto", proyectoSchema);
 const proyectoActualizacionDoc = registry.register("ProyectoActualizacion", actualizarProyectoSchema);
 const fechaDoc = z.iso.datetime();
@@ -46,12 +47,29 @@ const hitoRespuestaDoc = registry.register("HitoRespuesta", z.object({
     id: z.string(),
     fecha: fechaDoc,
     descripcion: z.string(),
-    porcentajeConcrecion: z.number().int().min(0).max(100).openapi({ description: "Porcentaje acumulado del proyecto registrado en esta fecha. No se suma con otros hitos." }),
+    porcentajeConcrecion: z.number().int().min(0).max(100).openapi({ description: "Porcentaje acumulado; las nuevas escrituras exigen enteros de 1 a 100. La lectura admite históricos en cero." }),
 }));
 const proyectoDetalleRespuestaDoc = registry.register("ProyectoDetalleRespuesta", proyectoRespuestaDoc.extend({
-    hitos: z.array(hitoRespuestaDoc).openapi({ description: "Historial ordenado por fecha ascendente; a igual fecha se conserva el orden de incorporación." }),
-    porcentajeAvance: z.number().int().min(0).max(100).nullable().openapi({ description: "Porcentaje del hito más reciente por fecha; a igual fecha prevalece el último incorporado. Puede disminuir. Null si no hay hitos, incluido un proyecto cerrado." }),
+    versionHitos: z.number().int().nonnegative().openapi({ description: "Versión necesaria para guardar el historial sin sobrescribir cambios simultáneos. Cero para proyectos sin edición de hitos." }),
+    hitos: z.array(hitoRespuestaDoc).openapi({ description: "Orden elegido por el colectivo. Históricos sin edición conservan el orden por fecha hasta su primer guardado." }),
+    porcentajeAvance: z.number().int().min(0).max(100).nullable().openapi({ description: "Porcentaje del último hito del orden guardado; históricos sin edición usan fecha. Null si no hay hitos. Borrar o corregir el último puede reducir el avance; cerrar no lo modifica." }),
 }));
+
+registry.registerPath({
+    method: "patch", path: "/api/proyectos/{proyectoId}/hitos",
+    summary: "Guarda el historial completo de hitos, incluido su orden",
+    description: "Solo el colectivo dueño. Reemplazo atómico: IDs existentes conservan su fecha, entradas sin ID crean hitos con fecha del servidor y los IDs omitidos se eliminan. Exige descripciones de al menos 3 caracteres, porcentajes enteros de 1 a 100 estrictamente crecientes e IDs únicos pertenecientes al proyecto. [] elimina todos. versionHitos debe ser la de la lectura inicial. No modifica perfiles ni otros datos del proyecto.",
+    security: [{ cookieAuth: [] }],
+    request: { params: hitosParamsSchema, body: { content: { "application/json": { schema: actualizarHitosSchema } } } },
+    responses: {
+        200: { description: "Historial y avance actualizados; versionHitos incrementada.", content: { "application/json": { schema: proyectoDetalleRespuestaDoc } } },
+        400: { description: "Datos inválidos; porcentajes fraccionarios, fuera de rango o campos no editables." },
+        401: { description: "Sin sesión." },
+        403: { description: "Rol o colectivo sin permiso." },
+        404: { description: "Proyecto o hito inexistente o ajeno al proyecto." },
+        409: { description: "Porcentajes no crecientes, IDs repetidos o historial modificado por otra operación. No se guarda ningún cambio." },
+    },
+});
 
 registry.registerPath({
     method: "patch",

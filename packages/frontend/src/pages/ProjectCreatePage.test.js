@@ -70,7 +70,7 @@ const defaultRequest = ({ url, method, data }) => {
   }
   if (url === "proyectos/nuevo-real")
     return Promise.resolve(
-      response({ ...saved, hitos: [], porcentajeAvance: null }),
+      response({ ...saved, hitos: [], porcentajeAvance: null, versionHitos: 0 }),
     );
   throw new Error(`Solicitud inesperada: ${method || "GET"} ${url}`);
 };

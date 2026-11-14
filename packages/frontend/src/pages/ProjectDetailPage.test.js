@@ -31,6 +31,7 @@ jest.mock("../hooks/useActor", () => ({ useActor: jest.fn() }));
 
 const project = (changes = {}) => ({
   id: "proyecto-real",
+  versionHitos: 0,
   titulo: "Mapa solidario",
   descripcion: "Una red para organizar aportes en los barrios.",
   colectivo: "Red Sur",
@@ -201,6 +202,35 @@ test("el nombre de perfil público permite navegar a la persona y las anónimas 
   expect(await screen.findByRole("heading", { name: "Nube", level: 1 })).toBeInTheDocument();
   expect(screen.getByText("Perfil público de prueba")).toBeInTheDocument();
   expect(screen.queryByText(/Nombre civil|Apellido civil/)).toBeNull();
+});
+
+test("el dueño guarda el historial por HTTP y la página recarga el avance confirmado", async () => {
+  seleccionarActor();
+  let actual = project({ versionHitos: 1, porcentajeAvance: 50, hitos: [
+    { id: "a", descripcion: "Diseño completo", porcentajeConcrecion: 20, fecha: "2026-02-01T00:00:00.000Z" },
+    { id: "b", descripcion: "Primera entrega", porcentajeConcrecion: 50, fecha: "2026-01-01T00:00:00.000Z" },
+  ] });
+  axios.request.mockImplementation(({ url, method, data }) => {
+    if (url.endsWith("/hitos") && method === "PATCH") {
+      actual = { ...actual, versionHitos: actual.versionHitos + 1, hitos: data.hitos.map(h => ({ ...h, fecha: actual.hitos.find(anterior => anterior.id === h.id).fecha })), porcentajeAvance: data.hitos.at(-1).porcentajeConcrecion };
+    }
+    return Promise.resolve(response(actual));
+  });
+  showPage("/proyectos/proyecto-real/avance");
+  await screen.findByText("50% completado");
+  userEvent.click(screen.getByRole("button", { name: "Editar hitos" }));
+  const segundo = screen.getByRole("group", { name: "Hito 2" });
+  fireEvent.change(within(segundo).getByRole("textbox", { name: "Porcentaje de concreción (%)" }), { target: { value: "80" } });
+  expect(screen.getByText("50% completado")).toBeInTheDocument();
+  userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+  expect(await screen.findByText("Hitos actualizados.")).toBeInTheDocument();
+  await screen.findByText("80% completado");
+  expect(screen.getByRole("progressbar")).toHaveAttribute("value", "80");
+  expect(axios.request.mock.calls.filter(([config]) => config.method === "PATCH")).toHaveLength(1);
+  expect(axios.request).toHaveBeenCalledWith(expect.objectContaining({ url: "proyectos/proyecto-real/hitos", method: "PATCH", data: {
+    versionHitos: 1, hitos: [{ id: "a", descripcion: "Diseño completo", porcentajeConcrecion: 20 }, { id: "b", descripcion: "Primera entrega", porcentajeConcrecion: 80 }],
+  } }));
+  expect(within(screen.getByRole("list")).getAllByRole("listitem")[0]).toHaveTextContent("Diseño completo");
 });
 
 test("una participación pública antigua sin nombre de perfil ofrece Ver perfil", async () => {

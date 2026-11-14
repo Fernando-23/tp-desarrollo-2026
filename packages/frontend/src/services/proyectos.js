@@ -100,6 +100,7 @@ export const proyectosService = {
       typeof proyecto !== "object" ||
       Array.isArray(proyecto) ||
       typeof proyecto.id !== "string" ||
+      !Number.isInteger(proyecto.versionHitos) || proyecto.versionHitos < 0 ||
       !Array.isArray(proyecto.perfiles) ||
       !proyecto.perfiles.every(perfilPublicoValido) ||
       !Array.isArray(proyecto.hitos) ||
@@ -109,6 +110,17 @@ export const proyectosService = {
       )
     )
       throw new Error("El servidor no devolvió un detalle de proyecto válido.");
+    return proyecto;
+  },
+  guardarHitos: async (id, body) => {
+    const proyecto = await request(`/proyectos/${encodeURIComponent(id)}/hitos`, { method: "PATCH", body });
+    if (!proyecto || proyecto.id !== id || proyecto.versionHitos !== body.versionHitos + 1 ||
+      !Array.isArray(proyecto.hitos) || !proyecto.hitos.every(h => h && typeof h.id === "string" && typeof h.descripcion === "string" && Number.isInteger(h.porcentajeConcrecion) && h.porcentajeConcrecion >= 1 && h.porcentajeConcrecion <= 100 && typeof h.fecha === "string") ||
+      !proyecto.hitos.every((h, index) => index === 0 || proyecto.hitos[index - 1].porcentajeConcrecion < h.porcentajeConcrecion) ||
+      new Set(proyecto.hitos.map(h => h.id)).size !== proyecto.hitos.length ||
+      proyecto.porcentajeAvance !== (proyecto.hitos.at(-1)?.porcentajeConcrecion ?? null)) {
+      throw new Error("El servidor no devolvió el historial guardado en un formato válido. Recargá el historial antes de volver a guardar.");
+    }
     return proyecto;
   },
   listar: async (signal, filtros = {}) => {

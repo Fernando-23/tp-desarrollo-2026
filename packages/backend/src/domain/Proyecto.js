@@ -8,6 +8,8 @@ import { Colectivo } from './Colectivo.js';
 import { Perfil } from './Perfil.js';
 import { Hito } from './Hito.js';
 import { PerfilNotFoundError } from '../domain/errors/PerfilErrors.js';
+import { ConflictError } from './errors/ConflictError.js';
+import { NotFoundError } from './errors/NotFoundError.js';
 
 const validarBusqueda = (busquedaAbierta, busquedaAbiertaHasta) => {
   if (typeof busquedaAbierta !== "boolean") throw new DomainError("La búsqueda abierta debe ser un boolean");
@@ -79,6 +81,7 @@ export class Proyecto {
     this.colectivo = colectivo;
     this.perfiles = perfiles.map(p => (p instanceof Perfil ? p : new Perfil(p)));
     this.hitos = [];
+    this.versionHitos = 0;
   }
 
   estaCerrado() {
@@ -121,11 +124,34 @@ export class Proyecto {
     this.hitos.push(nuevoHito);
   }
 
+  obtenerHitosOrdenados() {
+    // Hasta su primera edición, los históricos mantienen la presentación por fecha.
+    return this.versionHitos > 0 ? [...this.hitos] : [...this.hitos].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+  }
+
+  prepararHitos(datos) {
+    const existentes = new Map(this.hitos.map(hito => [hito.id, hito]));
+    const ids = new Set();
+    let anterior = 0;
+    return datos.map((dato, index) => {
+      if (dato.id && ids.has(dato.id)) throw new ConflictError("Un hito no puede aparecer más de una vez");
+      if (dato.id && !existentes.has(dato.id)) throw new NotFoundError("El hito no pertenece a este proyecto o ya fue eliminado");
+      if (dato.id) ids.add(dato.id);
+      const previo = existentes.get(dato.id);
+      const hito = Hito.crear({
+        proyecto: this, id: previo?.id, fecha: previo?.fecha ?? new Date(),
+        descripcion: dato.descripcion, porcentajeConcrecion: dato.porcentajeConcrecion,
+      });
+      if (hito.porcentajeConcrecion <= anterior) {
+        throw new ConflictError(`El porcentaje del hito ${index + 1} debe ser mayor que el del hito ${index} (${anterior} %). Revisá los porcentajes o el orden`);
+      }
+      anterior = hito.porcentajeConcrecion;
+      return hito;
+    });
+  }
+
   obtenerPorcentajeAvance() {
-    const ultimoHito = this.hitos.reduce((ultimo, hito) =>
-      !ultimo || new Date(hito.fecha) >= new Date(ultimo.fecha) ? hito : ultimo,
-    null);
-    return ultimoHito?.porcentajeConcrecion ?? null;
+    return this.obtenerHitosOrdenados().at(-1)?.porcentajeConcrecion ?? null;
   }
   
   
@@ -145,7 +171,7 @@ export class Proyecto {
 
   static reconstruir({ id, titulo, descripcion, colectivo, estado, fechaAlta, fechaLimite,
                       fechaCierre, enlaceSistemaEnFuncionamiento = null, enlaceCodigoFuente = null,
-                      busquedaAbierta, busquedaAbiertaHasta }) {
+                      busquedaAbierta, busquedaAbiertaHasta, versionHitos = 0 }) {
     const fechaFinBusqueda = validarBusqueda(busquedaAbierta, busquedaAbiertaHasta);
     const proyecto = Object.create(Proyecto.prototype);
     Object.assign(proyecto, {
@@ -155,6 +181,7 @@ export class Proyecto {
       busquedaAbiertaHasta: fechaFinBusqueda,
       perfiles: [],
       hitos: [],
+      versionHitos,
     });
     return proyecto;
   }

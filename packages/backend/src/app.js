@@ -32,6 +32,7 @@ import { UsuarioRepository } from "./repositories/UsuarioRepository.js";
 
 // Services
 import { ProyectoService } from "./services/ProyectoService.js";
+import { HitoService } from "./services/HitoService.js";
 import { ColaboradorService } from "./services/ColaboradorService.js";
 import { MedioDeContactoService } from "./services/MedioDeContactoService.js";
 import { NotificacionService } from "./services/NotificacionService.js";
@@ -102,13 +103,14 @@ if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.whats
 const replicacionNotificacionService = new ReplicacionNotificacionService(adaptadoresNotificacion);
 const notificacionService = new NotificacionService(notificacionRepository, colectivoService, colaboradorService, proyectoService, replicacionNotificacionService);
 const perfilService = new PerfilService(perfilRepository, proyectoService, habilidadService);
+const hitoService = new HitoService(proyectoRepository, proyectoService);
 const postulacionService = new PostulacionService(postulacionRepository, proyectoRepository, colectivoService, colaboradorService);
 
 
 const authService = new AuthService(usuarioRepository, colectivoService, colaboradorService, configuracionAuth);
 const autenticar = crearAutenticacion(authService, configuracionAuth.cookie.nombre);
 
-const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colectivoService, habilidadService, perfilService, postulacionService };
+const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colectivoService, habilidadService, perfilService, postulacionService, hitoService };
 
 app.use("/api/auth", crearAuthRoutes(authService, configuracionAuth, autenticar));
 app.use("/api", crearRoutes(services, autenticar));
