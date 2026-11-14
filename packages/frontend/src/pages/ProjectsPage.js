@@ -7,7 +7,6 @@ import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
 import {
   Badge,
-  CuposBadge,
   Check,
   Empty,
   Field,
@@ -19,8 +18,9 @@ import {
 } from "../components/UI";
 import { useDebouncedValue } from "../hooks/useDebounce";
 import ProjectFilters, { emptyProjectFilters } from "../components/ProjectFilters";
+import ProjectProfileSummary from "../components/ProjectProfileSummary";
 
-export function ProjectCard({ project, index = 0, returnTo, showCompatibility = false }) {
+export function ProjectCard({ project, index = 0, returnTo, showProfiles = true, personalized = false, onlyCompatible = false }) {
   const skills = [
     ...new Set(project.perfiles.flatMap((p) => p.habilidadesRequeridas)),
   ];
@@ -42,18 +42,8 @@ export function ProjectCard({ project, index = 0, returnTo, showCompatibility = 
         </h2>
         <p className="clamp">{project.descripcion}</p>
         <Skills skills={skills.slice(0, 4)} />
-        {showCompatibility && project.perfiles.filter(perfil => perfil.coincidencia && (!project.perfilesCoincidentes || project.perfilesCoincidentes.includes(perfil.id))).map(perfil => (
-          <div className="optional-skills" key={perfil.id}>
-            <strong>{perfil.nombre}</strong>{" "}
-            <Badge tone={perfil.coincidencia.nivel === "TOTAL" ? "green" : "amber"}>
-              Coincidencia {perfil.coincidencia.nivel}
-            </Badge>
-            <small>Cubrís {perfil.coincidencia.cantidadCoincidentes} de {perfil.coincidencia.cantidadRequeridas} habilidades requeridas.</small>
-            {perfil.coincidencia.nivel === "PARCIAL" && (
-              <small>Te {perfil.coincidencia.habilidadesFaltantes.length === 1 ? "falta" : "faltan"}: {perfil.coincidencia.habilidadesFaltantes.map(habilidad => habilidad.titulo).join(", ")}.</small>
-            )}
-            <CuposBadge cupos={perfil.cuposDisponibles} />
-          </div>
+        {showProfiles && project.perfiles.filter(perfil => (!onlyCompatible || perfil.coincidencia) && (!project.perfilesCoincidentes || project.perfilesCoincidentes.includes(perfil.id))).map(perfil => (
+          <ProjectProfileSummary key={perfil.id} profile={perfil} personalized={personalized} />
         ))}
         <div className="card-bottom">
           <span>
@@ -80,7 +70,9 @@ ProjectCard.propTypes = {
   project: PropTypes.object.isRequired,
   index: PropTypes.number,
   returnTo: PropTypes.string,
-  showCompatibility: PropTypes.bool,
+  showProfiles: PropTypes.bool,
+  personalized: PropTypes.bool,
+  onlyCompatible: PropTypes.bool,
 };
 
 export default function ProjectsPage({ ownOnly = false }) {
@@ -98,8 +90,9 @@ export default function ProjectsPage({ ownOnly = false }) {
   const debouncedQuery = ownOnly ? ownQuery : query;
   const filtros = useMemo(() => ownOnly ? null : ({ habilidades: applied.habilidades, modalidad: applied.modalidad, orden: applied.orden, abiertos: applied.abiertos }), [ownOnly, applied]);
   const onlyOpen = params.get("abiertos") === "1";
-  const compatibleId = !ownOnly && actor?.tipo === "colaboradora" && params.get("compatibles") === "1" ? actor.id : null;
-  const scope = JSON.stringify([ownOnly, colectivoId, compatibleId, debouncedQuery, ownOnly ? null : filtros]);
+  const colaboradorId = !ownOnly && actor?.tipo === "colaboradora" ? actor.id : null;
+  const compatibleId = colaboradorId && params.get("compatibles") === "1" ? colaboradorId : null;
+  const scope = JSON.stringify([ownOnly, colectivoId, colaboradorId, compatibleId, debouncedQuery, ownOnly ? null : filtros]);
   const projects = useResource(
     useCallback(
       async signal => {
@@ -110,10 +103,13 @@ export default function ProjectsPage({ ownOnly = false }) {
           if (signal.aborted) throw new DOMException("La consulta ya no está activa.", "AbortError");
           if (!person.habilidades.length) return { items: [], sinHabilidades: true, scope };
           items = await proyectosService.compatibles(compatibleId, signal, debouncedQuery, filtros);
-        } else items = debouncedQuery.trim() ? await proyectosService.buscar(debouncedQuery, signal, filtros) : await proyectosService.listar(signal, filtros);
+        } else {
+          const contexto = colaboradorId ? { ...filtros, colaboradorId } : filtros;
+          items = debouncedQuery.trim() ? await proyectosService.buscar(debouncedQuery, signal, contexto) : await proyectosService.listar(signal, contexto);
+        }
         return { items, sinHabilidades: false, scope };
       },
-      [ownOnly, colectivoId, compatibleId, debouncedQuery, filtros, scope],
+      [ownOnly, colectivoId, colaboradorId, compatibleId, debouncedQuery, filtros, scope],
     ),
   );
   const resource = projects.data && projects.data.scope !== scope ? { ...projects, data: null, loading: true } : projects;
@@ -215,7 +211,7 @@ export default function ProjectsPage({ ownOnly = false }) {
           {filtered?.length ? (
             <div className="project-grid">
               {filtered.map((p, index) => (
-                <ProjectCard project={p} index={index} key={p.id} returnTo={location.pathname + location.search} showCompatibility={!!compatibleId} />
+                <ProjectCard project={p} index={index} key={p.id} returnTo={location.pathname + location.search} showProfiles={!ownOnly} personalized={!!colaboradorId} onlyCompatible={!!compatibleId} />
               ))}
             </div>
           ) : (

@@ -21,6 +21,15 @@ export class ProyectoMapper {
     }
 
     static toCompatiblesDtoList(resultados) {
-        return resultados.map(({ proyecto, coincidencias, perfilesCoincidentes }) => new ProyectoCompatibleDTO(proyecto, coincidencias, perfilesCoincidentes));
+        return this.toResultadosBusquedaDtoList(resultados);
+    }
+
+    static toResultadosBusquedaDtoList(resultados) {
+        return resultados.map(({ proyecto, coincidencias, perfilesCoincidentes }) => {
+            if (coincidencias !== undefined) return new ProyectoCompatibleDTO(proyecto, coincidencias, perfilesCoincidentes);
+            const dto = new ProyectoDTO(proyecto);
+            if (perfilesCoincidentes !== undefined) dto.perfilesCoincidentes = perfilesCoincidentes;
+            return dto;
+        });
     }
 }

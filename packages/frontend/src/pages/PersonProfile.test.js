@@ -174,13 +174,19 @@ const deferred = () => {
 };
 const saveProfile = () => screen.getByRole("button", { name: /Guardar mi perfil/ });
 const profilePatches = () => axios.request.mock.calls.filter(([config]) => config.url === base && config.method === "PATCH");
+async function skillOption(name) {
+  const group = await screen.findByRole("group", { name: "¿Qué habilidades querés aportar?" });
+  const menu = group.querySelector("details");
+  if (!menu.open) userEvent.click(menu.querySelector("summary"));
+  return within(group).getByRole("checkbox", { name });
+}
 
 test("carga habilidades seleccionadas y no considera un cambio solo de orden", async () => {
   persona.habilidades = catalogo.slice(0, 2);
   render(<App />);
-  const react = await screen.findByRole("checkbox", { name: "React" });
+  const react = await skillOption("React");
   expect(react).toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "Node.js" })).toBeChecked();
+  expect(await skillOption("Node.js")).toBeChecked();
   expect(saveProfile()).toBeDisabled();
   userEvent.click(react);
   expect(saveProfile()).toBeEnabled();
@@ -191,14 +197,14 @@ test("carga habilidades seleccionadas y no considera un cambio solo de orden", a
 
 test("guarda únicamente habilidades cambiadas y permite quitar todas", async () => {
   render(<App />);
-  const node = await screen.findByRole("checkbox", { name: "Node.js" });
+  const node = await skillOption("Node.js");
   userEvent.click(node);
   userEvent.click(saveProfile());
   await waitFor(() => expect(saveProfile()).toBeDisabled());
   expect(profilePatches()[0][0].data).toEqual({ habilidades: ["react", "node.js"] });
   expect(persona.habilidades.map(h => h.codigo)).toEqual(["react", "node.js"]);
   expect(node).toBeChecked();
-  userEvent.click(screen.getByRole("checkbox", { name: "React" }));
+  userEvent.click(await skillOption("React"));
   userEvent.click(node);
   userEvent.click(saveProfile());
   await waitFor(() => expect(persona.habilidades).toEqual([]));
@@ -208,10 +214,29 @@ test("guarda únicamente habilidades cambiadas y permite quitar todas", async ()
   expect(contactos[0].valor).toBe("ada@mail.com");
 });
 
+test("selecciona desde el rectángulo del perfil con el foco en el buscador y guarda la habilidad", async () => {
+  render(<App />);
+  const node = await skillOption("Node.js");
+  const group = screen.getByRole("group", { name: "¿Qué habilidades querés aportar?" });
+  const search = within(group).getByRole("textbox", { name: "Buscar habilidades" });
+  userEvent.type(search, "node");
+  expect(search).toHaveFocus();
+  userEvent.click(within(node).getByText("Node.js"));
+  expect(group.querySelector("details")).toHaveAttribute("open");
+  expect(node).toBeChecked();
+  expect(within(group).getByRole("button", { name: "Quitar Node.js" })).toBeInTheDocument();
+  expect(saveProfile()).toBeEnabled();
+  expect(profilePatches()).toHaveLength(0);
+  userEvent.click(saveProfile());
+  await waitFor(() => expect(saveProfile()).toBeDisabled());
+  expect(profilePatches()[0][0].data).toEqual({ habilidades: ["react", "node.js"] });
+  expect(persona.habilidades.map(skill => skill.codigo)).toEqual(["react", "node.js"]);
+});
+
 test("un error de habilidades conserva la selección y permite reintentar", async () => {
   axios.request.mockImplementation(config => config.method === "PATCH" ? ok({ message: "Habilidad no encontrada" }, 404) : backend(config));
   render(<App />);
-  const node = await screen.findByRole("checkbox", { name: "Node.js" });
+  const node = await skillOption("Node.js");
   userEvent.click(node);
   userEvent.click(saveProfile());
   expect(await screen.findByText("Habilidad no encontrada")).toBeInTheDocument();
@@ -230,15 +255,15 @@ test("conserva la selección posterior al envío y usa el guardado como nueva ba
   const pending = deferred();
   axios.request.mockImplementation(config => config.method === "PATCH" ? pending.promise : backend(config));
   render(<App />);
-  userEvent.click(await screen.findByRole("checkbox", { name: "Node.js" }));
+  userEvent.click(await skillOption("Node.js"));
   const save = saveProfile();
   userEvent.click(save);
   userEvent.click(save);
   await waitFor(() => expect(profilePatches()).toHaveLength(1));
-  userEvent.click(screen.getByRole("checkbox", { name: "React" }));
+  userEvent.click(await skillOption("React"));
   await act(async () => pending.resolve(await backend(profilePatches()[0][0])));
-  expect(screen.getByRole("checkbox", { name: "React" })).not.toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "Node.js" })).toBeChecked();
+  expect(await skillOption("React")).not.toBeChecked();
+  expect(await skillOption("Node.js")).toBeChecked();
   expect(saveProfile()).toBeEnabled();
   axios.request.mockImplementation(backend);
   userEvent.click(saveProfile());
@@ -258,7 +283,7 @@ test("si falla el catálogo conserva habilidades y permite editar los otros dato
   expect(persona.habilidades.map(h => h.codigo)).toEqual(["react"]);
   axios.request.mockImplementation(backend);
   userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-  expect(await screen.findByRole("checkbox", { name: "React" })).toBeChecked();
+  expect(await skillOption("React")).toBeChecked();
   expect(saveProfile()).toBeDisabled();
 });
 
@@ -273,7 +298,7 @@ test("secuencia habilidades y cuentas sin perder cambios confirmados o borradore
   userEvent.type(await screen.findByLabelText(/^Nombre de usuario/), "cuenta-nueva");
   userEvent.click(screen.getByRole("button", { name: "Agregar cuenta" }));
   await waitFor(() => expect(firstRequest).toBeDefined());
-  userEvent.click(await screen.findByRole("checkbox", { name: "Node.js" }));
+  userEvent.click(await skillOption("Node.js"));
   userEvent.click(saveProfile());
   expect(profilePatches()).toHaveLength(0);
   userEvent.type(screen.getByLabelText(/^Presentación/), "Borrador posterior");
@@ -282,7 +307,7 @@ test("secuencia habilidades y cuentas sin perder cambios confirmados o borradore
   expect(await screen.findByText("GITHUB · cuenta-nueva")).toBeInTheDocument();
   expect(screen.getByLabelText(/^Presentación/)).toHaveValue("Borrador posterior");
   expect(profilePatches()[0][0].data).toEqual({ habilidades: ["react", "node.js"] });
-  expect(screen.getByRole("checkbox", { name: "Node.js" })).toBeChecked();
+  expect(await skillOption("Node.js")).toBeChecked();
 });
 
 test("usa el perfil confirmado como base y no vuelve a guardar sin cambios", async () => {

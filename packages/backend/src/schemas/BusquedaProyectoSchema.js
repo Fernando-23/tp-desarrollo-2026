@@ -9,7 +9,10 @@ const filtrosProyecto = {
     abiertos: z.enum(["0", "1"]).transform(valor => valor === "1").optional(),
 };
 
-export const listadoProyectosSchema = z.object(filtrosProyecto).strict();
+export const listadoProyectosSchema = z.object({
+    ...filtrosProyecto,
+    colaboradorId: z.uuid().optional(),
+}).strict();
 
 export const busquedaProyectoSchema = z.object({
     colaboradorId: z.uuid(),
@@ -20,6 +23,7 @@ export const busquedaProyectoSchema = z.object({
 
 export const busquedaProyectoInputSchema = z.object({
   q: z.string().trim(),
+  colaboradorId: z.uuid().optional(),
   ...filtrosProyecto,
 }).strict();
 

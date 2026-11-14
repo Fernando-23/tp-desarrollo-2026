@@ -109,10 +109,15 @@ beforeEach(() => {
       id: "proyecto-real",
       colectivoId: org.id,
       titulo: "Proyecto de evaluación",
+      descripcion: "Proyecto comunitario para evaluar postulaciones.",
       perfiles: [
         {
           id: "perfil-real",
           nombre: "Desarrollo frontend",
+          cantidadHoras: 8,
+          unidadCompromiso: "HORAS_MENSUALES",
+          modalidadesColaboracion: ["GRATUITA"],
+          cuposDisponibles: 3,
           habilidadesRequeridas: ["react", "javascript"],
           limiteColaboraciones: 3,
           postulacionesAceptadas: [],

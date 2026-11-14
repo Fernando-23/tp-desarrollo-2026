@@ -222,12 +222,16 @@ test("recibidos consulta HTTP y resuelve proyectos reales aunque se haya elimina
         id: "proyecto-real",
         colectivo: "Colectivo de la invitación",
         titulo: "Proyecto real",
-        perfiles: [{ id: "perfil-real", nombre: "Desarrollo" }],
+        descripcion: "Proyecto comunitario con invitaciones.",
+        perfiles: [{ id: "perfil-real", nombre: "Desarrollo", cantidadHoras: 8,
+          unidadCompromiso: "HORAS_MENSUALES", modalidadesColaboracion: ["GRATUITA"],
+          habilidadesRequeridas: ["react"], cuposDisponibles: null, postulacionesAceptadas: [] }],
       },
       {
         id: "otro-proyecto",
         colectivo: "Otro colectivo",
         titulo: "Proyecto sin el perfil anterior",
+        descripcion: "Proyecto cuyo perfil fue eliminado.",
         perfiles: [],
       },
     ]));

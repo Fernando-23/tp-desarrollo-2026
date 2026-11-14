@@ -115,6 +115,7 @@ async function addProfile(index = 1) {
   const required = within(group).getByRole("group", {
     name: /Habilidades requeridas/,
   });
+  userEvent.click(within(required).getByText("Seleccionar habilidades"));
   userEvent.click(within(required).getByRole("checkbox", { name: "React" }));
   return group;
 }
@@ -231,11 +232,9 @@ test("carga habilidades reales una vez para varios perfiles y envía códigos, n
       name: "Agregar habilidades opcionales",
     }),
   );
-  userEvent.click(
-    within(
-      within(first).getByRole("group", { name: "Habilidades opcionales" }),
-    ).getByRole("checkbox", { name: "Node.js" }),
-  );
+  const optional = within(first).getByRole("group", { name: "Habilidades opcionales" });
+  userEvent.click(within(optional).getByText("Seleccionar habilidades"));
+  userEvent.click(within(optional).getByRole("checkbox", { name: "Node.js" }));
   await addProfile(2);
   userEvent.click(screen.getByRole("button", { name: /Publicar proyecto/ }));
   await screen.findByRole("heading", { level: 1, name: "Proyecto de prueba" });
@@ -278,11 +277,9 @@ test("quitar un perfil conserva los datos y la sección opcional del perfil rest
       name: "Agregar habilidades opcionales",
     }),
   );
-  userEvent.click(
-    within(
-      within(second).getByRole("group", { name: "Habilidades opcionales" }),
-    ).getByRole("checkbox", { name: "Accesibilidad" }),
-  );
+  const optional = within(second).getByRole("group", { name: "Habilidades opcionales" });
+  userEvent.click(within(optional).getByText("Seleccionar habilidades"));
+  userEvent.click(within(optional).getByRole("checkbox", { name: "Accesibilidad" }));
   userEvent.click(screen.getByRole("button", { name: "Quitar perfil 1" }));
   const remaining = screen.getByRole("group", { name: "Perfil 1" });
   expect(within(remaining).getByLabelText(/Nombre del rol/)).toHaveValue(

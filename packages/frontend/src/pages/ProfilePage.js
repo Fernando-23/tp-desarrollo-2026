@@ -10,7 +10,8 @@ import OrganizationProfile from "../components/OrganizationProfile";
 import OrganizationSocialEditor from "../components/OrganizationSocialEditor";
 import { Link } from "react-router-dom";
 import { PLATAFORMAS, urlRed } from "../utils/social";
-import { ActorRequired, Check, Feedback, Field, Notice, PageHeader, Resource, SkillPicker, Skills, personName } from "../components/UI";
+import { ActorRequired, Check, Feedback, Field, Notice, PageHeader, Resource, Skills, personName } from "../components/UI";
+import SkillSelector from "../components/SkillSelector";
 
 const parsePronouns = text =>
   text
@@ -147,7 +148,7 @@ function PersonForm({ person, onSaved, onCreate, mutate, children }) {
       </Field>
       {person && skillsUnavailable && <Skills skills={person.habilidades} />}
       <Resource resource={catalog}>
-        <SkillPicker label="¿Qué habilidades querés aportar?" skills={catalog.data || []} value={form.habilidades} onChange={habilidades => setForm({ ...form, habilidades })} />
+        <SkillSelector label="¿Qué habilidades querés aportar?" skills={catalog.data || []} value={form.habilidades} onChange={habilidades => setForm({ ...form, habilidades })} />
         {!person && <Field label="Email de contacto (opcional)" type="email" value={form.email} onChange={update("email")} hint="Podrás agregar otros medios de contacto desde tu perfil." />}
       </Resource>
       <Check

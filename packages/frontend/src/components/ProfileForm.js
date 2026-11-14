@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import PropTypes from "prop-types";
-import { Check, Field, SkillPicker } from "./UI";
+import { Check, Field } from "./UI";
+import SkillSelector from "./SkillSelector";
 
 export const emptyProfile = {
   busquedaAbierta: true,
@@ -110,7 +111,7 @@ export default function ProfileForm({ value, onChange, skills }) {
           />
         ))}
       </fieldset>
-      <SkillPicker
+      <SkillSelector
         label="Habilidades requeridas (al menos una)"
         skills={skills}
         value={value.habilidadesRequeridas}
@@ -124,7 +125,7 @@ export default function ProfileForm({ value, onChange, skills }) {
         onChange={(e) => setShowOptional(e.target.checked)}
       />
       {showOptional && (
-        <SkillPicker
+        <SkillSelector
           label="Habilidades opcionales"
           skills={skills}
           value={value.habilidadesOpcionales}

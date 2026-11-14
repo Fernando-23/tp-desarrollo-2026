@@ -114,6 +114,7 @@ test("el dueño crea un perfil con el formulario y conserva el alcance del proye
     within(form).getByLabelText(/Descripción del rol/),
     "Pruebas para la comunidad",
   );
+  userEvent.click(within(form).getByText("Seleccionar habilidades"));
   userEvent.click(within(form).getByRole("checkbox", { name: "React" }));
   userEvent.click(within(form).getByRole("button", { name: "Guardar perfil" }));
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith("Perfil creado."));
@@ -141,6 +142,7 @@ test("editar conserva el ID y envía habilidades y apertura sin modificar las pa
     within(form).getByLabelText(/Nombre del rol/),
     "Desarrollo Rust",
   );
+  userEvent.click(form.querySelector(".skill-selector summary"));
   userEvent.click(within(form).getByRole("checkbox", { name: "React" }));
   userEvent.click(within(form).getByRole("checkbox", { name: "Rust" }));
   userEvent.click(

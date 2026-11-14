@@ -1,0 +1,148 @@
+.skill-selector {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.skill-selector legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.skill-selector .skill-selector-selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.skill-selector .skill-selector-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #ded5f0;
+  border-radius: 7px;
+  background: #f0ebfa;
+  color: var(--purple-dark);
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.skill-selector .skill-selector-chip span {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.skill-selector .skill-selector-menu summary {
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.skill-selector .skill-selector-menu[open] summary {
+  border-color: var(--purple);
+  border-radius: 8px 8px 0 0;
+}
+
+.skill-selector .skill-selector-menu:not([open]) .skill-selector-panel {
+  display: none;
+}
+
+.skill-selector .skill-selector-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  background: #fff;
+}
+
+.skill-selector .skill-selector-panel > label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.skill-selector .skill-selector-panel > input {
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #faf9fd;
+  font-size: 14px;
+}
+
+.skill-selector .skill-selector-panel p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.skill-selector .skill-selector-options {
+  display: grid;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+
+.skill-selector .skill-selector-option {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skill-selector .skill-selector-option span {
+  display: block;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.skill-selector .skill-selector-option:hover span {
+  background: #f3effb;
+}
+
+.skill-selector .skill-selector-option[aria-checked="true"] span {
+  border-color: var(--purple);
+  background: #eee8fa;
+  color: var(--purple-dark);
+  font-weight: 650;
+}
+
+.skill-selector .skill-selector-option:focus-visible span {
+  outline: 2px solid var(--purple);
+  outline-offset: 1px;
+}
+
+.skill-selector .skill-selector-option:disabled span {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.skill-selector:disabled summary {
+  cursor: default;
+  opacity: 0.55;
+}

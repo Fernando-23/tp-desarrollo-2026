@@ -119,7 +119,8 @@ test("registra una persona colaboradora con habilidades del catálogo real", asy
   // El label de un campo obligatorio termina en " *".
   userEvent.type(await screen.findByLabelText(/^Nombre( \*)?$/), "Ada");
   userEvent.type(screen.getByLabelText(/^Apellido/), "Lovelace");
-  userEvent.click(await screen.findByLabelText("React"));
+  userEvent.click(await screen.findByText("Seleccionar habilidades"));
+  userEvent.click(await screen.findByRole("checkbox", { name: "React" }));
   await completarAcceso("ada@mail.com");
   userEvent.click(
     screen.getByRole("button", { name: /Crear perfil de colaboradora/ }),

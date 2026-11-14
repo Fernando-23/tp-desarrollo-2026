@@ -39,8 +39,10 @@ export class ProyectoController {
     obtenerTodos = async (req, res) => {
         const validacion = listadoProyectosSchema.safeParse(req.query ?? {});
         if (!validacion.success) throw new ValidationError(validacion.error.issues);
-        const proyectos = await this.proyectoService.obtenerTodosConPostulaciones(validacion.data);
-        res.status(200).json(ProyectoMapper.toDtoList(proyectos));
+        const { colaboradorId, ...filtros } = validacion.data;
+        const proyectos = await this.proyectoService.obtenerTodosConPostulaciones(filtros);
+        const resultados = await this.proyectoService.prepararResultadosBusqueda(proyectos, { colaboradorId, filtros });
+        res.status(200).json(ProyectoMapper.toResultadosBusquedaDtoList(resultados));
     };
 
     listarPorColectivo = async (req, res) => {
@@ -81,8 +83,9 @@ export class ProyectoController {
       const validacion = busquedaProyectoInputSchema.safeParse(req.query);
       if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
-      const { q, ...filtros } = validacion.data;
+      const { q, colaboradorId, ...filtros } = validacion.data;
       const proyectos = await this.proyectoService.buscarProyectoPorInput(q, filtros);
-      res.status(200).json(ProyectoMapper.toDtoList(proyectos));
+      const resultados = await this.proyectoService.prepararResultadosBusqueda(proyectos, { colaboradorId, filtros });
+      res.status(200).json(ProyectoMapper.toResultadosBusquedaDtoList(resultados));
     }
 }
