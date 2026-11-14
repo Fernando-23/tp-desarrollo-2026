@@ -1,5 +1,6 @@
 import { PaisModel } from "../models/PaisModel.js";
 import { Pais } from "../domain/Pais.js";
+import { asegurarRegistroCatalogo } from "./asegurarRegistroCatalogo.js";
 
 export class PaisRepository {
 
@@ -19,6 +20,10 @@ export class PaisRepository {
     async findByNombre(nombreNormalizado) {
         const doc = await this.model.findOne({ nombre: nombreNormalizado }).lean();
         return doc ? this._aDominio(doc) : null;
+    }
+
+    async asegurar(pais) {
+        return asegurarRegistroCatalogo(this.model, { nombre: pais.nombre }, { _id: pais.id, nombre: pais.nombre });
     }
 
     _aDominio(doc) {
