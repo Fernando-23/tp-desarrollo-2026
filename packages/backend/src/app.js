@@ -102,7 +102,7 @@ if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.whats
 
 const replicacionNotificacionService = new ReplicacionNotificacionService(adaptadoresNotificacion);
 const notificacionService = new NotificacionService(notificacionRepository, colectivoService, colaboradorService, proyectoService, replicacionNotificacionService);
-const perfilService = new PerfilService(perfilRepository, proyectoService, habilidadService);
+const perfilService = new PerfilService(perfilRepository, proyectoService, habilidadService, notificacionRepository);
 const hitoService = new HitoService(proyectoRepository, proyectoService);
 const postulacionService = new PostulacionService(postulacionRepository, proyectoRepository, colectivoService, colaboradorService);
 

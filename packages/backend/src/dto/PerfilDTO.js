@@ -4,6 +4,7 @@ export class PerfilDTO{
   constructor(perfil) {
     this.id = perfil.id;
     this.nombre = perfil.nombre;
+    this.busquedaAbierta = perfil.busquedaAbierta;
     this.descripcion = perfil.descripcion;
     this.unidadCompromiso = perfil.unidadCompromiso;
     this.cantidadHoras = perfil.cantidadHoras;

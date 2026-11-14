@@ -12,6 +12,7 @@ const hitoSchema = new mongoose.Schema(
 
 const perfilSchema = new mongoose.Schema(
   {
+    busquedaAbierta: { type: Boolean, default: true },
     _id: { 
         type: String },
     nombre: {

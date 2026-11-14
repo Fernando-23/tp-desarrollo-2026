@@ -477,6 +477,11 @@ footer {
   gap: 7px;
   min-width: 0;
 }
+.profile-editor-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
 .field label {
   font-size: 12px;
   font-weight: 650;

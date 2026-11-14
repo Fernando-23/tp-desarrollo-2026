@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { Check, Field, SkillPicker } from "./UI";
 
 export const emptyProfile = {
+  busquedaAbierta: true,
   nombre: "",
   descripcion: "",
   cantidadHoras: 4,
@@ -15,6 +16,7 @@ export const emptyProfile = {
 export function profilePayload(form) {
   return {
     nombre: form.nombre,
+    busquedaAbierta: form.busquedaAbierta ?? true,
     descripcion: form.descripcion,
     cantidadHoras: Number(form.cantidadHoras),
     unidadCompromiso: form.unidadCompromiso,
@@ -34,6 +36,8 @@ export default function ProfileForm({ value, onChange, skills }) {
   const update = (key) => (e) => onChange({ ...value, [key]: e.target.value });
   return (
     <div className="form-stack">
+      <Check label="Recibir postulaciones en este perfil" checked={value.busquedaAbierta !== false}
+        onChange={event => onChange({ ...value, busquedaAbierta: event.target.checked })} />
       <Field
         label="Nombre del rol"
         minLength={3}

@@ -453,6 +453,7 @@ describe('Endpoints de postulaciones', () => {
 
     test.each([
         ['deshabilitada', p => { p.busquedaAbierta = false; }],
+        ['perfil cerrado', () => { perfil.busquedaAbierta = false; }],
         ['vencida', p => { p.busquedaAbiertaHasta = new Date('2020-01-01'); }],
         ['proyecto cerrado', p => { p.cerrar(); }],
     ])('responde 409 y no guarda si la búsqueda está %s', async (_caso, configurar) => {

@@ -1,76 +1,28 @@
 import React, { useCallback, useState } from "react";
-import PropTypes from "prop-types";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
 import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
 import ProjectEditForm from "../components/ProjectEditForm";
-import ApplicationForm from "../components/ApplicationForm";
+import ProjectProfiles from "../components/ProjectProfiles";
 import ProjectMilestones from "../components/ProjectMilestones";
 import {
   Badge,
-  CuposBadge,
-  Empty,
   Notice,
   ExternalLink,
   PageHeader,
   Resource,
-  Skills,
   dateLabel,
   humanize,
   isSearchOpen,
 } from "../components/UI";
-
-function RoleCard({ profile, children }) {
-  return (
-    <article className="panel role-card">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">
-            {profile.cantidadHoras} {humanize(profile.unidadCompromiso)}
-          </p>
-          <h3>{profile.nombre}</h3>
-        </div>
-        <CuposBadge cupos={profile.cuposDisponibles} />
-      </div>
-      <p>{profile.descripcion}</p>
-      <Skills skills={profile.habilidadesRequeridas} />
-      {profile.habilidadesOpcionales.length > 0 && (
-        <div className="optional-skills">
-          <small>También suma</small>
-          <Skills skills={profile.habilidadesOpcionales} />
-        </div>
-      )}
-      <p className="muted">
-        {profile.modalidadesColaboracion.map(humanize).join(" · ")}
-      </p>
-      <div className="occupants">
-        <h4>Personas en este rol</h4>
-        {profile.postulacionesAceptadas.length ? (
-          <ul>
-            {profile.postulacionesAceptadas.map((p) => (
-              <li key={p.id}>
-                {!p.esAnonima && p.personaPublica
-                  ? <Link to={`/comunidad/${encodeURIComponent(p.personaPublica.id)}`}>{p.personaPublica.nombreFantasia || "Ver perfil"}</Link>
-                  : "Participación anónima"}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>El equipo todavía está por formarse.</p>
-        )}
-      </div>
-      {children}
-    </article>
-  );
-}
-RoleCard.propTypes = { profile: PropTypes.object.isRequired, children: PropTypes.node };
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
   const { actor, canManageProject } = useActor();
   const [editing, setEditing] = useState(null);
   const [savedProjectId, setSavedProjectId] = useState(null);
+  const [profileNotice, setProfileNotice] = useState(null);
   const [savedMilestonesId, setSavedMilestonesId] = useState(null);
   const location = useLocation();
   const requestedReturn = location.state?.returnTo;
@@ -88,6 +40,7 @@ export default function ProjectDetailPage() {
       {savedProjectId === id && (
         <Notice kind="success">Proyecto actualizado.</Notice>
       )}
+      {profileNotice?.id === id && <Notice kind="success">{profileNotice.message}</Notice>}
       {savedMilestonesId === id && <Notice kind="success">Hitos actualizados.</Notice>}
       <Resource resource={resource}>
         {project && (
@@ -152,32 +105,7 @@ export default function ProjectDetailPage() {
                     </div>
                   </section>
                 ) : (
-                  <>
-                    <div className="section-heading">
-                      <h2>Un equipo, muchas formas de aportar</h2>
-                      <Badge>{project.perfiles.length} perfiles</Badge>
-                    </div>
-                    {project.perfiles.length ? (
-                      project.perfiles.map((profile) => (
-                        <RoleCard key={profile.id} profile={profile}>
-                          {actor?.tipo === "colaboradora" && (
-                            isSearchOpen(project) ? (
-                              <ApplicationForm
-                                key={`${project.id}:${profile.id}:${actor.id}`}
-                                personaId={actor.id}
-                                projectId={project.id}
-                                profile={profile}
-                              />
-                            ) : <p className="muted">La búsqueda está cerrada. No se reciben nuevas postulaciones.</p>
-                          )}
-                        </RoleCard>
-                      ))
-                    ) : (
-                      <Empty title="El equipo se está definiendo">
-                        Todavía no hay perfiles publicados para este proyecto.
-                      </Empty>
-                    )}
-                  </>
+                  <ProjectProfiles key={`${project.id}:${actor?.id || "publico"}:${project.estado}`} project={project} actor={actor} canManage={canManageProject(project)} onSaved={message => { setProfileNotice({ id: project.id, message }); resource.reload(); }} />
                 )}
               </div>
               <aside className="panel project-summary">
