@@ -16,6 +16,8 @@ export class PostulacionService {
         const persona = await this.colaboradorService.obtenerColaboradorPorId(personaId);
         const proyecto = await this.proyectoRepository.findById(proyectoId);
         if (!proyecto) throw new ProyectoNotFoundError(proyectoId);
+        // Sin las postulaciones existentes el perfil no puede detectar una postulación repetida.
+        await this.postulacionRepository.cargarEnProyectos([proyecto]);
 
         const perfil = proyecto.obtenerPerfilPorId(perfilId);
         const postulacion = perfil.postular(persona, { esAnonima });

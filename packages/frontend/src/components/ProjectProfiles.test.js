@@ -22,6 +22,11 @@ jest.mock("../services/proyectos", () => ({
 jest.mock("../services/habilidades", () => ({
   habilidadesService: { listar: jest.fn() },
 }));
+jest.mock("../services/postulaciones", () => ({
+  postulacionesService: { listarPorPersona: jest.fn(), crear: jest.fn() },
+}));
+const { postulacionesService } = jest.requireMock("../services/postulaciones");
+beforeEach(() => postulacionesService.listarPorPersona.mockResolvedValue([]));
 const profile = () => ({
   id: "rol",
   nombre: "Desarrollo React",
@@ -294,6 +299,63 @@ test("un proyecto cerrado queda sin controles y un perfil cerrado no admite post
       "La búsqueda está cerrada. No se reciben nuevas postulaciones.",
     ),
   ).toBeInTheDocument();
+});
+
+describe("postulación propia de la colaboradora", () => {
+  const colaboradora = { id: "persona", tipo: "colaboradora" };
+  const propia = (changes = {}) => ({ id: "post", proyectoId: "proyecto", perfilId: "rol", estado: "PENDIENTE", ...changes });
+
+  test.each([
+    ["PENDIENTE", "Ya te postulaste a este perfil. Tu postulación está pendiente de revisión."],
+    ["ACEPTADA", "Ya participás en este perfil."],
+  ])("con una postulación %s no ofrece postularse de nuevo", async (estado, texto) => {
+    postulacionesService.listarPorPersona.mockResolvedValue([propia({ estado })]);
+    show({ actor: colaboradora, canManage: false });
+
+    expect(await screen.findByText(texto)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Postularme" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Ver Mis postulaciones" })).toHaveAttribute("href", "/postulaciones");
+    expect(postulacionesService.listarPorPersona).toHaveBeenCalledWith("persona", expect.any(AbortSignal));
+  });
+
+  test.each([
+    ["rechazada o dada de baja", [propia({ estado: "RECHAZADA" }), propia({ id: "otra", estado: "BAJA" })]],
+    ["de otro perfil o proyecto", [propia({ perfilId: "otro-rol" }), propia({ proyectoId: "otro-proyecto" })]],
+  ])("con una postulación %s sigue ofreciendo postularse", async (_, postulaciones) => {
+    postulacionesService.listarPorPersona.mockResolvedValue(postulaciones);
+    show({ actor: colaboradora, canManage: false });
+
+    await waitFor(() => expect(postulacionesService.listarPorPersona).toHaveBeenCalled());
+    expect(await screen.findByRole("button", { name: "Postularme" })).toBeInTheDocument();
+    expect(screen.queryByText(/Ya te postulaste|Ya participás/)).toBeNull();
+  });
+
+  test("si no se pueden cargar sus postulaciones muestra el botón igual", async () => {
+    postulacionesService.listarPorPersona.mockRejectedValue(new Error("sin conexión"));
+    show({ actor: colaboradora, canManage: false });
+
+    await waitFor(() => expect(postulacionesService.listarPorPersona).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Postularme" })).toBeInTheDocument();
+  });
+
+  test("si el servidor rechaza una repetida, recarga y reemplaza el formulario por el aviso", async () => {
+    postulacionesService.listarPorPersona.mockResolvedValueOnce([]).mockResolvedValue([propia()]);
+    postulacionesService.crear.mockRejectedValue(new Error("Ya tenés una postulación pendiente o aceptada en este perfil"));
+    show({ actor: colaboradora, canManage: false });
+
+    userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
+    userEvent.click(screen.getByRole("button", { name: "Confirmar postulación" }));
+
+    expect(await screen.findByText(/Ya te postulaste a este perfil/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirmar postulación" })).toBeNull();
+    expect(postulacionesService.listarPorPersona).toHaveBeenCalledTimes(2);
+  });
+
+  test("el colectivo y las visitas no consultan postulaciones propias", () => {
+    show();
+    show({ actor: null, canManage: false });
+    expect(postulacionesService.listarPorPersona).not.toHaveBeenCalled();
+  });
 });
 
 test("una confirmación pendiente se cancela al salir de la pantalla", async () => {
