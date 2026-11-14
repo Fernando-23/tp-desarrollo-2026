@@ -1,4 +1,4 @@
-import { jest, describe, test, expect, beforeEach } from "@jest/globals";
+import { jest, describe, test, expect, beforeEach, afterAll } from "@jest/globals";
 import { WebhookService } from "../../services/WebhookService.js";
 import { WebhookEntregaModel } from "../../models/WebhookEntregaModel.js";
 
@@ -26,8 +26,15 @@ const crearServicio = (repository = crearRepositorio()) => {
 };
 
 describe("WebhookService con cola", () => {
+  // La prueba usa una clave de ejemplo independiente del .env real.
+  const claveWebhookPrevia = process.env.WEBHOOK_ENCRYPTION_KEY;
   beforeEach(() => {
     jest.restoreAllMocks();
+    process.env.WEBHOOK_ENCRYPTION_KEY = "0123456789abcdef".repeat(4);
+  });
+  afterAll(() => {
+    if (claveWebhookPrevia === undefined) delete process.env.WEBHOOK_ENCRYPTION_KEY;
+    else process.env.WEBHOOK_ENCRYPTION_KEY = claveWebhookPrevia;
   });
 
   test("registra un webhook con secreto cifrado", async () => {

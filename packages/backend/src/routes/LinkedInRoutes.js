@@ -15,14 +15,14 @@ function opcionesCookie() {
 }
 function urlFrontend(resultado) {
   const base = new URL(process.env.LINKEDIN_FRONTEND_URL || "http://localhost:3001");
-  const url = new URL("/mi-perfil", base);
+  const url = new URL("/linkedin", base);
   url.searchParams.set("linkedin", resultado);
   return url.toString();
 }
 
 export const crearLinkedInRoutes = (service, autenticar) => {
   const router = express.Router();
-  router.use(autenticar, requerirRol(RolUsuario.COLABORADORA));
+  router.use(autenticar, requerirRol(RolUsuario.COLABORADORA, RolUsuario.COLECTIVO));
 
   router.get("/estado", async (req, res) => {
     res.json(await service.estado(req.usuario.actorId));
@@ -53,11 +53,20 @@ export const crearLinkedInRoutes = (service, autenticar) => {
     await service.desconectar(req.usuario.actorId);
     res.status(204).end();
   });
-  router.post("/publicaciones", async (req, res) => {
+  router.post("/publicaciones", requerirRol(RolUsuario.COLABORADORA), async (req, res) => {
     const schema = z.object({ proyectoId: z.uuid() }).strict();
     const resultado = schema.safeParse(req.body);
     if (!resultado.success) throw new DomainError("Indicá un identificador de proyecto válido.");
     res.status(201).json(await service.publicarLogro(req.usuario.actorId, resultado.data.proyectoId));
+  });
+  // Colaboradoras: proyectos públicos. Colectivos: únicamente proyectos propios.
+  // En ambos casos se publica desde la cuenta personal de LinkedIn conectada.
+  router.post("/proyectos/:proyectoId/publicar", async (req, res) => {
+    const resultado = z.uuid().safeParse(req.params.proyectoId);
+    if (!resultado.success) throw new DomainError("Indicá un identificador de proyecto válido.");
+    const body = z.object({ texto: z.string().trim().min(1).max(3000).optional() }).strict().safeParse(req.body ?? {});
+    if (!body.success) throw new DomainError("El mensaje debe tener entre 1 y 3000 caracteres.");
+    res.status(201).json(await service.publicarProyecto(req.usuario.actorId, resultado.data, req.usuario.rol, body.data.texto));
   });
   return router;
 };

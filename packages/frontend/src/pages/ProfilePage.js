@@ -502,6 +502,7 @@ function ActorProfile({ actor }) {
             <>
               <OrganizationProfile organization={profile.data} onSaved={saved} onEdit={() => setOrganizationUpdated(false)} />
               <OrganizationSocialEditor organization={profile.data} onSaved={saved} />
+              <section className="panel"><h2>LinkedIn para mis proyectos</h2><p>Conectá tu cuenta personal de LinkedIn para publicar proyectos de tu colectivo.</p><Link className="button secondary" to="/linkedin">Administrar LinkedIn ↗</Link></section>
             </>
           ) : (
             <>

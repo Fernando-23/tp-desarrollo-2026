@@ -1,4 +1,5 @@
 import { request } from "./http";
+import { PLATAFORMAS } from "../utils/social";
 
 function esPersona(persona) {
   return persona && typeof persona.id === "string" && Array.isArray(persona.habilidades) && persona.habilidades.every(h => h && typeof h.codigo === "string" && typeof h.titulo === "string") && typeof persona.aceptaMensajeriaInterna === "boolean";
@@ -19,7 +20,7 @@ function validarPersonaActualizada(persona, id) {
   validarPersona(persona, id);
   if (!["nombreFantasia", "nombre", "apellido", "presentacion"].every(campo => persona[campo] === null || typeof persona[campo] === "string") ||
     !Array.isArray(persona.pronombres) || !persona.pronombres.every(p => typeof p === "string") ||
-    !Array.isArray(persona.cuentas) || !persona.cuentas.every(c => c && ["GITHUB", "GITLAB"].includes(c.tipo) && typeof c.nombreUsuario === "string" && c.nombreUsuario.length > 0))
+    !Array.isArray(persona.cuentas) || !persona.cuentas.every(c => c && PLATAFORMAS.includes(c.tipo) && typeof c.nombreUsuario === "string" && c.nombreUsuario.length > 0))
     throw new Error("El servidor no devolvió un perfil de persona válido.");
   return persona;
 }

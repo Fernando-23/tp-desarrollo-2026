@@ -6,4 +6,5 @@ export const linkedinService = {
   conectar: () => { window.location.assign(`${apiBase}/linkedin/conectar`); },
   desconectar: () => request("/linkedin/conexion", { method: "DELETE" }),
   publicar: proyectoId => request("/linkedin/publicaciones", { method: "POST", body: { proyectoId } }),
+  publicarProyecto: (proyectoId, texto) => request(`/linkedin/proyectos/${encodeURIComponent(proyectoId)}/publicar`, { method: "POST", body: { texto } }),
 };

@@ -96,7 +96,7 @@ export default function App() {
                 </ProfileRoute>
               }
             />
-            <Route path="linkedin" element={<ProfileRoute collaboratorOnly><LinkedInPanel /></ProfileRoute>} />
+            <Route path="linkedin" element={<ProfileRoute><LinkedInPanel /></ProfileRoute>} />
             <Route path="comunidad" element={<CommunityPage />} />
             <Route path="estadisticas" element={<StatisticsPage />} />
             <Route path="comunidad/:id" element={<PersonDetailPage />} />
