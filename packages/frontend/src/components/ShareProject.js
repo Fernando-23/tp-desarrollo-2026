@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
@@ -40,6 +40,11 @@ export const mensajeProyecto = (project, base) => {
 
 export default function ShareProject({ project }) {
   const { actor } = useActor();
+  if (actor?.tipo !== "colectivo" || project.colectivoId !== actor.id) return null;
+  return <ProjectPublisher key={`${actor.id}:${project.id}`} project={project} />;
+}
+
+function ProjectPublisher({ project }) {
   const base = process.env.REACT_APP_PUBLIC_APP_URL || window.location.origin;
   const textoInicial = mensajeProyecto(project, base);
   const enlaceProyecto = urlPublicaProyecto(project, base);
@@ -47,36 +52,45 @@ export default function ShareProject({ project }) {
   const [comprobando, setComprobando] = useState(false);
   const [conexionNecesaria, setConexionNecesaria] = useState(false);
   const [errorConexion, setErrorConexion] = useState("");
+  const [abierto, setAbierto] = useState(false);
+  const activo = useRef(false);
+  const bloqueo = useRef(false);
   const action = useAction();
 
-  // Reiniciar el borrador al cambiar el proyecto, pero no al editarlo.
-  useEffect(() => { setMensaje(textoInicial); }, [project.id, textoInicial]);
-
-  // Un colectivo solo puede publicar proyectos propios.
-  if (actor?.tipo !== "colaboradora" && !(actor?.tipo === "colectivo" && project.colectivoId === actor.id)) return null;
+  useEffect(() => {
+    activo.current = true;
+    return () => { activo.current = false; };
+  }, []);
 
   async function publicar() {
     const texto = mensaje.trim();
-    if (comprobando || action.pending || !texto || texto.length > MAX_MENSAJE_LINKEDIN) return;
+    if (bloqueo.current || !texto || texto.length > MAX_MENSAJE_LINKEDIN) return;
+    bloqueo.current = true;
     setComprobando(true);
     setConexionNecesaria(false);
     setErrorConexion("");
     try {
       const estado = await linkedinService.estado();
+      if (!activo.current) return;
       if (!estado.configurado || !estado.conectado) {
         setConexionNecesaria(true);
         return;
       }
       await action.run(() => linkedinService.publicarProyecto(project.id, texto), "¡Proyecto publicado en LinkedIn!");
     } catch {
-      setErrorConexion("No pudimos comprobar la conexión con LinkedIn. Reintentá.");
+      if (activo.current) setErrorConexion("No pudimos comprobar la conexión con LinkedIn. Reintentá.");
     } finally {
-      setComprobando(false);
+      bloqueo.current = false;
+      if (activo.current) setComprobando(false);
     }
   }
 
   return (
-    <section className="panel" aria-label="Publicar proyecto en LinkedIn">
+    <div>
+      <button className="button secondary" type="button" aria-expanded={abierto} aria-controls={`linkedin-proyecto-${project.id}`} disabled={comprobando || action.pending} onClick={() => setAbierto(!abierto)}>
+        {abierto ? "Cerrar publicación" : "Compartir proyecto"}
+      </button>
+      {abierto && <section id={`linkedin-proyecto-${project.id}`} aria-label="Publicar proyecto en LinkedIn">
       <h2>Publicar en LinkedIn</h2>
       <div className="field">
         <label htmlFor="linkedin-mensaje-proyecto">Mensaje de la publicación</label>
@@ -107,7 +121,8 @@ export default function ShareProject({ project }) {
       {conexionNecesaria && <p role="status">Para publicar, primero <Link to="/linkedin">conectá tu cuenta de LinkedIn</Link>.</p>}
       {errorConexion && <p role="alert">{errorConexion}</p>}
       <Feedback action={action} />
-    </section>
+      </section>}
+    </div>
   );
 }
 
@@ -119,3 +134,5 @@ ShareProject.propTypes = {
     colectivoId: PropTypes.string,
   }).isRequired,
 };
+
+ProjectPublisher.propTypes = ShareProject.propTypes;

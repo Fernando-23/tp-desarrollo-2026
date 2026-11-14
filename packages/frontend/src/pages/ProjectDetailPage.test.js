@@ -161,7 +161,12 @@ test.each([null, "colectivo", "colaboradora"])(
     else if (tipo === "colaboradora")
       expect(screen.getByRole("button", { name: "Postularme" })).toBeInTheDocument();
     else expect(screen.queryByRole("button", { name: "Publicar en LinkedIn" })).not.toBeInTheDocument();
-    if (tipo) expect(screen.getByRole("button", { name: "Publicar en LinkedIn" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Publicar en LinkedIn" })).not.toBeInTheDocument();
+    if (tipo === "colectivo") {
+      expect(screen.getByRole("button", { name: "Compartir proyecto" })).toBeInTheDocument();
+    } else {
+      expect(screen.queryByRole("button", { name: "Compartir proyecto" })).not.toBeInTheDocument();
+    }
     expect(
       screen.queryByRole("link", {
         name: /postular|postulaciones|compatibles/i,

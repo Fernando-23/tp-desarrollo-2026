@@ -62,7 +62,6 @@ export default function ProjectDetailPage() {
             >
               {project.descripcion}
             </PageHeader>
-            <ShareProject project={project} />
             <SocialProfiles redesSociales={project.redesSociales || []} />
             <nav className="tabs" aria-label="Secciones del proyecto">
               <Link
@@ -153,6 +152,7 @@ export default function ProjectDetailPage() {
                     Editar proyecto
                   </button>
                 )}
+                <ShareProject project={project} />
               </aside>
             </div>
           </>

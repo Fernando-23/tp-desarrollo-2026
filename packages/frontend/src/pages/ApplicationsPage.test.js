@@ -139,6 +139,8 @@ beforeEach(() => {
       personaId: null,
       personaColaboradora: null,
       resumenEvaluacion: {
+        nombreFantasia: person.nombreFantasia,
+        presentacion: person.presentacion,
         habilidades: [
           { codigo: "javascript", titulo: "JavaScript" },
           { codigo: "react", titulo: "React" },
@@ -158,7 +160,7 @@ afterEach(() => {
 });
 
 test.each([false, true])(
-  "evalúa sin identidad, acepta por HTTP y permite la baja individual (anónima: %s)",
+  "evalúa con alias y presentación sin contactos, acepta por HTTP y permite la baja individual (anónima: %s)",
   async (anonymous) => {
     applications[0].esAnonima = anonymous;
     const mockList = jest.spyOn(postulacionesMock, "listar");
@@ -172,6 +174,12 @@ test.each([false, true])(
       screen.getByText("Cupo del rol: 0 de 3 ocupados"),
     ).toBeInTheDocument();
     expect(screen.queryByText("privado@example.org")).not.toBeInTheDocument();
+    expect(screen.getByText(person.nombreFantasia)).toBeVisible();
+    expect(screen.getByText(person.presentacion)).toBeVisible();
+    expect(screen.getByText(/Enviada el/)).toBeVisible();
+    expect(screen.getByText("Los datos de contacto se habilitan al aceptar.")).toBeVisible();
+    expect(screen.queryByText("Identidad privada Reservada")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ver perfil" })).not.toBeInTheDocument();
     userEvent.click(
       screen.getByRole("button", { name: "Aceptar postulación" }),
     );
@@ -299,6 +307,27 @@ test("no confunde un resumen ausente con habilidades vacías", async () => {
   expect(screen.queryByText("No declaró habilidades.")).not.toBeInTheDocument();
 });
 
+test.each([null, "   "])("muestra textos de ausencia si alias y presentación no están informados: %p", async valor => {
+  applications[0].resumenEvaluacion.nombreFantasia = valor;
+  applications[0].resumenEvaluacion.presentacion = valor;
+  showPage();
+  expect(await screen.findByText("No informado")).toBeVisible();
+  expect(screen.getByText("Sin presentación.")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Ver perfil" })).not.toBeInTheDocument();
+  expect(screen.queryByText("privado@example.org")).not.toBeInTheDocument();
+});
+
+test.each(["PENDIENTE", "RECHAZADA", "BAJA"])("muestra alias y presentación sin contactos en una %s", async estado => {
+  applications[0].estado = estado;
+  showPage();
+  await screen.findByText("Cumple 2 de 2 habilidades requeridas.");
+  expect(screen.getByText(person.nombreFantasia)).toBeVisible();
+  expect(screen.getByText(person.presentacion)).toBeVisible();
+  expect(screen.getByText(/Enviada el/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Ver perfil" })).not.toBeInTheDocument();
+  expect(screen.queryByText("privado@example.org")).not.toBeInTheDocument();
+});
+
 test("distingue una persona sin habilidades declaradas", async () => {
   applications[0].resumenEvaluacion.habilidades = [];
   showPage();
@@ -362,6 +391,47 @@ test("combina proyecto y estado localmente, conserva el enlace e incluye proyect
   );
   expect(screen.queryByRole("article")).toBeNull();
   expect(axios.request).toHaveBeenCalledTimes(2);
+});
+
+test.each(["PENDIENTE", "ACEPTADA", "RECHAZADA", "BAJA"])("ordena de más nuevas a más viejas y conserva el orden al filtrar por %s y proyecto", async estado => {
+  const base = applications[0];
+  projects.push({ ...projects[0], id: "otro-propio", titulo: "Otro proyecto" });
+  applications = [
+    { ...base, id: "antigua", fechaPostulacion: "2026-11-01T10:00:00Z" },
+    { ...base, id: "nueva", fechaPostulacion: "2026-11-08T10:00:00Z" },
+    { ...base, id: "empate", fechaPostulacion: "2026-11-08T10:00:00Z" },
+    { ...base, id: "otra", proyectoId: "otro-propio", fechaPostulacion: "2026-11-10T10:00:00Z" },
+    { ...base, id: "excluida", fechaPostulacion: "2026-11-09T10:00:00Z" },
+  ];
+  applications.forEach(p => setState(p, p.id === "excluida" ? estado === "PENDIENTE" ? "RECHAZADA" : "PENDIENTE" : estado));
+  const ordenOriginal = applications.map(p => p.id);
+  const referencias = () => screen.getAllByRole("article").map(card => within(card).getByText(/Solicitud #/).textContent.split(" · ")[0]);
+  showPage();
+  await screen.findAllByRole("article");
+  expect(referencias()).toEqual(["Solicitud #otra", "Solicitud #excluida", "Solicitud #nueva", "Solicitud #empate", "Solicitud #antigua"]);
+  userEvent.selectOptions(screen.getByRole("combobox", { name: "Estado de la postulación" }), estado);
+  expect(referencias()).toEqual(["Solicitud #otra", "Solicitud #nueva", "Solicitud #empate", "Solicitud #antigua"]);
+  userEvent.selectOptions(screen.getByRole("combobox", { name: "Proyecto" }), "proyecto-real");
+  expect(referencias()).toEqual(["Solicitud #nueva", "Solicitud #empate", "Solicitud #antigua"]);
+  userEvent.selectOptions(screen.getByRole("combobox", { name: "Estado de la postulación" }), "");
+  expect(referencias()).toEqual(["Solicitud #excluida", "Solicitud #nueva", "Solicitud #empate", "Solicitud #antigua"]);
+  expect(applications.map(p => p.id)).toEqual(ordenOriginal);
+  expect(axios.request).toHaveBeenCalledTimes(2);
+});
+
+test("revisar una solicitud no cambia el orden por fecha de postulación", async () => {
+  const base = applications[0];
+  applications = [
+    { ...base, id: "antigua", fechaPostulacion: "2026-11-01T10:00:00Z" },
+    { ...base, id: "nueva", fechaPostulacion: "2026-11-04T10:00:00Z" },
+  ];
+  showPage();
+  const cards = await screen.findAllByRole("article");
+  userEvent.click(within(cards[1]).getByRole("button", { name: "Rechazar" }));
+  await screen.findByText("Postulación rechazada.");
+  await waitFor(() => expect(within(screen.getAllByRole("article")[1]).getByText("Rechazada")).toBeInTheDocument());
+  expect(within(screen.getAllByRole("article")[0]).getByText(/Solicitud #nueva/)).toBeInTheDocument();
+  expect(within(screen.getAllByRole("article")[1]).getByText(/Solicitud #antigua/)).toBeInTheDocument();
 });
 
 test("un error HTTP no muestra ejemplos y permite reintentar", async () => {
@@ -524,6 +594,16 @@ test("la bandeja personal usa HTTP e incluye todos los estados y las anónimas p
   expect(axios.request).toHaveBeenCalledTimes(2);
   expect(mockList).not.toHaveBeenCalled();
   expect(mockProjects).not.toHaveBeenCalled();
+});
+
+test("ofrece compartir únicamente contribuciones propias aceptadas y públicas", async () => {
+  prepararPersona();
+  applications.push({ ...applications[1], id: "aceptada-publica", esAnonima: false, personaId: person.id });
+  showPage();
+  await screen.findAllByRole("article");
+  const enlaces = screen.getAllByRole("link", { name: "Compartir mi contribución" });
+  expect(enlaces).toHaveLength(1);
+  expect(enlaces[0]).toHaveAttribute("href", "/linkedin?proyecto=proyecto-real");
 });
 
 test("la persona cancela y luego se da de baja de todos sus roles aceptados del proyecto", async () => {

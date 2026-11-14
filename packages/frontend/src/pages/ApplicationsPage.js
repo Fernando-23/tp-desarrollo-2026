@@ -26,6 +26,7 @@ export default function ApplicationsPage() {
   const projectId = params.get("proyecto") || "";
   const ownProjects = (projects.data || []).filter(project => project.colectivoId === actor.id);
   const filtered = (applications.data || []).filter(p => (!status || p.estado === status) && (!projectId || p.proyectoId === projectId));
+  if (isOrg) filtered.sort((a, b) => Date.parse(b.fechaPostulacion) - Date.parse(a.fechaPostulacion));
   function refresh() {
     applications.reload();
     projects.reload();
@@ -175,6 +176,14 @@ export default function ApplicationsPage() {
                   )}
                   {isOrg && (
                     <section aria-label="Evaluación de la postulación">
+                      {application.estado !== "ACEPTADA" && (
+                        <>
+                          <h3>Nombre de fantasía</h3>
+                          <p>{application.resumenEvaluacion?.nombreFantasia?.trim() || "No informado"}</p>
+                          <h3>Presentación</h3>
+                          <p>{application.resumenEvaluacion?.presentacion?.trim() || "Sin presentación."}</p>
+                        </>
+                      )}
                       <h3>Habilidades declaradas</h3>
                       {skills ? skills.length ? <Skills skills={skills} /> : <p>No declaró habilidades.</p> : <p>Habilidades no disponibles.</p>}
                       {skills && required && (
@@ -236,9 +245,14 @@ export default function ApplicationsPage() {
                       <Link to={`/comunidad/${application.personaId}`}>Ver perfil</Link>
                     </details>
                   ) : (
-                    isOrg && <p className="muted">{application.estado === "PENDIENTE" ? "La identidad y los contactos se habilitan al aceptar." : "La identidad y los contactos solo están disponibles mientras la postulación está aceptada."}</p>
+                    isOrg && <p className="muted">{application.estado === "PENDIENTE" ? "Los datos de contacto se habilitan al aceptar." : "Los datos de contacto solo están disponibles mientras la postulación está aceptada."}</p>
                   )}
                   <div className="actions">
+                    {!isOrg && application.estado === "ACEPTADA" && !application.esAnonima && (
+                      <Link className="button secondary" to={`/linkedin?proyecto=${encodeURIComponent(application.proyectoId)}`}>
+                        Compartir mi contribución
+                      </Link>
+                    )}
                     {isOrg && application.estado === "PENDIENTE" && (
                       <>
                         <button className="button" disabled={action.pending} onClick={() => review(application, "aceptacion")}>
