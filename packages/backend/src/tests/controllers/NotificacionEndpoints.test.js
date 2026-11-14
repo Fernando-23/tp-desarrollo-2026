@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { serialize, deserialize } from 'node:v8';
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import { autenticarDePrueba, cookieDelDuenioDeRuta, cookieDeColectivo, cookieDeColaboradora } from '../helpers/auth.js';
+import { autenticarDePrueba, cookieDelDuenioDeRuta } from '../helpers/auth.js';
 import { soloColaboradoraPropia, soloColectivoPropio } from '../../middlewares/Autenticacion.js';
 import { crearNotificacionRoutes, crearNotificacionesRecibidasRoutes } from '../../routes/NotificacionRoutes.js';
 import { errorHandler } from '../../middlewares/ErrorHandler.js';
@@ -116,6 +116,7 @@ describe('Invitaciones y bandejas de notificaciones', () => {
 
     test.each([
         ['deshabilitada', () => { proyecto.busquedaAbierta = false; }],
+        ['perfil cerrado', () => { perfil.busquedaAbierta = false; }],
         ['vencida', () => { proyecto.busquedaAbiertaHasta = new Date('2020-01-01'); }],
         ['cerrado', () => { proyecto.cerrar(); }],
         ['vence ahora', () => { proyecto.busquedaAbiertaHasta = new Date(); }],

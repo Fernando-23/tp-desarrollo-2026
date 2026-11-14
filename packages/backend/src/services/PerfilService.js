@@ -2,13 +2,15 @@ import { PerfilNotFoundError } from "../domain/errors/PerfilErrors.js";
 import { ProyectoNotFoundError } from "../domain/errors/ProyectoErrors.js";
 import { HabilidadNotFoundError } from "../domain/errors/HabilidadErrors.js";
 import { Perfil } from "../domain/Perfil.js";
+import { ConflictError } from "../domain/errors/ConflictError.js";
 import { randomUUID } from "node:crypto";
 
 export class PerfilService {
-  constructor(perfilRepository, proyectoService, habilidadService) {
+  constructor(perfilRepository, proyectoService, habilidadService, notificacionRepository) {
     this.perfilRepository = perfilRepository;
     this.proyectoService = proyectoService;
     this.habilidadService = habilidadService;
+    this.notificacionRepository = notificacionRepository;
   }
 
   async obtenerPerfilPorId({ proyectoId, id }) {
@@ -27,12 +29,14 @@ export class PerfilService {
       throw new ProyectoNotFoundError(datos.proyectoId);
     }
 
+    this.#validarProyectoEditable(proyecto);
     const habilidadesRequeridas = await this.#resolverHabilidades(datos.habilidadesRequeridas);
     const habilidadesOpcionales = await this.#resolverHabilidades(datos.habilidadesOpcionales);
 
     const nuevoPerfil = new Perfil({
       id: randomUUID(),
       nombre: datos.nombre,
+      busquedaAbierta: datos.busquedaAbierta,
       descripcion: datos.descripcion,
       unidadCompromiso: datos.unidadCompromiso,
       cantidadHoras: datos.cantidadHoras,
@@ -49,6 +53,7 @@ export class PerfilService {
   async actualizarPerfil({ proyectoId, id, datos }) {
     const perfil = await this.obtenerPerfilPorId({ proyectoId, id });
 
+    this.#validarProyectoEditable(perfil.proyecto);
     const datosActualizados = { ...datos };
 
     if (datos.habilidadesRequeridas !== undefined) {
@@ -63,8 +68,17 @@ export class PerfilService {
   }
 
   async eliminarPerfil({ proyectoId, id }) {
+    const perfil = await this.obtenerPerfilPorId({ proyectoId, id });
+    this.#validarProyectoEditable(perfil.proyecto);
+    if (perfil.postulaciones.length || await this.notificacionRepository.existeParaPerfil(proyectoId, id)) {
+      throw new ConflictError("No se puede eliminar un perfil con postulaciones o mensajes vinculados. Podés cerrar su búsqueda para conservar el historial");
+    }
     const eliminado = await this.perfilRepository.delete(proyectoId, id);
     if (!eliminado) throw new PerfilNotFoundError(id);
+  }
+
+  #validarProyectoEditable(proyecto) {
+    if (proyecto.estaCerrado()) throw new ConflictError("Los perfiles de un proyecto cerrado son de solo lectura");
   }
 
   async #resolverHabilidades(codigos = []) {

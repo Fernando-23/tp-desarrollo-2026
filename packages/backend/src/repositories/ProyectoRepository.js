@@ -115,6 +115,7 @@ export class ProyectoRepository {
     _perfilADocumento(perfil) {
         return {
             _id: perfil.id,
+            busquedaAbierta: perfil.busquedaAbierta,
             nombre: perfil.nombre,
             descripcion: perfil.descripcion,
             unidadCompromiso: perfil.unidadCompromiso,
@@ -160,6 +161,7 @@ export class ProyectoRepository {
         for (const perfil of doc.perfiles) {
             proyecto.agregarPerfil(new Perfil({
                 id: perfil._id,
+                busquedaAbierta: perfil.busquedaAbierta ?? true,
                 nombre: perfil.nombre,
                 descripcion: perfil.descripcion,
                 unidadCompromiso: perfil.unidadCompromiso,
@@ -203,6 +205,7 @@ export class ProyectoRepository {
             condiciones.push({ $or: [{ busquedaAbiertaHasta: null }, { busquedaAbiertaHasta: { $gt: new Date() } }] });
         }
         const condicionesPerfil = [];
+        if (abiertos) condicionesPerfil.push({ busquedaAbierta: { $ne: false } });
         if (habilidades.length) condicionesPerfil.push({ habilidadesRequeridas: { $in: habilidades } });
         if (codigosColaborador) condicionesPerfil.push({ habilidadesRequeridas: { $in: codigosColaborador } });
         if (modalidad) condicionesPerfil.push({ modalidadesColaboracion: modalidad });

@@ -5,7 +5,7 @@ import { postulacionAceptadaPublicaResponseSchema } from "../schemas/Postulacion
 
 const perfilCreacionDoc = registry.register("PerfilCreacion", perfilSchema);
 const perfilActualizacionDoc = registry.register("PerfilActualizacion", actualizarPerfilSchema);
-const perfilDoc = registry.register("Perfil", perfilSchema.required({ limiteColaboraciones: true }).extend({
+const perfilDoc = registry.register("Perfil", perfilSchema.required({ limiteColaboraciones: true, busquedaAbierta: true }).extend({
   id: z.string().openapi({ example: "204835a7-d364-421f-8a65-ac2ec1ceaac9" }),
   proyectoId: z.string().openapi({ description: "ID del proyecto al que pertenece el perfil" }),
   cuposDisponibles: z.number().int().nonnegative().nullable().openapi({ description: "Límite menos aceptadas, incluidas las anónimas; null indica sin límite." }),
@@ -18,6 +18,7 @@ registry.registerPath({
   method: "post",
   path: "/api/proyectos/{proyectoId}/perfiles",
   summary: "Agrega un perfil al proyecto y lo persiste dentro de él",
+  description: "Solo el colectivo dueño de un proyecto no cerrado. La búsqueda del perfil se habilita por defecto y requiere también apertura del proyecto.",
   request: {
     params: paramsProyecto,
     body: { content: { "application/json": { schema: perfilCreacionDoc } } },
@@ -30,6 +31,7 @@ registry.registerPath({
     },
     400: { description: "Datos inválidos" },
     404: { description: "El proyecto o alguna habilidad no existe" },
+    409: { description: "El proyecto está cerrado" },
   },
 });
 
@@ -62,6 +64,7 @@ registry.registerPath({
   method: "patch",
   path: "/api/proyectos/{proyectoId}/perfiles/{perfilId}",
   summary: "Actualiza un perfil embebido y persiste el proyecto",
+  description: "Solo el colectivo dueño de un proyecto no cerrado. Conserva el ID y las postulaciones existentes. El límite no puede ser inferior a las colaboraciones aceptadas. busquedaAbierta permite cerrar o reabrir únicamente este perfil.",
   request: {
     params: paramsPerfil,
     body: { content: { "application/json": { schema: perfilActualizacionDoc } } },
@@ -70,6 +73,7 @@ registry.registerPath({
     200: { description: "Perfil actualizado", content: { "application/json": { schema: perfilDoc } } },
     400: { description: "Datos inválidos" },
     404: { description: "Proyecto, perfil o habilidad no encontrado" },
+    409: { description: "Proyecto cerrado o límite inferior a las colaboraciones aceptadas" },
   },
 });
 
@@ -77,9 +81,11 @@ registry.registerPath({
   method: "delete",
   path: "/api/proyectos/{proyectoId}/perfiles/{perfilId}",
   summary: "Elimina el perfil del proyecto y persiste el cambio",
+  description: "Solo el colectivo dueño de un proyecto no cerrado. Exige que el perfil no tenga postulaciones de ningún estado ni mensajes vinculados. No borra historial.",
   request: { params: paramsPerfil },
   responses: {
     204: { description: "Perfil eliminado" },
+    409: { description: "Proyecto cerrado o perfil con postulaciones de cualquier estado o mensajes. Cerrar su búsqueda permite conservar el historial." },
     404: { description: "Proyecto o perfil no encontrado en ese proyecto" },
   },
 });

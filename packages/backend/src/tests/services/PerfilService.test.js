@@ -46,7 +46,7 @@ describe('PerfilService con perfiles embebidos en proyectos', () => {
         };
         proyecto = await proyectoService.crearProyecto(datosProyecto);
         otroProyecto = await proyectoService.crearProyecto(datosProyecto);
-        service = new PerfilService(new PerfilRepository(proyectos), proyectoService, habilidades);
+        service = new PerfilService(new PerfilRepository(proyectos), proyectoService, habilidades, { existeParaPerfil: async () => false });
         model.updateOne.mockClear();
     });
 

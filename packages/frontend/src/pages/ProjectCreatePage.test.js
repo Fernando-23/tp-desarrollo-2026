@@ -245,6 +245,7 @@ test("carga habilidades reales una vez para varios perfiles y envía códigos, n
   expect(posts()[0][0].data.perfiles).toEqual([
     {
       nombre: "Desarrollo 1",
+      busquedaAbierta: true,
       descripcion: "Desarrollo de interfaces accesibles",
       cantidadHoras: 8,
       unidadCompromiso: "HORAS_MENSUALES",
@@ -255,6 +256,7 @@ test("carga habilidades reales una vez para varios perfiles y envía códigos, n
     },
     {
       nombre: "Desarrollo 2",
+      busquedaAbierta: true,
       descripcion: "Desarrollo de interfaces accesibles",
       cantidadHoras: 4,
       unidadCompromiso: "HORAS_SEMANALES",

@@ -277,4 +277,16 @@ describe('Proyectos compatibles con texto opcional', () => {
         expect(model.find).not.toHaveBeenCalled();
         expect(await consultar('/api/proyectos?modalidad=CON_POSIBILIDAD_CONTRATACION&abiertos=1')).toEqual({ status: 200, body: [] });
     });
+    test('apertura del perfil se combina con modalidad y habilidades en el mismo perfil', async () => {
+        documentos.get(total.id).perfiles[0].busquedaAbierta = false;
+        documentos.get(separados.id).perfiles[0].busquedaAbierta = false;
+        const abiertos = await consultar(`/api/proyectos/compatibles?colaboradorId=${persona.id}&abiertos=1&modalidad=GRATUITA`);
+        expect(abiertos.body.map(p => p.id)).not.toContain(total.id);
+        expect(abiertos.body.map(p => p.id)).not.toContain(separados.id);
+        expect(abiertos.body.map(p => p.id)).toContain(parcial.id);
+        const todos = await consultar(`/api/proyectos/compatibles?colaboradorId=${persona.id}&orden=recientes`);
+        expect(todos.body.map(p => p.id)).toContain(total.id);
+        expect(todos.body.find(p => p.id === total.id).perfiles[0].busquedaAbierta).toBe(false);
+    });
+
 });
