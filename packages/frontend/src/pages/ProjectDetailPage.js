@@ -4,6 +4,8 @@ import { proyectosService } from "../services/proyectos";
 import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
 import ProjectEditForm from "../components/ProjectEditForm";
+import ShareProject from "../components/ShareProject";
+import SocialProfiles from "../components/SocialProfiles";
 import ProjectProfiles from "../components/ProjectProfiles";
 import ProjectMilestones from "../components/ProjectMilestones";
 import {
@@ -60,6 +62,8 @@ export default function ProjectDetailPage() {
             >
               {project.descripcion}
             </PageHeader>
+            <ShareProject project={project} />
+            <SocialProfiles redesSociales={project.redesSociales || []} />
             <nav className="tabs" aria-label="Secciones del proyecto">
               <Link
                 aria-current={!advance ? "page" : undefined}

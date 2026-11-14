@@ -124,7 +124,7 @@ test("guarda los tres campos por HTTP, quita ciudad y actualiza encabezado y sid
   const saveMock = jest.spyOn(colectivosMock, "actualizar");
   await setup();
   userEvent.click(screen.getByRole("button", { name: "Editar datos" }));
-  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Red social" })).toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: "País" })).toBeNull();
   expect(screen.queryByRole("textbox", { name: "Provincia" })).toBeNull();
   userEvent.clear(

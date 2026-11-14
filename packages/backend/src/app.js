@@ -1,3 +1,4 @@
+
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -50,6 +51,9 @@ import { PerfilRepository } from "./repositories/PerfilRepository.js";
 import { PerfilService } from "./services/PerfilService.js";
 import { PostulacionService } from "./services/PostulacionService.js";
 import { AuthService } from "./services/AuthService.js";
+import { WebhookService } from "./services/WebhookService.js";
+import { EstadisticasService } from "./services/EstadisticasService.js";
+import { LinkedInService } from "./services/LinkedInService.js";
 
 import { errorHandler } from "./middlewares/ErrorHandler.js";
 import { crearAutenticacion } from "./middlewares/Autenticacion.js";
@@ -103,14 +107,20 @@ if (configuracionNotificaciones.habilitadas && configuracionNotificaciones.whats
 const replicacionNotificacionService = new ReplicacionNotificacionService(adaptadoresNotificacion);
 const notificacionService = new NotificacionService(notificacionRepository, colectivoService, colaboradorService, proyectoService, replicacionNotificacionService);
 const perfilService = new PerfilService(perfilRepository, proyectoService, habilidadService, notificacionRepository);
+
+const webhookService = new WebhookService();
+webhookService.worker.iniciar();
+const estadisticasService = new EstadisticasService();
+const linkedInService = new LinkedInService();
 const hitoService = new HitoService(proyectoRepository, proyectoService);
-const postulacionService = new PostulacionService(postulacionRepository, proyectoRepository, colectivoService, colaboradorService);
+const postulacionService = new PostulacionService(postulacionRepository, proyectoRepository, colectivoService, colaboradorService, webhookService);
+proyectoService.webhookService = webhookService;
 
 
 const authService = new AuthService(usuarioRepository, colectivoService, colaboradorService, configuracionAuth);
 const autenticar = crearAutenticacion(authService, configuracionAuth.cookie.nombre);
 
-const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colectivoService, habilidadService, perfilService, postulacionService, hitoService };
+const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colectivoService, habilidadService, perfilService, postulacionService, webhookService, estadisticasService, linkedInService, hitoService };
 
 app.use("/api/auth", crearAuthRoutes(authService, configuracionAuth, autenticar));
 app.use("/api", crearRoutes(services, autenticar));

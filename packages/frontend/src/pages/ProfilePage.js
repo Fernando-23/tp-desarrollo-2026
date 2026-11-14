@@ -7,6 +7,9 @@ import { colectivosService } from "../services/colectivos";
 import { useActor } from "../hooks/useActor";
 import { useAction, useResource } from "../hooks/useResource";
 import OrganizationProfile from "../components/OrganizationProfile";
+import OrganizationSocialEditor from "../components/OrganizationSocialEditor";
+import { Link } from "react-router-dom";
+import { PLATAFORMAS, urlRed } from "../utils/social";
 import { ActorRequired, Check, Feedback, Field, Notice, PageHeader, Resource, SkillPicker, Skills, personName } from "../components/UI";
 
 const parsePronouns = text =>
@@ -407,12 +410,12 @@ function AccountsEditor({ person, onSaved, mutate }) {
   }
   return (
     <section className="panel">
-      <h2>Cuentas de desarrollo</h2>
+      <h2>Redes sociales y cuentas de desarrollo</h2>
       <ul className="record-list">
         {person.cuentas.map(c => (
           <li key={`${c.tipo}:${c.nombreUsuario}`}>
             <span>
-              {c.tipo} · {c.nombreUsuario}
+              {urlRed(c) ? <a href={urlRed(c)} target="_blank" rel="noopener noreferrer">{c.tipo} · {c.nombreUsuario}<span aria-hidden="true"> ↗</span></a> : `${c.tipo} · ${c.nombreUsuario}`}
             </span>
             <button className="text-button danger" disabled={action.pending} onClick={() => remove(c)}>
               Quitar cuenta
@@ -424,8 +427,7 @@ function AccountsEditor({ person, onSaved, mutate }) {
         <div className="form-grid">
           <Field label="Plataforma" value={form.tipo} onChange={e => setForm({ ...form, tipo: e.target.value })}>
             <select>
-              <option>GITHUB</option>
-              <option>GITLAB</option>
+              {PLATAFORMAS.map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
             </select>
           </Field>
           <Field label="Nombre de usuario" required value={form.nombreUsuario} onChange={e => setForm({ ...form, nombreUsuario: e.target.value })} />
@@ -497,7 +499,11 @@ function ActorProfile({ actor }) {
       <Resource resource={profile}>
         {profile.data &&
           (actor.tipo === "colectivo" ? (
-            <OrganizationProfile organization={profile.data} onSaved={saved} onEdit={() => setOrganizationUpdated(false)} />
+            <>
+              <OrganizationProfile organization={profile.data} onSaved={saved} onEdit={() => setOrganizationUpdated(false)} />
+              <OrganizationSocialEditor organization={profile.data} onSaved={saved} />
+              <section className="panel"><h2>LinkedIn para mis proyectos</h2><p>Conectá tu cuenta personal de LinkedIn para publicar proyectos de tu colectivo.</p><Link className="button secondary" to="/linkedin">Administrar LinkedIn ↗</Link></section>
+            </>
           ) : (
             <>
               <section className="panel">
@@ -506,6 +512,7 @@ function ActorProfile({ actor }) {
               </section>
               <ContactsEditor actor={actor} mutate={mutate} />
               <AccountsEditor person={person} onSaved={saved} mutate={mutate} />
+              <section className="panel"><h2>Mis logros en LinkedIn</h2><p>Conectá tu cuenta y compartí participaciones aceptadas.</p><Link className="button secondary" to="/linkedin">Administrar LinkedIn ↗</Link></section>
             </>
           ))}
       </Resource>

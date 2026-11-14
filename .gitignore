@@ -9,3 +9,8 @@ node_modules/
 *.suo
 *.ntvs*
 *.njsproj
+# Credenciales locales y respaldos: nunca se suben al repositorio.
+**/.env.*
+!**/.env.example
+!**/.env.sample
+respaldo-*/

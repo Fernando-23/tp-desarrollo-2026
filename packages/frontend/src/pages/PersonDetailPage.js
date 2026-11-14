@@ -1,6 +1,7 @@
 import React, { useCallback } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import MessageComposer from "../components/MessageComposer";
+import SocialProfiles from "../components/SocialProfiles";
 import { colaboradoresService } from "../services/colaboradores";
 import { postulacionesService } from "../services/postulaciones";
 import { useActor } from "../hooks/useActor";
@@ -67,6 +68,7 @@ export default function PersonDetailPage() {
                   : "No tiene habilitada la mensajería interna."}
               </p>
             </section>
+            <SocialProfiles cuentas={person.data.cuentas} />
             {colectivoId && person.data.aceptaMensajeriaInterna && (
               <MessageComposer
                 key={`${colectivoId}:${id}`}

@@ -18,6 +18,7 @@ export class ProyectoDTO {
 
         this.colectivo = proyecto.colectivo?.nombre || proyecto.colectivo?.id;
         this.colectivoId = proyecto.colectivo?.id;
+        this.redesSociales = proyecto.colectivo?.redesSociales ?? [];
 
         this.perfiles = proyecto.perfiles?.map((perfil) => ({
             id: perfil.id,

@@ -50,6 +50,7 @@ export class ColectivoRepository {
             pais: colectivo.pais?.nombre ?? null,
             provincia: colectivo.provincia?.nombre ?? null,
             ciudad: colectivo.ciudad,
+            redesSociales: colectivo.redesSociales,
         };
     }
 
@@ -62,6 +63,7 @@ export class ColectivoRepository {
             pais: doc.pais ? new Pais({ nombre: doc.pais }) : null,
             provincia: doc.provincia ? new Provincia({ nombre: doc.provincia }) : null,
             ciudad: doc.ciudad,
+            redesSociales: doc.redesSociales ?? [],
         });
     }
 }

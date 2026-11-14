@@ -1,4 +1,5 @@
 import {z} from "zod";
+import { redesSocialesSchema } from "./RedesSocialesSchema.js";
 
 
 export const ColectivoSchema = z.object({
@@ -7,12 +8,14 @@ export const ColectivoSchema = z.object({
     pais: z.string().min(3).optional(),
     provincia: z.string().min(3).optional(),
     ciudad: z.string().min(3).optional(),
-    tipo: z.string()
+    tipo: z.string(),
+    redesSociales: redesSocialesSchema.optional()
 }).strict();
 
 export const edicionColectivoParamsSchema = z.object({ colectivoId: z.uuid() }).strict();
 
 export const actualizarColectivoSchema = z.object({
+    redesSociales: redesSocialesSchema.optional(),
     nombre: z.string().trim().min(3).optional(),
     descripcion: z.string().trim().min(10).optional(),
     ciudad: z.string().trim()
@@ -31,4 +34,5 @@ export const colectivoResponseSchema = z.object({
     provincia: z.string().nullable(),
     ciudad: z.string().nullable(),
     proyectos: z.array(z.unknown()),
+    redesSociales: redesSocialesSchema,
 }).strict();

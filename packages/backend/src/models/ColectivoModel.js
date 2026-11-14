@@ -31,6 +31,7 @@ const colectivoSchema = new mongoose.Schema(
         trim:true
     },
     
+    redesSociales: [{ _id: false, tipo: { type: String, required: true }, url: { type: String, required: true } }],
     ciudad: { 
         type: String,
         default: null,
