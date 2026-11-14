@@ -1,6 +1,6 @@
 import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
 import { AccesoDenegadoError } from "../domain/errors/AuthErrors.js";
-import { busquedaProyectoInputSchema, busquedaProyectoSchema, busquedaProyectosColectivoSchema } from "../schemas/BusquedaProyectoSchema.js"
+import { busquedaProyectoInputSchema, busquedaProyectoSchema, busquedaProyectosColectivoSchema, listadoProyectosSchema } from "../schemas/BusquedaProyectoSchema.js"
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js"
 import { ValidationError } from "../domain/errors/ValidationError.js";
@@ -37,7 +37,9 @@ export class ProyectoController {
     };
 
     obtenerTodos = async (req, res) => {
-        const proyectos = await this.proyectoService.obtenerTodosConPostulaciones();
+        const validacion = listadoProyectosSchema.safeParse(req.query ?? {});
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
+        const proyectos = await this.proyectoService.obtenerTodosConPostulaciones(validacion.data);
         res.status(200).json(ProyectoMapper.toDtoList(proyectos));
     };
 
@@ -61,8 +63,9 @@ export class ProyectoController {
         if (!validacion.success) 
             throw new ValidationError(validacion.error.issues);
 
-        const proyectos = await this.proyectoService.buscarPorHabilidadesDeColaborador(validacion.data.colaboradorId, { q: validacion.data.q });
-        res.status(200).json(ProyectoMapper.toDtoList(proyectos));
+        const { colaboradorId, ...filtros } = validacion.data;
+        const resultados = await this.proyectoService.buscarPorHabilidadesDeColaborador(colaboradorId, filtros);
+        res.status(200).json(ProyectoMapper.toCompatiblesDtoList(resultados));
     };
 
     buscarPorPerfilDeProyecto = async (req,res)=>{
@@ -78,7 +81,8 @@ export class ProyectoController {
       const validacion = busquedaProyectoInputSchema.safeParse(req.query);
       if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
-      const proyectos = await this.proyectoService.buscarProyectoPorInput(validacion.data.q);
+      const { q, ...filtros } = validacion.data;
+      const proyectos = await this.proyectoService.buscarProyectoPorInput(q, filtros);
       res.status(200).json(ProyectoMapper.toDtoList(proyectos));
     }
 }

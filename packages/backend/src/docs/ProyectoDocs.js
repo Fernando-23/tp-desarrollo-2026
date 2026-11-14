@@ -3,8 +3,9 @@ import { registry } from "../config/swagger.js";
 import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
 import { colaboradorResponseSchema } from "../schemas/ColaboradorSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
-import { busquedaProyectoSchema, busquedaProyectoInputSchema, busquedaProyectosColectivoSchema } from "../schemas/BusquedaProyectoSchema.js";
-import { postulacionAceptadaResponseSchema } from "../schemas/PostulacionSchema.js";
+import { busquedaProyectoSchema, busquedaProyectoInputSchema, busquedaProyectosColectivoSchema, listadoProyectosSchema } from "../schemas/BusquedaProyectoSchema.js";
+import { postulacionAceptadaPublicaResponseSchema } from "../schemas/PostulacionSchema.js";
+import { actualizarHitosSchema, hitosParamsSchema } from "../schemas/HitoSchema.js";
 const proyectoSchemaDoc = registry.register("Proyecto", proyectoSchema);
 const proyectoActualizacionDoc = registry.register("ProyectoActualizacion", actualizarProyectoSchema);
 const fechaDoc = z.iso.datetime();
@@ -24,7 +25,21 @@ const proyectoRespuestaDoc = registry.register("ProyectoRespuesta", z.object({
     colectivoId: z.string().openapi({ description: "Identificador del colectivo propietario del proyecto." }),
     perfiles: z.array(perfilSchema.required({ limiteColaboraciones: true }).extend({
         id: z.string(),
-        postulacionesAceptadas: z.array(postulacionAceptadaResponseSchema).openapi({ description: "Participaciones del perfil; las anónimas ocultan personaId. No incluye pendientes ni rechazadas." }),
+        cuposDisponibles: z.number().int().nonnegative().nullable().openapi({ description: "Límite menos aceptadas, incluidas las anónimas; null indica sin límite. Pendientes, rechazadas y bajas no ocupan cupo." }),
+        postulacionesAceptadas: z.array(postulacionAceptadaPublicaResponseSchema).openapi({ description: "Participaciones aceptadas. Las públicas incluyen solo ID y nombre de perfil en personaPublica; las anónimas tienen personaId y personaPublica null. No expone nombres civiles ni contactos." }),
+    })),
+}));
+
+const coincidenciaPerfilDoc = registry.register("CoincidenciaPerfil", z.object({
+    nivel: z.enum(["TOTAL", "PARCIAL"]),
+    cantidadRequeridas: z.number().int().positive(),
+    cantidadCoincidentes: z.number().int().positive(),
+    habilidadesFaltantes: z.array(z.object({ codigo: z.string(), titulo: z.string() })),
+}));
+const proyectoCompatibleRespuestaDoc = registry.register("ProyectoCompatibleRespuesta", proyectoRespuestaDoc.extend({
+    perfilesCoincidentes: z.array(z.string()).optional().openapi({ description: "IDs de perfiles que cumplen habilidades seleccionadas, modalidad y compatibilidad en el mismo perfil. Se incluye cuando se filtra por habilidades o modalidad; perfiles conserva la información completa del proyecto." }),
+    perfiles: z.array(proyectoRespuestaDoc.shape.perfiles.element.extend({
+        coincidencia: coincidenciaPerfilDoc.nullable().openapi({ description: "Comparación con las habilidades vigentes del colaborador, por código y sin contar duplicados ni opcionales. Null si no coincide ninguna requerida de este perfil." }),
     })),
 }));
 
@@ -32,12 +47,29 @@ const hitoRespuestaDoc = registry.register("HitoRespuesta", z.object({
     id: z.string(),
     fecha: fechaDoc,
     descripcion: z.string(),
-    porcentajeConcrecion: z.number().int().min(0).max(100).openapi({ description: "Porcentaje acumulado del proyecto registrado en esta fecha. No se suma con otros hitos." }),
+    porcentajeConcrecion: z.number().int().min(0).max(100).openapi({ description: "Porcentaje acumulado; las nuevas escrituras exigen enteros de 1 a 100. La lectura admite históricos en cero." }),
 }));
 const proyectoDetalleRespuestaDoc = registry.register("ProyectoDetalleRespuesta", proyectoRespuestaDoc.extend({
-    hitos: z.array(hitoRespuestaDoc).openapi({ description: "Historial ordenado por fecha ascendente; a igual fecha se conserva el orden de incorporación." }),
-    porcentajeAvance: z.number().int().min(0).max(100).nullable().openapi({ description: "Porcentaje del hito más reciente por fecha; a igual fecha prevalece el último incorporado. Puede disminuir. Null si no hay hitos, incluido un proyecto cerrado." }),
+    versionHitos: z.number().int().nonnegative().openapi({ description: "Versión necesaria para guardar el historial sin sobrescribir cambios simultáneos. Cero para proyectos sin edición de hitos." }),
+    hitos: z.array(hitoRespuestaDoc).openapi({ description: "Orden elegido por el colectivo. Históricos sin edición conservan el orden por fecha hasta su primer guardado." }),
+    porcentajeAvance: z.number().int().min(0).max(100).nullable().openapi({ description: "Porcentaje del último hito del orden guardado; históricos sin edición usan fecha. Null si no hay hitos. Borrar o corregir el último puede reducir el avance; cerrar no lo modifica." }),
 }));
+
+registry.registerPath({
+    method: "patch", path: "/api/proyectos/{proyectoId}/hitos",
+    summary: "Guarda el historial completo de hitos, incluido su orden",
+    description: "Solo el colectivo dueño. Reemplazo atómico: IDs existentes conservan su fecha, entradas sin ID crean hitos con fecha del servidor y los IDs omitidos se eliminan. Exige descripciones de al menos 3 caracteres, porcentajes enteros de 1 a 100 estrictamente crecientes e IDs únicos pertenecientes al proyecto. [] elimina todos. versionHitos debe ser la de la lectura inicial. No modifica perfiles ni otros datos del proyecto.",
+    security: [{ cookieAuth: [] }],
+    request: { params: hitosParamsSchema, body: { content: { "application/json": { schema: actualizarHitosSchema } } } },
+    responses: {
+        200: { description: "Historial y avance actualizados; versionHitos incrementada.", content: { "application/json": { schema: proyectoDetalleRespuestaDoc } } },
+        400: { description: "Datos inválidos; porcentajes fraccionarios, fuera de rango o campos no editables." },
+        401: { description: "Sin sesión." },
+        403: { description: "Rol o colectivo sin permiso." },
+        404: { description: "Proyecto o hito inexistente o ajeno al proyecto." },
+        409: { description: "Porcentajes no crecientes, IDs repetidos o historial modificado por otra operación. No se guarda ningún cambio." },
+    },
+});
 
 registry.registerPath({
     method: "patch",
@@ -91,11 +123,15 @@ registry.registerPath({
     method: "get",
     path: "/api/proyectos",
     summary: "Obtiene el listado de todos los proyectos",
+    description: "Admite habilidades repetidas como parámetros (coincide alguna requerida), modalidad, abiertos=1 y orden=recientes o antiguos. Las condiciones de habilidades y modalidad se aplican al mismo perfil. Al especificar filtros se ordena por fechaAlta, recientes por defecto, con desempate por ID. Abiertos exige proyecto PUBLICADO, búsqueda habilitada y no vencida.",
+    request: { query: listadoProyectosSchema },
     responses: {
         200: {
             description: "Array con todos los proyectos",
             content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
         },
+        400: { description: "Filtros inválidos, modalidad u orden desconocidos." },
+        404: { description: "Habilidad seleccionada inexistente." },
     },
 });
 
@@ -130,15 +166,15 @@ registry.registerPath({
     method: "get",
     path: "/api/proyectos/compatibles",
     summary: "Busca proyectos abiertos con algún perfil compatible con las habilidades de un colaborador",
-    description: "Consulta pública. El colaborador debe poseer todas las habilidades requeridas de al menos un mismo perfil; las opcionales no condicionan la compatibilidad. Excluye proyectos CERRADOS, pero no exige busquedaAbierta ni vencimiento vigente: la UI ofrece un filtro de apertura separado. q es opcional y combina compatibilidad AND texto literal sobre título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales. Omitido o vacío conserva todos los compatibles. Sin habilidades devuelve []. Incluye perfiles completos y aceptadas con el mismo anonimato del catálogo; no modifica postulaciones ni filtra por cupos o mensajería.",
+    description: "Consulta pública. El colaborador debe poseer al menos una habilidad requerida de algún perfil. Cada perfil informa coincidencia TOTAL si posee todas sus requeridas, PARCIAL si posee algunas, o null si no posee ninguna; incluye cantidades y habilidades faltantes. Las opcionales no condicionan la compatibilidad ni se mezclan requisitos de distintos perfiles. Excluye proyectos CERRADOS. Admite habilidades seleccionadas y modalidad, que deben coincidir en el mismo perfil compatible. abiertos=1 exige búsqueda habilitada y no vencida; orden=recientes o antiguos ordena por fechaAlta con desempate por ID. q es opcional y combina compatibilidad AND texto literal sobre título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales. Omitido o vacío conserva todos los compatibles. Sin habilidades propias devuelve []. Cada proyecto aparece una sola vez e incluye perfiles completos y aceptadas con el mismo anonimato del catálogo; no modifica postulaciones ni filtra por cupos o mensajería.",
     request: { query: busquedaProyectoSchema },
     responses: {
         200: {
-            description: "Proyectos compatibles",
-            content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
+            description: "Proyectos con coincidencias totales o parciales por perfil",
+            content: { "application/json": { schema: z.array(proyectoCompatibleRespuestaDoc) } },
         },
         400: { description: "Falta el colaboradorId, UUID o texto inválido, parámetros repetidos o desconocidos" },
-        404: { description: "Colaborador no encontrado" },
+        404: { description: "Colaborador o habilidad seleccionada no encontrados" },
     },
 });
 
@@ -156,7 +192,7 @@ registry.registerPath({
   method: "get",
   path: "/api/proyectos/buscador",
   summary: "Busca proyectos por título, descripción, colectivo y habilidades de sus perfiles",
-  description: "Consulta pública por coincidencia parcial literal, sin distinguir mayúsculas. Busca por nombre del colectivo y códigos de habilidades requeridas u opcionales, además de título y descripción. Recorta espacios en los extremos; q vacío devuelve una lista vacía. Incluye las mismas participaciones aceptadas y el mismo anonimato del listado general. No filtra por apertura ni modifica las reglas de compatibilidad.",
+  description: "Consulta pública por coincidencia parcial literal, sin distinguir mayúsculas. Busca por nombre del colectivo y códigos de habilidades requeridas u opcionales, además de título y descripción. Recorta espacios en los extremos; q vacío devuelve una lista vacía. Admite los mismos filtros de habilidades, modalidad, abiertos y orden del catálogo, combinados con el texto. Habilidades y modalidad deben coincidir en el mismo perfil. Incluye las mismas participaciones aceptadas y el mismo anonimato del listado general.",
   request: {
     query: busquedaProyectoInputSchema,
   },
@@ -166,5 +202,6 @@ registry.registerPath({
       content: { "application/json": { schema: z.array(proyectoRespuestaDoc) } },
     },
     400: { description: "Falta q, su tipo no es válido o hay parámetros desconocidos" },
+    404: { description: "Habilidad seleccionada inexistente" },
   },
 });

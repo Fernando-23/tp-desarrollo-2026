@@ -62,6 +62,7 @@ const defaultRequest = ({ url, method, data }) => {
       perfiles: data.perfiles.map((p, index) => ({
         ...p,
         id: `perfil-real-${index}`,
+        cuposDisponibles: p.limiteColaboraciones ?? null,
         postulacionesAceptadas: [],
       })),
     };
@@ -69,7 +70,7 @@ const defaultRequest = ({ url, method, data }) => {
   }
   if (url === "proyectos/nuevo-real")
     return Promise.resolve(
-      response({ ...saved, hitos: [], porcentajeAvance: null }),
+      response({ ...saved, hitos: [], porcentajeAvance: null, versionHitos: 0 }),
     );
   throw new Error(`Solicitud inesperada: ${method || "GET"} ${url}`);
 };

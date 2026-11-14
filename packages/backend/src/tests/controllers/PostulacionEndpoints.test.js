@@ -18,7 +18,7 @@ import { Perfil } from '../../domain/Perfil.js';
 import { PersonaColaboradora } from '../../domain/PersonaColaboradora.js';
 import { Habilidad } from '../../domain/Habilidad.js';
 import { ColectivoNotFoundError } from '../../domain/errors/ColectivoErrors.js';
-import { postulacionResponseSchema, postulacionColectivoResponseSchema } from '../../schemas/PostulacionSchema.js';
+import { postulacionResponseSchema, postulacionColectivoResponseSchema, postulacionAceptadaPublicaResponseSchema } from '../../schemas/PostulacionSchema.js';
 import { generarSwagger } from '../../config/swagger.js';
 import '../../docs/PostulacionDocs.js';
 
@@ -115,7 +115,7 @@ describe('Endpoints de postulaciones', () => {
             findAll: async () => [proyecto, otroProyecto],
             findByColectivoId: async id => [proyecto, otroProyecto].filter(p => p.colectivo.id === id),
             findById: async id => [proyecto, otroProyecto].find(p => p.id === id) ?? null,
-            findAbiertosParaHabilidades: async codigos => [proyecto, otroProyecto].filter(p => !p.estaCerrado() && p.perfiles.some(perfil => perfil.habilidadesRequeridas.every(h => codigos.includes(h.codigo)))),
+            findAbiertosParaHabilidades: async codigos => [proyecto, otroProyecto].filter(p => !p.estaCerrado() && p.perfiles.some(perfil => perfil.habilidadesRequeridas.some(h => codigos.includes(h.codigo)))),
             save: async p => p,
         };
         const postulacionService = new PostulacionService(repository, proyectoRepository, colectivoService, colaboradorService);
@@ -589,11 +589,37 @@ describe('Endpoints de postulaciones', () => {
         expect(JSON.stringify(otro.body)).not.toContain(personaNueva.id);
         const proyecto = await consultar('GET', `/api/proyectos/${perfil.proyecto.id}`);
         const publica = proyecto.body.perfiles[0].postulacionesAceptadas[0];
-        expect(postulacionResponseSchema.safeParse(publica).success).toBe(true);
+        expect(postulacionAceptadaPublicaResponseSchema.safeParse(publica).success).toBe(true);
         expect(publica.personaId).toBe(esAnonima ? null : personaNueva.id);
+        expect(publica.personaPublica).toEqual(esAnonima ? null : { id: personaNueva.id, nombreFantasia: 'Dani' });
+        expect(postulacionAceptadaPublicaResponseSchema.safeParse({ ...publica, personaPublica: { id: personaNueva.id, nombreFantasia: 'Dani', mediosDeContacto: [] } }).success).toBe(false);
+        expect(postulacionAceptadaPublicaResponseSchema.safeParse({ ...publica, personaId: esAnonima ? personaNueva.id : randomUUID() }).success).toBe(false);
         expect(publica).not.toHaveProperty('personaColaboradora');
         expect(publica).not.toHaveProperty('resumenEvaluacion');
         expect(JSON.stringify(proyecto.body)).not.toMatch(/privado|mediosDeContacto/);
+    });
+
+    test('los cupos y nombres de perfil públicos se mantienen actuales en proyecto, catálogo y perfiles', async () => {
+        const proyectoId = perfil.proyecto.id;
+        const rutas = [`/api/proyectos/${proyectoId}`, '/api/proyectos', `/api/proyectos/${proyectoId}/perfiles`, `/api/proyectos/${proyectoId}/perfiles/${perfil.id}`];
+        await consultar('PATCH', `${ruta()}/${primera.id}/aceptacion`);
+        primera.personaColaboradora.nombreFantasia = 'Perfil actualizado';
+        for (const path of rutas) {
+            const respuesta = await consultar('GET', path);
+            const publico = path === '/api/proyectos' ? respuesta.body.find(p => p.id === proyectoId).perfiles[0]
+                : path.endsWith('/perfiles') ? respuesta.body[0] : respuesta.body.perfiles?.[0] ?? respuesta.body;
+            expect(publico.cuposDisponibles).toBe(0);
+            expect(publico.postulacionesAceptadas[0].personaPublica).toEqual({ id: primera.personaColaboradora.id, nombreFantasia: 'Perfil actualizado' });
+            expect(JSON.stringify(publico)).not.toMatch(/Nombre privado|Apellido privado|privado@example.com|mediosDeContacto/);
+        }
+        await consultar('PATCH', `${ruta()}/${primera.id}/baja`);
+        const liberado = await consultar('GET', `/api/proyectos/${proyectoId}`);
+        expect(liberado.body.perfiles[0]).toMatchObject({ cuposDisponibles: 1, postulacionesAceptadas: [] });
+        await consultar('PATCH', `${ruta()}/${segunda.id}/aceptacion`);
+        const anonima = await consultar('GET', `/api/proyectos/${proyectoId}`);
+        expect(anonima.body.perfiles[0].cuposDisponibles).toBe(0);
+        expect(anonima.body.perfiles[0].postulacionesAceptadas[0]).toMatchObject({ personaId: null, personaPublica: null, esAnonima: true });
+        expect(JSON.stringify(anonima.body)).not.toContain(segunda.personaColaboradora.nombreFantasia);
     });
 
     test('las consultas del colectivo muestran datos actuales y permiten contactos vacíos', async () => {

@@ -3,6 +3,7 @@ import { Proyecto } from "../../domain/Proyecto.js"
 import { Colectivo } from "../../domain/Colectivo.js"
 import { TipoColectivo } from "../../domain/TipoColectivo.js"
 import { Habilidad } from "../../domain/Habilidad.js"
+import { PersonaColaboradora } from "../../domain/PersonaColaboradora.js"
 import { UnidadCompromiso } from "../../domain/enums/UnidadCompromiso.js"
 import { ModalidadColaboracion } from "../../domain/enums/ModalidadColaboracion.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
@@ -299,6 +300,73 @@ describe("Perfil", () => {
       const requeridasAntes = [...perfil.habilidadesRequeridas]
       perfil.agregarHabilidadOpcional(new Habilidad(habilidadFake("h1")))
       expect(perfil.habilidadesRequeridas).toEqual(requeridasAntes)
+    })
+  })
+
+  describe("obtenerCuposDisponibles", () => {
+    it("cuenta aceptadas públicas y anónimas, ignora pendientes y rechazadas y libera las bajas", () => {
+      const perfil = new Perfil({ ...datosValidos(), limiteColaboraciones: 3 })
+      const persona = new PersonaColaboradora({ nombreFantasia: "Nube", habilidades: [habilidadValida()] })
+      expect(perfil.obtenerCuposDisponibles()).toBe(3)
+      perfil.postular(persona).aceptar()
+      expect(perfil.obtenerCuposDisponibles()).toBe(2)
+      perfil.postular(persona, { esAnonima: true }).aceptar()
+      perfil.postular(persona)
+      perfil.postular(persona).rechazar()
+      expect(perfil.obtenerCuposDisponibles()).toBe(1)
+      const tercera = perfil.postular(persona).aceptar()
+      expect(perfil.obtenerCuposDisponibles()).toBe(0)
+      tercera.darDeBaja("COLECTIVO")
+      expect(perfil.obtenerCuposDisponibles()).toBe(1)
+    })
+
+    it("devuelve null si no hay límite, incluso con aceptadas", () => {
+      const perfil = new Perfil(datosValidos())
+      expect(perfil.obtenerCuposDisponibles()).toBeNull()
+      perfil.postular(new PersonaColaboradora({ nombreFantasia: "Nube", habilidades: [habilidadValida()] })).aceptar()
+      expect(perfil.obtenerCuposDisponibles()).toBeNull()
+    })
+
+    it("no muestra cupos negativos ante datos históricos que excedan el límite", () => {
+      const perfil = new Perfil({ ...datosValidos(), limiteColaboraciones: 1 })
+      perfil.postulaciones = [{ estado: "ACEPTADA" }, { estado: "ACEPTADA" }]
+      expect(perfil.obtenerCuposDisponibles()).toBe(0)
+    })
+  })
+
+  describe("calcularCoincidencia", () => {
+    const react = new Habilidad(habilidadFake("react"))
+    const node = new Habilidad(habilidadFake("node.js"))
+    const css = new Habilidad(habilidadFake("css"))
+    const crearPerfil = (requeridas = [react, node]) => new Perfil({
+      ...datosValidos(), habilidadesRequeridas: requeridas, habilidadesOpcionales: [css],
+    })
+
+    it("clasifica coincidencia total sin contar habilidades adicionales u opcionales", () => {
+      expect(crearPerfil().calcularCoincidencia({ habilidades: [react, node, css] })).toEqual({
+        nivel: "TOTAL", cantidadRequeridas: 2, cantidadCoincidentes: 2, habilidadesFaltantes: [],
+      })
+    })
+
+    it("clasifica coincidencia parcial e identifica las requeridas faltantes por código", () => {
+      const otraInstancia = new Habilidad({ ...habilidadFake("react"), titulo: "Otro título" })
+      expect(crearPerfil().calcularCoincidencia({ habilidades: [otraInstancia, css] })).toEqual({
+        nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [node],
+      })
+    })
+
+    it.each([[], [css]].map(habilidades => [habilidades]))("no encuentra coincidencia con habilidades %p", habilidades => {
+      expect(crearPerfil().calcularCoincidencia({ habilidades })).toBeNull()
+    })
+
+    it("cuenta habilidades distintas sin alterar el perfil ni la persona", () => {
+      const perfil = crearPerfil([react, react, node, node])
+      const persona = { habilidades: [react, react] }
+      expect(perfil.calcularCoincidencia(persona)).toEqual({
+        nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [node],
+      })
+      expect(perfil.habilidadesRequeridas).toEqual([react, react, node, node])
+      expect(persona.habilidades).toEqual([react, react])
     })
   })
 

@@ -3,8 +3,9 @@ import { proyectosService } from "./proyectos";
 
 jest.mock("axios", () => ({ create: jest.fn().mockReturnThis(), request: jest.fn(), isCancel: () => false }));
 const project = {
+  versionHitos: 0,
   id: "proyecto", titulo: "Mapa", descripcion: "Proyecto comunitario", estado: "PUBLICADO",
-  perfiles: [{ id: "perfil", habilidadesRequeridas: ["react"], postulacionesAceptadas: [{ id: "aceptada", personaId: null, esAnonima: true }] }],
+  perfiles: [{ id: "perfil", nombre: "Desarrollo", cuposDisponibles: 0, habilidadesRequeridas: ["react"], coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] }, postulacionesAceptadas: [{ id: "aceptada", estado: "ACEPTADA", personaId: null, esAnonima: true, personaPublica: null }] }],
 };
 beforeEach(() => jest.clearAllMocks());
 
@@ -29,4 +30,77 @@ test("el vacío es válido y los errores HTTP no disparan consultas alternativas
   axios.request.mockResolvedValueOnce({ status: 404, data: { message: "Colaborador no encontrado" } });
   await expect(proyectosService.compatibles("persona")).rejects.toMatchObject({ status: 404 });
   expect(axios.request).toHaveBeenCalledTimes(2);
+});
+
+test("admite coincidencias parciales y otros perfiles sin coincidencia en el mismo proyecto", async () => {
+  const parcial = { ...project.perfiles[0], habilidadesRequeridas: ["react", "node.js"], coincidencia: {
+    nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [{ codigo: "node.js", titulo: "Node.js" }],
+  } };
+  const resultado = [{ ...project, perfiles: [parcial, { ...project.perfiles[0], id: "otro", coincidencia: null }] }];
+  axios.request.mockResolvedValue({ status: 200, data: resultado });
+  await expect(proyectosService.compatibles("persona")).resolves.toEqual(resultado);
+});
+
+test.each([
+  undefined, {}, { ...project.perfiles[0].coincidencia, nivel: "OTRO" },
+  { ...project.perfiles[0].coincidencia, cantidadCoincidentes: 0 },
+  { ...project.perfiles[0].coincidencia, cantidadCoincidentes: 2 },
+  { ...project.perfiles[0].coincidencia, cantidadRequeridas: "1" },
+  { ...project.perfiles[0].coincidencia, habilidadesFaltantes: [null] },
+  { ...project.perfiles[0].coincidencia, habilidadesFaltantes: [{ codigo: "node.js" }] },
+  { ...project.perfiles[0].coincidencia, nivel: "PARCIAL" },
+  { ...project.perfiles[0].coincidencia, cantidadRequeridas: 2 },
+  null,
+])("rechaza coincidencias ausentes o inconsistentes: %p", async coincidencia => {
+  axios.request.mockResolvedValue({ status: 200, data: [{ ...project, perfiles: [{ ...project.perfiles[0], coincidencia }] }] });
+  await expect(proyectosService.compatibles("persona")).rejects.toThrow(/formato válido/);
+});
+
+test.each(["listar", "buscar", "compatibles"])("%s envía todos los filtros y conserva la cancelación", async metodo => {
+  const signal = new AbortController().signal;
+  const filtros = { habilidades: ["react", "node.js"], modalidad: "GRATUITA", orden: "antiguos", abiertos: true };
+  axios.request.mockResolvedValue({ status: 200, data: [project] });
+  if (metodo === "listar") await proyectosService.listar(signal, filtros);
+  if (metodo === "buscar") await proyectosService.buscar("Mapa solidario", signal, filtros);
+  if (metodo === "compatibles") await proyectosService.compatibles("persona", signal, "Mapa solidario", filtros);
+  const { url, signal: recibido } = axios.request.mock.calls[0][0];
+  const params = new URLSearchParams(url.split("?")[1]);
+  expect(params.getAll("habilidades")).toEqual(["react", "node.js"]);
+  expect(params.get("modalidad")).toBe("GRATUITA");
+  expect(params.get("orden")).toBe("antiguos");
+  expect(params.get("abiertos")).toBe("1");
+  if (metodo !== "listar") expect(params.get("q")).toBe("Mapa solidario");
+  expect(recibido).toBe(signal);
+});
+
+test.each([undefined, -1, "1", 1.5])("rechaza cupos ausentes o inválidos en detalle y compatibles: %p", async cuposDisponibles => {
+  const data = { ...project, perfiles: [{ ...project.perfiles[0], cuposDisponibles }], hitos: [], porcentajeAvance: null };
+  axios.request.mockResolvedValueOnce({ status: 200, data }).mockResolvedValueOnce({ status: 200, data: [data] });
+  await expect(proyectosService.obtener("proyecto")).rejects.toThrow(/detalle de proyecto válido/);
+  await expect(proyectosService.compatibles("persona")).rejects.toThrow(/formato válido/);
+});
+
+test("admite identidad pública mínima y cupos ilimitados, y rechaza identidad en participaciones anónimas", async () => {
+  const perfil = { ...project.perfiles[0], cuposDisponibles: null, postulacionesAceptadas: [{
+    id: "publica", estado: "ACEPTADA", personaId: "persona", esAnonima: false, personaPublica: { id: "persona", nombreFantasia: "Nube" },
+  }] };
+  axios.request.mockResolvedValueOnce({ status: 200, data: [{ ...project, perfiles: [perfil] }] });
+  await expect(proyectosService.compatibles("persona")).resolves.toHaveLength(1);
+  perfil.postulacionesAceptadas[0].esAnonima = true;
+  axios.request.mockResolvedValueOnce({ status: 200, data: [{ ...project, perfiles: [perfil] }] });
+  await expect(proyectosService.compatibles("persona")).rejects.toThrow(/formato válido/);
+});
+
+test("guarda el historial completo por PATCH con su versión y sin inventar fechas", async () => {
+  const body = { versionHitos: 2, hitos: [{ id: "hito", descripcion: "Primera entrega", porcentajeConcrecion: 50 }] };
+  const resultado = { id: "proyecto/id", versionHitos: 3, hitos: [{ ...body.hitos[0], fecha: "2026-01-01T00:00:00.000Z" }], porcentajeAvance: 50 };
+  axios.request.mockResolvedValue({ status: 200, data: resultado });
+  await expect(proyectosService.guardarHitos("proyecto/id", body)).resolves.toEqual(resultado);
+  expect(axios.request).toHaveBeenCalledWith(expect.objectContaining({ url: "proyectos/proyecto%2Fid/hitos", method: "PATCH", data: body }));
+});
+
+test.each([null, {}, { id: "proyecto", versionHitos: 0, hitos: [], porcentajeAvance: null }, { id: "otro", versionHitos: 1, hitos: [], porcentajeAvance: null }])("rechaza una respuesta de guardado inválida %p", async data => {
+  axios.request.mockResolvedValue({ status: 200, data });
+  await expect(proyectosService.guardarHitos("proyecto", { versionHitos: 0, hitos: [] })).rejects.toThrow(/Recargá el historial/);
+  expect(axios.request).toHaveBeenCalledTimes(1);
 });

@@ -127,6 +127,12 @@ export function Badge({ children, tone = "" }) {
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 Badge.propTypes = { children: PropTypes.node, tone: PropTypes.string };
+export function CuposBadge({ cupos }) {
+  return <Badge tone={cupos === 0 ? "amber" : "green"}>
+    {cupos === null ? "Cupos sin límite" : `${cupos} ${cupos === 1 ? "cupo disponible" : "cupos disponibles"}`}
+  </Badge>;
+}
+CuposBadge.propTypes = { cupos: PropTypes.number };
 export function Skills({ skills = [] }) {
   return (
     <div className="tags">

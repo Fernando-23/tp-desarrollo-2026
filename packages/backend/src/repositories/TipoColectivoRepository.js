@@ -1,5 +1,6 @@
 import { TipoColectivoModel } from "../models/TipoColectivoModel.js";
 import { TipoColectivo } from "../domain/TipoColectivo.js";
+import { asegurarRegistroCatalogo } from "./asegurarRegistroCatalogo.js";
 
 export class TipoColectivoRepository {
 
@@ -19,6 +20,10 @@ export class TipoColectivoRepository {
     async findByNombre(nombre) {
         const doc = await this.model.findOne({ nombre }).lean();
         return doc ? this._aDominio(doc) : null;
+    }
+
+    async asegurar(tipo) {
+        return asegurarRegistroCatalogo(this.model, { nombre: tipo.nombre }, { nombre: tipo.nombre });
     }
 
     async findAll() {

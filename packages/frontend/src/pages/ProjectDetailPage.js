@@ -8,8 +8,10 @@ import ProjectEditForm from "../components/ProjectEditForm";
 import ApplicationForm from "../components/ApplicationForm";
 import ShareProject from "../components/ShareProject";
 import SocialProfiles from "../components/SocialProfiles";
+import ProjectMilestones from "../components/ProjectMilestones";
 import {
   Badge,
+  CuposBadge,
   Empty,
   Notice,
   ExternalLink,
@@ -31,10 +33,7 @@ function RoleCard({ profile, children }) {
           </p>
           <h3>{profile.nombre}</h3>
         </div>
-        <Badge tone="purple">
-          {profile.postulacionesAceptadas.length}
-          {` / ${profile.limiteColaboraciones ?? "sin límite"}`} ocupantes
-        </Badge>
+        <CuposBadge cupos={profile.cuposDisponibles} />
       </div>
       <p>{profile.descripcion}</p>
       <Skills skills={profile.habilidadesRequeridas} />
@@ -53,8 +52,8 @@ function RoleCard({ profile, children }) {
           <ul>
             {profile.postulacionesAceptadas.map((p) => (
               <li key={p.id}>
-                {p.personaId
-                  ? `Participante · ${p.personaId.slice(0, 8)}`
+                {!p.esAnonima && p.personaPublica
+                  ? <Link to={`/comunidad/${encodeURIComponent(p.personaPublica.id)}`}>{p.personaPublica.nombreFantasia || "Ver perfil"}</Link>
                   : "Participación anónima"}
               </li>
             ))}
@@ -74,6 +73,7 @@ export default function ProjectDetailPage() {
   const { actor, canManageProject } = useActor();
   const [editing, setEditing] = useState(null);
   const [savedProjectId, setSavedProjectId] = useState(null);
+  const [savedMilestonesId, setSavedMilestonesId] = useState(null);
   const location = useLocation();
   const requestedReturn = location.state?.returnTo;
   const returnTo = typeof requestedReturn === "string" && /^\/(proyectos|mis-proyectos)(\?|$)/.test(requestedReturn) ? requestedReturn : "/proyectos";
@@ -90,6 +90,7 @@ export default function ProjectDetailPage() {
       {savedProjectId === id && (
         <Notice kind="success">Proyecto actualizado.</Notice>
       )}
+      {savedMilestonesId === id && <Notice kind="success">Hitos actualizados.</Notice>}
       <Resource resource={resource}>
         {project && (
           <>
@@ -142,37 +143,7 @@ export default function ProjectDetailPage() {
               <div>
                 {advance ? (
                   <section className="panel">
-                    <h2>Los pasos que nos acercan al cambio</h2>
-                    {project.porcentajeAvance !== null && (
-                      <div className="progress-placeholder">
-                        <strong>{project.porcentajeAvance}% completado</strong>
-                        <p>Porcentaje registrado en el último hito.</p>
-                        <progress
-                          aria-label="Avance del proyecto"
-                          value={project.porcentajeAvance}
-                          max="100"
-                        />
-                      </div>
-                    )}
-                    <h3>Historial de hitos</h3>
-                    {project.hitos.length ? (
-                      <ul className="record-list">
-                        {project.hitos.map((hito) => (
-                          <li key={hito.id}>
-                            <p>{hito.descripcion}</p>
-                            <small>
-                              <time dateTime={hito.fecha}>
-                                {dateLabel(hito.fecha)}
-                              </time>
-                              {" · "}
-                              {hito.porcentajeConcrecion}% de concreción
-                            </small>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>Sin avances registrados.</p>
-                    )}
+                    <ProjectMilestones key={`${project.id}:${actor?.id || "publico"}`} project={project} canManage={canManageProject(project)} scope={actor?.id || "publico"} onSaved={() => { setSavedMilestonesId(project.id); resource.reload(); }} onReload={resource.reload} />
                     <div className="link-cards">
                       <ExternalLink href={project.enlaceCodigoFuente}>
                         Ver repositorio

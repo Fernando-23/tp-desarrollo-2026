@@ -27,6 +27,7 @@ export class ProyectoDTO {
             unidadCompromiso: perfil.unidadCompromiso,
             cantidadHoras: perfil.cantidadHoras,
             limiteColaboraciones: perfil.limiteColaboraciones,
+            cuposDisponibles: perfil.obtenerCuposDisponibles(),
             modalidadesColaboracion: perfil.modalidadesColaboracion,
             habilidadesRequeridas: perfil.habilidadesRequeridas.map(mapearHabilidad),
             habilidadesOpcionales: perfil.habilidadesOpcionales.map(mapearHabilidad),

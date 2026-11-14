@@ -1,11 +1,12 @@
 import React from "react";
 import axios from "axios";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
 import { proyectosService as proyectosMock } from "../services/api";
 import ProjectsPage from "./ProjectsPage";
+import { habilidadesService } from "../services/habilidades";
 
 jest.mock("../hooks/useActor", () => ({ useActor: jest.fn() }));
 
@@ -27,20 +28,27 @@ const project = (id, changes = {}) => ({
   perfiles: [
     {
       id: "rol-frontend",
+      nombre: "Desarrollo frontend",
+      cuposDisponibles: 1,
       habilidadesRequeridas: ["javascript", "react"],
+      coincidencia: { nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [{ codigo: "javascript", titulo: "JavaScript" }] },
       postulacionesAceptadas: [
-        { id: "aceptada-1", estado: "ACEPTADA", personaId: "misma-persona" },
+        { id: "aceptada-1", estado: "ACEPTADA", personaId: "misma-persona", esAnonima: false, personaPublica: { id: "misma-persona", nombreFantasia: "Nube" } },
       ],
     },
     {
       id: "rol-web",
+      nombre: "Desarrollo web",
+      cuposDisponibles: null,
       habilidadesRequeridas: ["react"],
+      coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] },
       postulacionesAceptadas: [
         {
           id: "aceptada-2",
           estado: "ACEPTADA",
           personaId: null,
           esAnonima: true,
+          personaPublica: null,
         },
       ],
     },
@@ -62,6 +70,7 @@ const showPage = (props = {}, entry = "/proyectos") =>
   );
 
 beforeEach(() => {
+  jest.spyOn(habilidadesService, "listar").mockResolvedValue([{ codigo: "react", titulo: "React" }, { codigo: "javascript", titulo: "JavaScript" }]);
   useActor.mockReturnValue({
     actor: null,
     isOrganization: false,
@@ -98,10 +107,10 @@ test.each([null, "colectivo", "colaboradora"])(
     expect(
       screen.getByText("2 perfiles · 2 participaciones"),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("React")).toHaveLength(1);
+    expect(within(screen.getByRole("article")).getAllByText("React")).toHaveLength(1);
     expect(screen.getByText("1 proyectos para explorar")).toBeInTheDocument();
     expect(axios.request).toHaveBeenCalledWith(
-      expect.objectContaining({ url: "proyectos", signal: expect.anything() }),
+      expect.objectContaining({ url: "proyectos?orden=recientes", signal: expect.anything() }),
     );
     expect(mock).not.toHaveBeenCalled();
   },
@@ -135,24 +144,27 @@ test("busca por HTTP título, descripción, colectivo y habilidad conservando la
   for (const query of ["Mapa", "barrios", "Red Sur", "react"]) {
     userEvent.clear(input);
     userEvent.type(input, query);
+    userEvent.click(screen.getByRole("button", { name: "Buscar" }));
     await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({
-      url: `proyectos/buscador?q=${encodeURIComponent(query)}`, signal: expect.any(AbortSignal),
+      url: `proyectos/buscador?q=${encodeURIComponent(query)}&orden=recientes`, signal: expect.any(AbortSignal),
     })));
     expect(await screen.findByText("2 perfiles · 2 participaciones")).toBeInTheDocument();
   }
   userEvent.clear(input);
   userEvent.type(input, "sin coincidencias");
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
   expect(await screen.findByText("0 proyectos para explorar")).toBeInTheDocument();
   expect(screen.getByText("No hay coincidencias. Probá ajustar los filtros.")).toBeInTheDocument();
   userEvent.clear(input);
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
   expect(await screen.findByText("1 proyectos para explorar")).toBeInTheDocument();
   expect(axios.request.mock.calls.map(([config]) => config.url)).toEqual([
-    "proyectos", "proyectos/buscador?q=Mapa", "proyectos/buscador?q=barrios",
-    "proyectos/buscador?q=Red%20Sur", "proyectos/buscador?q=react", "proyectos/buscador?q=sin%20coincidencias", "proyectos",
+    "proyectos?orden=recientes", "proyectos/buscador?q=Mapa&orden=recientes", "proyectos/buscador?q=barrios&orden=recientes",
+    "proyectos/buscador?q=Red%20Sur&orden=recientes", "proyectos/buscador?q=react&orden=recientes", "proyectos/buscador?q=sin%20coincidencias&orden=recientes", "proyectos?orden=recientes",
   ]);
 });
 
-test("espera 400 ms desde la última tecla antes de buscar", async () => {
+test("editar texto no busca automáticamente aunque pase tiempo; Buscar aplica el formulario", async () => {
   jest.useFakeTimers();
   showPage();
   await screen.findByText("1 proyectos para explorar");
@@ -162,9 +174,12 @@ test("espera 400 ms desde la última tecla antes de buscar", async () => {
   userEvent.type(input, "ct");
   act(() => jest.advanceTimersByTime(399));
   expect(axios.request).toHaveBeenCalledTimes(1);
-  await act(async () => jest.advanceTimersByTime(1));
+  await act(async () => jest.advanceTimersByTime(5000));
+  expect(axios.request).toHaveBeenCalledTimes(1);
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await screen.findByText("1 proyectos para explorar");
   expect(axios.request).toHaveBeenCalledTimes(2);
-  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/buscador?q=react" }));
+  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/buscador?q=react&orden=recientes" }));
 });
 
 test("filtra apertura efectiva considerando estado, flag y vencimiento sin confundir fechaLimite", async () => {
@@ -191,8 +206,10 @@ test("filtra apertura efectiva considerando estado, flag y vencimiento sin confu
   userEvent.click(
     screen.getByRole("checkbox", { name: "Con búsqueda abierta" }),
   );
-
-  expect(screen.getByText("2 proyectos para explorar")).toBeInTheDocument();
+  expect(screen.getByText("5 proyectos para explorar")).toBeInTheDocument();
+  expect(axios.request).toHaveBeenCalledTimes(1);
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await screen.findByText("2 proyectos para explorar");
   expect(
     screen.getByRole("link", { name: "Mapa solidario" }),
   ).toBeInTheDocument();
@@ -200,7 +217,7 @@ test("filtra apertura efectiva considerando estado, flag y vencimiento sin confu
     screen.getByRole("link", { name: "Búsqueda futura" }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Proyecto cerrado" })).toBeNull();
-  expect(axios.request).toHaveBeenCalledTimes(1);
+  expect(axios.request).toHaveBeenCalledTimes(2);
 });
 
 test("muestra el vacío real y admite proyectos sin perfiles", async () => {
@@ -351,14 +368,14 @@ test("un error de búsqueda reintenta el mismo texto y no muestra datos mock", a
   expect(screen.queryByRole("article")).toBeNull();
   userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
   expect(await screen.findByText("2 perfiles · 2 participaciones")).toBeInTheDocument();
-  expect(axios.request.mock.calls.map(([config]) => config.url)).toEqual(["proyectos/buscador?q=react", "proyectos/buscador?q=react"]);
+  expect(axios.request.mock.calls.map(([config]) => config.url)).toEqual(["proyectos/buscador?q=react&orden=recientes", "proyectos/buscador?q=react&orden=recientes"]);
   expect(mock).not.toHaveBeenCalled();
 });
 
 test("cancela la búsqueda anterior y descarta su respuesta tardía al cambiar el texto", async () => {
   let resolveFirst, firstSignal;
   axios.request.mockImplementation(({ url, signal }) => {
-    if (url.endsWith("q=primera")) {
+    if (url.includes("q=primera")) {
       firstSignal = signal;
       return new Promise(resolve => { resolveFirst = resolve; });
     }
@@ -369,6 +386,7 @@ test("cancela la búsqueda anterior y descarta su respuesta tardía al cambiar e
   const input = screen.getByRole("searchbox");
   userEvent.clear(input);
   userEvent.type(input, "segunda");
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
   expect(await screen.findByRole("link", { name: "Resultado vigente" })).toBeInTheDocument();
   expect(firstSignal.aborted).toBe(true);
   await act(async () => resolveFirst(response([project("primera", { titulo: "Resultado viejo" })])));
@@ -486,7 +504,7 @@ test("el filtro compatible consulta al backend con el actor activo y no utiliza 
   expect(
     screen.getByRole("checkbox", { name: "Compatibles conmigo" }),
   ).toBeChecked();
-  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-mock" }));
+  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-mock&orden=recientes" }));
   expect(screen.queryByText(/estará disponible próximamente/)).toBeNull();
   expect(mock).not.toHaveBeenCalled();
 });
@@ -496,6 +514,63 @@ const seleccionarPersona = (id = "persona-real") => useActor.mockReturnValue({
 });
 const person = (id = "persona-real", habilidades = [{ codigo: "react", titulo: "React" }]) => ({ id, habilidades, aceptaMensajeriaInterna: false });
 
+test("prepara todos los filtros sin consultar y aplica la combinación al buscar, incluso al repetirla", async () => {
+  seleccionarPersona();
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(url.startsWith("colaboradores/") ? person() : [project("real", { perfilesCoincidentes: ["rol-web"] })])));
+  showPage();
+  await screen.findByText("1 proyectos para explorar");
+  userEvent.type(screen.getByRole("searchbox"), "Mapa");
+  userEvent.click(screen.getByText("Todas las habilidades"));
+  userEvent.click(await screen.findByRole("checkbox", { name: "React" }));
+  userEvent.selectOptions(screen.getByRole("combobox", { name: "Modalidad" }), "GRATUITA");
+  userEvent.selectOptions(screen.getByRole("combobox", { name: "Ordenar por" }), "antiguos");
+  userEvent.click(screen.getByRole("checkbox", { name: "Con búsqueda abierta" }));
+  userEvent.click(screen.getByRole("checkbox", { name: "Compatibles conmigo" }));
+  expect(axios.request).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("Coincidencia TOTAL")).toBeNull();
+  expect(screen.getByText("1 proyectos para explorar")).toBeInTheDocument();
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await screen.findByText("Coincidencia TOTAL");
+  expect(screen.queryByText("Coincidencia PARCIAL")).toBeNull();
+  const ultima = axios.request.mock.calls.at(-1)[0].url;
+  expect(ultima).toBe("proyectos/compatibles?colaboradorId=persona-real&q=Mapa&habilidades=react&modalidad=GRATUITA&orden=antiguos&abiertos=1");
+  const cantidad = axios.request.mock.calls.length;
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await screen.findByText("Coincidencia TOTAL");
+  expect(axios.request).toHaveBeenCalledTimes(cantidad + 2);
+  expect(axios.request.mock.calls.at(-1)[0].url).toBe(ultima);
+});
+
+test("mantiene una tarjeta por proyecto y muestra la coincidencia de cada perfil sin mezclar requeridas", async () => {
+  seleccionarPersona();
+  const proyecto = project("mixto");
+  proyecto.perfiles.push({ id: "rol-python", nombre: "Datos en Python", cuposDisponibles: 0, habilidadesRequeridas: ["python"], postulacionesAceptadas: [], coincidencia: null });
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(url.startsWith("colaboradores/") ? person() : [proyecto])));
+  showPage({}, "/proyectos?compatibles=1");
+
+  await screen.findByText("1 proyectos para explorar");
+  const tarjeta = screen.getByRole("article");
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(within(tarjeta).getByRole("link", { name: "Mapa solidario" })).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Desarrollo frontend")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Coincidencia PARCIAL")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Cubrís 1 de 2 habilidades requeridas.")).toBeInTheDocument();
+  expect(within(tarjeta).queryByText(/Te falta:/)).toBeNull();
+  expect(within(tarjeta).getByText("Desarrollo web")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Coincidencia TOTAL")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("1 cupo disponible")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Cupos sin límite")).toBeInTheDocument();
+  expect(within(tarjeta).getByText("Cubrís 1 de 1 habilidades requeridas.")).toBeInTheDocument();
+  expect(within(tarjeta).queryByText("Datos en Python")).toBeNull();
+
+  userEvent.click(screen.getByRole("checkbox", { name: "Compatibles conmigo" }));
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos?orden=recientes" })));
+  await screen.findByText("1 proyectos para explorar");
+  expect(screen.queryByText("Coincidencia TOTAL")).toBeNull();
+  expect(screen.queryByText("Coincidencia PARCIAL")).toBeNull();
+});
+
 test("combina texto, compatibilidad y apertura; desactivar compatibilidad conserva los otros filtros", async () => {
   seleccionarPersona();
   axios.request.mockImplementation(({ url }) => Promise.resolve(response(url.startsWith("colaboradores/") ? person() : [
@@ -504,24 +579,31 @@ test("combina texto, compatibilidad y apertura; desactivar compatibilidad conser
   showPage();
   await screen.findByText("2 proyectos para explorar");
   userEvent.type(screen.getByRole("searchbox"), "Mapa");
-  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/buscador?q=Mapa" })));
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/buscador?q=Mapa&orden=recientes" })));
   userEvent.click(screen.getByRole("checkbox", { name: "Compatibles conmigo" }));
-  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-real&q=Mapa" })));
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-real&q=Mapa&orden=recientes" })));
   await screen.findByText("2 proyectos para explorar");
   const count = axios.request.mock.calls.length;
   userEvent.click(screen.getByRole("checkbox", { name: "Con búsqueda abierta" }));
-  expect(screen.getByText("1 proyectos para explorar")).toBeInTheDocument();
+  expect(screen.getByText("2 proyectos para explorar")).toBeInTheDocument();
   expect(axios.request).toHaveBeenCalledTimes(count);
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await screen.findByText("1 proyectos para explorar");
   userEvent.click(screen.getByRole("checkbox", { name: "Compatibles conmigo" }));
-  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/buscador?q=Mapa" })));
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/buscador?q=Mapa&orden=recientes&abiertos=1" })));
   expect(await screen.findByText("1 proyectos para explorar")).toBeInTheDocument();
   expect(screen.getByRole("searchbox")).toHaveValue("Mapa");
   expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).toBeChecked();
   userEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
-  expect(await screen.findByText("2 proyectos para explorar")).toBeInTheDocument();
+  expect(screen.getByText("1 proyectos para explorar")).toBeInTheDocument();
   expect(screen.getByRole("searchbox")).toHaveValue("");
   expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).not.toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).not.toBeChecked();
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await screen.findByText("2 proyectos para explorar");
 });
 
 test("restaura los filtros de la URL y permite quitar el texto sin desactivar compatibilidad", async () => {
@@ -532,7 +614,8 @@ test("restaura los filtros de la URL y permite quitar el texto sin desactivar co
   expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).toBeChecked();
   userEvent.clear(screen.getByRole("searchbox"));
-  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-real" })));
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await waitFor(() => expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-real&orden=recientes&abiertos=1" })));
   expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).toBeChecked();
 });
 
@@ -560,8 +643,8 @@ test.each(["perfil", "compatibles"])("un fallo de %s reintenta la misma búsqued
   fail = false;
   userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
   expect(await screen.findByText("1 proyectos para explorar")).toBeInTheDocument();
-  expect(axios.request.mock.calls.map(([config]) => config.url)).not.toContain("proyectos");
-  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-real&q=Mapa" }));
+  expect(axios.request.mock.calls.map(([config]) => config.url)).not.toContain("proyectos?orden=recientes");
+  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: "proyectos/compatibles?colaboradorId=persona-real&q=Mapa&orden=recientes" }));
 });
 
 test.each([null, "colectivo"])("sin colaboradora activa ignora compatibles de la URL (actor %p)", async tipo => {
@@ -570,7 +653,7 @@ test.each([null, "colectivo"])("sin colaboradora activa ignora compatibles de la
   expect(await screen.findByText("1 proyectos para explorar")).toBeInTheDocument();
   expect(screen.queryByRole("checkbox", { name: "Compatibles conmigo" })).toBeNull();
   expect(axios.request).toHaveBeenCalledTimes(1);
-  expect(axios.request.mock.calls[0][0].url).toBe("proyectos");
+  expect(axios.request.mock.calls[0][0].url).toBe("proyectos?orden=recientes");
 });
 
 test("cambiar de colaboradora cancela compatibles y descarta la respuesta de la anterior", async () => {
@@ -578,7 +661,7 @@ test("cambiar de colaboradora cancela compatibles y descarta la respuesta de la 
   let resolve, oldSignal;
   axios.request.mockImplementation(({ url, signal }) => {
     if (url.startsWith("colaboradores/")) return Promise.resolve(response(person(url.split("/")[1])));
-    if (url.endsWith("colaboradorId=persona-real")) {
+    if (url.includes("colaboradorId=persona-real")) {
       oldSignal = signal;
       return new Promise(done => { resolve = done; });
     }

@@ -1,11 +1,46 @@
 import { request } from "./http";
 import { validarPersonas } from "./colaboradores";
 
+const perfilPublicoValido = perfil => perfil &&
+  (perfil.cuposDisponibles === null || (Number.isInteger(perfil.cuposDisponibles) && perfil.cuposDisponibles >= 0)) &&
+  Array.isArray(perfil.postulacionesAceptadas) && perfil.postulacionesAceptadas.every(p => {
+    if (!p || p.estado !== "ACEPTADA") return false;
+    if (p.esAnonima === true) return p.personaId === null && p.personaPublica === null;
+    return p.esAnonima === false && typeof p.personaId === "string" && p.personaPublica &&
+      p.personaPublica.id === p.personaId && (p.personaPublica.nombreFantasia === null || typeof p.personaPublica.nombreFantasia === "string");
+  });
+
+const coincidenciaValida = perfil => {
+  if (typeof perfil.nombre !== "string") return false;
+  const coincidencia = perfil.coincidencia;
+  if (coincidencia === null) return true;
+  if (!coincidencia || !["TOTAL", "PARCIAL"].includes(coincidencia.nivel)) return false;
+  const { cantidadRequeridas, cantidadCoincidentes, habilidadesFaltantes, nivel } = coincidencia;
+  return Number.isInteger(cantidadRequeridas) && cantidadRequeridas > 0 &&
+    Number.isInteger(cantidadCoincidentes) && cantidadCoincidentes > 0 && cantidadCoincidentes <= cantidadRequeridas &&
+    Array.isArray(habilidadesFaltantes) && habilidadesFaltantes.every(h => h && typeof h.codigo === "string" && typeof h.titulo === "string") &&
+    habilidadesFaltantes.length === cantidadRequeridas - cantidadCoincidentes &&
+    (nivel === "TOTAL" ? cantidadCoincidentes === cantidadRequeridas : cantidadCoincidentes < cantidadRequeridas);
+};
+
+const filtrosQuery = filtros => {
+  const params = new URLSearchParams();
+  (filtros.habilidades || []).forEach(codigo => params.append("habilidades", codigo));
+  if (filtros.modalidad) params.set("modalidad", filtros.modalidad);
+  if (filtros.orden) params.set("orden", filtros.orden);
+  if (filtros.abiertos) params.set("abiertos", "1");
+  return params.toString();
+};
+
 export const proyectosService = {
-  compatibles: async (colaboradorId, signal, query = "") => {
+  compatibles: async (colaboradorId, signal, query = "", filtros = {}) => {
     const texto = query.trim();
-    const proyectos = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}`, { signal });
+    const adicionales = filtrosQuery(filtros);
+    const proyectos = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}${adicionales ? `&${adicionales}` : ""}`, { signal });
     if (!Array.isArray(proyectos) || !proyectos.every(p => p && typeof p.id === "string" && typeof p.titulo === "string" && typeof p.descripcion === "string" && ["PUBLICADO", "CERRADO"].includes(p.estado) && Array.isArray(p.perfiles) && p.perfiles.every(perfil => perfil && typeof perfil.id === "string" && Array.isArray(perfil.habilidadesRequeridas) && perfil.habilidadesRequeridas.every(codigo => typeof codigo === "string") && Array.isArray(perfil.postulacionesAceptadas)))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
+    if (!proyectos.every(p => p.perfiles.every(coincidenciaValida) && p.perfiles.some(perfil => perfil.coincidencia !== null))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
+    if (!proyectos.every(p => p.perfiles.every(perfilPublicoValido))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
+    if (!proyectos.every(p => p.perfilesCoincidentes === undefined || (Array.isArray(p.perfilesCoincidentes) && p.perfilesCoincidentes.length > 0 && p.perfilesCoincidentes.every(id => typeof id === "string" && p.perfiles.some(perfil => perfil.id === id && perfil.coincidencia))))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     return proyectos;
   },
   crear: async (body) => {
@@ -65,7 +100,9 @@ export const proyectosService = {
       typeof proyecto !== "object" ||
       Array.isArray(proyecto) ||
       typeof proyecto.id !== "string" ||
+      !Number.isInteger(proyecto.versionHitos) || proyecto.versionHitos < 0 ||
       !Array.isArray(proyecto.perfiles) ||
+      !proyecto.perfiles.every(perfilPublicoValido) ||
       !Array.isArray(proyecto.hitos) ||
       !(
         proyecto.porcentajeAvance === null ||
@@ -75,16 +112,29 @@ export const proyectosService = {
       throw new Error("El servidor no devolvió un detalle de proyecto válido.");
     return proyecto;
   },
-  listar: async (signal) => {
-    const proyectos = await request("/proyectos", { signal });
+  guardarHitos: async (id, body) => {
+    const proyecto = await request(`/proyectos/${encodeURIComponent(id)}/hitos`, { method: "PATCH", body });
+    if (!proyecto || proyecto.id !== id || proyecto.versionHitos !== body.versionHitos + 1 ||
+      !Array.isArray(proyecto.hitos) || !proyecto.hitos.every(h => h && typeof h.id === "string" && typeof h.descripcion === "string" && Number.isInteger(h.porcentajeConcrecion) && h.porcentajeConcrecion >= 1 && h.porcentajeConcrecion <= 100 && typeof h.fecha === "string") ||
+      !proyecto.hitos.every((h, index) => index === 0 || proyecto.hitos[index - 1].porcentajeConcrecion < h.porcentajeConcrecion) ||
+      new Set(proyecto.hitos.map(h => h.id)).size !== proyecto.hitos.length ||
+      proyecto.porcentajeAvance !== (proyecto.hitos.at(-1)?.porcentajeConcrecion ?? null)) {
+      throw new Error("El servidor no devolvió el historial guardado en un formato válido. Recargá el historial antes de volver a guardar.");
+    }
+    return proyecto;
+  },
+  listar: async (signal, filtros = {}) => {
+    const parametros = filtrosQuery(filtros);
+    const proyectos = await request(`/proyectos${parametros ? `?${parametros}` : ""}`, { signal });
     if (!Array.isArray(proyectos))
       throw new Error(
         "El servidor no devolvió un listado de proyectos válido.",
       );
     return proyectos;
   },
-  buscar: async (query, signal) => {
-    const proyectos = await request(`/proyectos/buscador?q=${encodeURIComponent(query)}`, { signal });
+  buscar: async (query, signal, filtros = {}) => {
+    const adicionales = filtrosQuery(filtros);
+    const proyectos = await request(`/proyectos/buscador?q=${encodeURIComponent(query)}${adicionales ? `&${adicionales}` : ""}`, { signal });
     if (!Array.isArray(proyectos)) throw new Error("El servidor no devolvió resultados de búsqueda válidos.");
     return proyectos;
   },

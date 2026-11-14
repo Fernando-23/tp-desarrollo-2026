@@ -19,6 +19,8 @@ import { proyectosService } from "../services/proyectos";
 import ProjectsPage from "./ProjectsPage";
 import ProjectDetailPage from "./ProjectDetailPage";
 import ApplicationsPage from "./ApplicationsPage";
+import PersonDetailPage from "./PersonDetailPage";
+import { habilidadesService } from "../services/habilidades";
 
 jest.mock("axios", () => ({
   create: jest.fn().mockReturnThis(),
@@ -29,6 +31,7 @@ jest.mock("../hooks/useActor", () => ({ useActor: jest.fn() }));
 
 const project = (changes = {}) => ({
   id: "proyecto-real",
+  versionHitos: 0,
   titulo: "Mapa solidario",
   descripcion: "Una red para organizar aportes en los barrios.",
   colectivo: "Red Sur",
@@ -50,6 +53,7 @@ const project = (changes = {}) => ({
       cantidadHoras: 8,
       modalidadesColaboracion: ["GRATUITA"],
       limiteColaboraciones: 3,
+      cuposDisponibles: 1,
       habilidadesRequeridas: ["react"],
       habilidadesOpcionales: ["javascript"],
       postulacionesAceptadas: [
@@ -58,8 +62,9 @@ const project = (changes = {}) => ({
           estado: "ACEPTADA",
           personaId: "persona-publica",
           esAnonima: false,
+          personaPublica: { id: "persona-publica", nombreFantasia: "Nube" },
         },
-        { id: "anonima", estado: "ACEPTADA", personaId: null, esAnonima: true },
+        { id: "anonima", estado: "ACEPTADA", personaId: null, esAnonima: true, personaPublica: null },
       ],
     },
   ],
@@ -93,11 +98,13 @@ const showPage = (entry = "/proyectos/proyecto-real") =>
         <Route path="/proyectos/:id" element={<ProjectDetailPage />} />
         <Route path="/proyectos/:id/avance" element={<ProjectDetailPage />} />
         <Route path="/postulaciones" element={<ApplicationsPage />} />
+        <Route path="/comunidad/:id" element={<PersonDetailPage />} />
       </Routes>
     </MemoryRouter>,
   );
 
 beforeEach(() => {
+  jest.spyOn(habilidadesService, "listar").mockResolvedValue([]);
   useActor.mockReturnValue({
     actor: null,
     isOrganization: false,
@@ -135,13 +142,13 @@ test.each([null, "colectivo", "colaboradora"])(
       screen.getByRole("heading", { name: "Desarrollo frontend" }),
     ).toBeInTheDocument();
     expect(screen.getByText("8 horas mensuales")).toBeInTheDocument();
-    expect(screen.getByText("2 / 3 ocupantes")).toBeInTheDocument();
+    expect(screen.getByText("1 cupo disponible")).toBeInTheDocument();
     expect(screen.getByText("React")).toBeInTheDocument();
     expect(screen.getByText("Javascript")).toBeInTheDocument();
     expect(screen.getByText("gratuita")).toBeInTheDocument();
     expect(screen.getByText("Búsqueda abierta")).toBeInTheDocument();
     expect(screen.getByText("Sin vencimiento")).toBeInTheDocument();
-    expect(screen.getByText("Participante · persona-")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nube" })).toHaveAttribute("href", "/comunidad/persona-publica");
     expect(screen.getByText("Participación anónima")).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: /perfil de participante/i }),
@@ -183,6 +190,59 @@ const seleccionarActor = (tipo = "colectivo", id = "colectivo-real") => {
   });
 };
 
+test("el nombre de perfil público permite navegar a la persona y las anónimas no tienen enlace", async () => {
+  seleccionarActor("colaboradora", "persona-real");
+  axios.request.mockImplementation(({ url }) => Promise.resolve(response(url === "colaboradores/persona-publica" ? {
+    id: "persona-publica", nombreFantasia: "Nube", nombre: "Nombre civil", apellido: "Apellido civil", presentacion: "Perfil público de prueba", habilidades: [], aceptaMensajeriaInterna: false,
+  } : project())));
+  showPage();
+  const enlace = await screen.findByRole("link", { name: "Nube" });
+  expect(enlace).toHaveAttribute("href", "/comunidad/persona-publica");
+  expect(screen.getByText("Participación anónima").closest("a")).toBeNull();
+  userEvent.click(enlace);
+  expect(await screen.findByRole("heading", { name: "Nube", level: 1 })).toBeInTheDocument();
+  expect(screen.getByText("Perfil público de prueba")).toBeInTheDocument();
+  expect(screen.queryByText(/Nombre civil|Apellido civil/)).toBeNull();
+});
+
+test("el dueño guarda el historial por HTTP y la página recarga el avance confirmado", async () => {
+  seleccionarActor();
+  let actual = project({ versionHitos: 1, porcentajeAvance: 50, hitos: [
+    { id: "a", descripcion: "Diseño completo", porcentajeConcrecion: 20, fecha: "2026-02-01T00:00:00.000Z" },
+    { id: "b", descripcion: "Primera entrega", porcentajeConcrecion: 50, fecha: "2026-01-01T00:00:00.000Z" },
+  ] });
+  axios.request.mockImplementation(({ url, method, data }) => {
+    if (url.endsWith("/hitos") && method === "PATCH") {
+      actual = { ...actual, versionHitos: actual.versionHitos + 1, hitos: data.hitos.map(h => ({ ...h, fecha: actual.hitos.find(anterior => anterior.id === h.id).fecha })), porcentajeAvance: data.hitos.at(-1).porcentajeConcrecion };
+    }
+    return Promise.resolve(response(actual));
+  });
+  showPage("/proyectos/proyecto-real/avance");
+  await screen.findByText("50% completado");
+  userEvent.click(screen.getByRole("button", { name: "Editar hitos" }));
+  const segundo = screen.getByRole("group", { name: "Hito 2" });
+  fireEvent.change(within(segundo).getByRole("textbox", { name: "Porcentaje de concreción (%)" }), { target: { value: "80" } });
+  expect(screen.getByText("50% completado")).toBeInTheDocument();
+  userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+  expect(await screen.findByText("Hitos actualizados.")).toBeInTheDocument();
+  await screen.findByText("80% completado");
+  expect(screen.getByRole("progressbar")).toHaveAttribute("value", "80");
+  expect(axios.request.mock.calls.filter(([config]) => config.method === "PATCH")).toHaveLength(1);
+  expect(axios.request).toHaveBeenCalledWith(expect.objectContaining({ url: "proyectos/proyecto-real/hitos", method: "PATCH", data: {
+    versionHitos: 1, hitos: [{ id: "a", descripcion: "Diseño completo", porcentajeConcrecion: 20 }, { id: "b", descripcion: "Primera entrega", porcentajeConcrecion: 80 }],
+  } }));
+  expect(within(screen.getByRole("list")).getAllByRole("listitem")[0]).toHaveTextContent("Diseño completo");
+});
+
+test("una participación pública antigua sin nombre de perfil ofrece Ver perfil", async () => {
+  const value = project();
+  value.perfiles[0].postulacionesAceptadas[0].personaPublica.nombreFantasia = null;
+  axios.request.mockResolvedValue(response(value));
+  showPage();
+  expect(await screen.findByRole("link", { name: "Ver perfil" })).toHaveAttribute("href", "/comunidad/persona-publica");
+  expect(screen.queryByText(/Participante ·/)).toBeNull();
+});
+
 const pendiente = (anonymous = false) => ({
   id: "postulacion-enviada", personaId: anonymous ? null : "persona-real",
   proyectoId: "proyecto-real", perfilId: "perfil-real", esAnonima: anonymous,
@@ -192,12 +252,18 @@ const pendiente = (anonymous = false) => ({
 
 test("conserva texto, compatibilidad y apertura al visitar detalle, avance y volver", async () => {
   seleccionarActor("colaboradora", "persona-real");
+  const compatible = project();
+  compatible.perfiles = compatible.perfiles.map(perfil => ({ ...perfil, coincidencia: {
+    nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [],
+  } }));
   axios.request.mockImplementation(({ url }) => Promise.resolve(response(
     url === "colaboradores/persona-real" ? { id: "persona-real", habilidades: [{ codigo: "react", titulo: "React" }], aceptaMensajeriaInterna: false }
-      : url.startsWith("proyectos/compatibles") ? [project()] : project(),
+      : url.startsWith("proyectos/compatibles") ? [compatible] : project(),
   )));
-  const entry = "/proyectos?q=Mapa&compatibles=1&abiertos=1";
+  const entry = "/proyectos?q=Mapa&compatibles=1&abiertos=1&habilidades=react&modalidad=GRATUITA&orden=antiguos";
   showPage(entry);
+  await screen.findByText("1 proyectos para explorar");
+  userEvent.type(screen.getByRole("searchbox"), " sin aplicar");
   userEvent.click(await screen.findByRole("link", { name: "Mapa solidario" }));
   await screen.findByRole("heading", { name: "Mapa solidario", level: 1 });
   userEvent.click(screen.getByRole("link", { name: "Avance y resultados" }));
@@ -209,7 +275,10 @@ test("conserva texto, compatibilidad y apertura al visitar detalle, avance y vol
   expect(screen.getByRole("searchbox")).toHaveValue("Mapa");
   expect(screen.getByRole("checkbox", { name: "Compatibles conmigo" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Con búsqueda abierta" })).toBeChecked();
-  expect(axios.request.mock.calls.filter(([config]) => config.url === "proyectos")).toHaveLength(0);
+  expect(screen.getByRole("combobox", { name: "Modalidad" })).toHaveValue("GRATUITA");
+  expect(screen.getByRole("combobox", { name: "Ordenar por" })).toHaveValue("antiguos");
+  expect(screen.getByText("Coincidencia TOTAL")).toBeInTheDocument();
+  expect(axios.request.mock.calls.filter(([config]) => config.url === "proyectos?orden=recientes")).toHaveLength(0);
 });
 
 test.each([false, true])("envía una postulación con anonimato %s y permite verla PENDIENTE en Mis postulaciones", async anonymous => {
@@ -221,7 +290,7 @@ test.each([false, true])("envía una postulación con anonimato %s y permite ver
       applications.push(created);
       return Promise.resolve({ status: 201, data: created });
     }
-    return Promise.resolve(response(url.endsWith("/postulaciones") ? applications : url === "proyectos" ? [project()] : project()));
+    return Promise.resolve(response(url.endsWith("/postulaciones") ? applications : url === "proyectos?orden=recientes" ? [project()] : project()));
   });
   showPage();
   userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
@@ -259,10 +328,12 @@ test("permite cancelar sin enviar, descarta el anonimato elegido y admite postul
   seleccionarActor("colaboradora", "persona-real");
   const value = project();
   value.perfiles[0].limiteColaboraciones = 2;
+  value.perfiles[0].cuposDisponibles = 0;
   axios.request.mockResolvedValue(response(value));
   showPage();
   userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
   userEvent.selectOptions(screen.getByLabelText(/contribución sea anónima/), "true");
+  expect(screen.getByText("0 cupos disponibles")).toBeInTheDocument();
   userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   expect(screen.queryByRole("form")).toBeNull();
   expect(axios.request).toHaveBeenCalledTimes(1);
@@ -337,7 +408,7 @@ test.each(["/proyectos", "/mis-proyectos"])(
     axios.request.mockImplementation(({ url }) =>
       Promise.resolve(
         response(
-          url === "proyectos" || url === "colectivos/colectivo-real/proyectos"
+          url === "proyectos?orden=recientes" || url === "colectivos/colectivo-real/proyectos"
             ? [project()]
             : project(),
         ),
@@ -523,7 +594,7 @@ test("el servicio de actualización codifica el ID y no envía la identidad en h
 
 test("navega desde el catálogo real al detalle, avance y vuelta sin inventar datos", async () => {
   axios.request.mockImplementation(({ url }) =>
-    Promise.resolve(response(url === "proyectos" ? [project()] : project())),
+    Promise.resolve(response(url === "proyectos?orden=recientes" ? [project()] : project())),
   );
   showPage("/proyectos");
   userEvent.click(await screen.findByRole("link", { name: "Mapa solidario" }));
@@ -627,11 +698,12 @@ test("admite un perfil sin ocupantes, sin habilidades opcionales y sin cupo lím
     habilidadesOpcionales: [],
     postulacionesAceptadas: [],
     limiteColaboraciones: null,
+    cuposDisponibles: null,
   };
   axios.request.mockResolvedValue(response(value));
   showPage();
   expect(
-    await screen.findByText("0 / sin límite ocupantes"),
+    await screen.findByText("Cupos sin límite"),
   ).toBeInTheDocument();
   expect(
     screen.getByText("El equipo todavía está por formarse."),

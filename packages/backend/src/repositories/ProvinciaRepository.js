@@ -1,5 +1,6 @@
 import { ProvinciaModel } from "../models/ProvinciaModel.js";
 import { Provincia } from "../domain/Provincia.js";
+import { asegurarRegistroCatalogo } from "./asegurarRegistroCatalogo.js";
 
 export class ProvinciaRepository {
 
@@ -19,6 +20,10 @@ export class ProvinciaRepository {
     async findByNombre(nombreNormalizado) {
         const doc = await this.model.findOne({ nombre: nombreNormalizado }).lean();
         return doc ? this._aDominio(doc) : null;
+    }
+
+    async asegurar(provincia) {
+        return asegurarRegistroCatalogo(this.model, { nombre: provincia.nombre }, { _id: provincia.id, nombre: provincia.nombre });
     }
 
     _aDominio(doc) {

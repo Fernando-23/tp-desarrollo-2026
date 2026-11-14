@@ -100,15 +100,29 @@ export class ProyectoService {
         }));
     }
 
-    async buscarPorHabilidadesDeColaborador(colaboradorId, { q } = {}) {
+    async buscarPorHabilidadesDeColaborador(colaboradorId, { q, ...filtros } = {}) {
         const colaborador = await this.colaboradorService.obtenerColaboradorPorId(colaboradorId);
         if (!colaborador) throw new ColaboradorNotFoundError(colaboradorId);
 
         const codigos = colaborador.habilidades.map(h => h.codigo);
 
-        const proyectos = await this.proyectoRepository.findAbiertosParaHabilidades(codigos, { q });
+        if (filtros.habilidades?.length) await this._resolverHabilidades(filtros.habilidades);
+        const proyectos = await this.proyectoRepository.findAbiertosParaHabilidades(codigos, { q, ...filtros });
         await this.postulacionRepository.cargarEnProyectos(proyectos);
-        return proyectos;
+        return proyectos.map(proyecto => ({
+            proyecto,
+            coincidencias: proyecto.perfiles.map(perfil => ({
+                perfilId: perfil.id,
+                coincidencia: perfil.calcularCoincidencia(colaborador),
+            })),
+            ...(filtros.habilidades?.length || filtros.modalidad ? {
+                perfilesCoincidentes: proyecto.perfiles.filter(perfil =>
+                    perfil.habilidadesRequeridas.some(h => codigos.includes(h.codigo)) &&
+                    (!filtros.habilidades?.length || perfil.habilidadesRequeridas.some(h => filtros.habilidades.includes(h.codigo))) &&
+                    (!filtros.modalidad || perfil.modalidadesColaboracion.includes(filtros.modalidad))
+                ).map(perfil => perfil.id),
+            } : {}),
+        }));
     }
     
     async buscarPorPerfilDeProyecto(proyectoId,perfilId){
@@ -127,8 +141,11 @@ export class ProyectoService {
         return proyecto;
     }
 
-    async obtenerTodosConPostulaciones() {
-        const proyectos = await this.proyectoRepository.findAll();
+    async obtenerTodosConPostulaciones(filtros = {}) {
+        if (filtros.habilidades?.length) await this._resolverHabilidades(filtros.habilidades);
+        const proyectos = Object.keys(filtros).length
+            ? await this.proyectoRepository.findFiltrados(filtros)
+            : await this.proyectoRepository.findAll();
         await this.postulacionRepository.cargarEnProyectos(proyectos);
         return proyectos;
     }
@@ -142,8 +159,11 @@ export class ProyectoService {
         return proyectos;
     }
     
-    async buscarProyectoPorInput (query) {
-       const proyectos = await this.proyectoRepository.findByInput(query);
+    async buscarProyectoPorInput (query, filtros = {}) {
+       if (filtros.habilidades?.length) await this._resolverHabilidades(filtros.habilidades);
+       const proyectos = Object.keys(filtros).length && String(query ?? "").trim()
+           ? await this.proyectoRepository.findFiltrados({ ...filtros, q: query })
+           : await this.proyectoRepository.findByInput(query);
        await this.postulacionRepository.cargarEnProyectos(proyectos);
        return proyectos;
     }
