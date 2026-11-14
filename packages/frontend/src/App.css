@@ -739,6 +739,9 @@ footer {
 .panel > p {
   color: var(--muted);
 }
+.person-invitation {
+  margin-bottom: 22px;
+}
 .panel h2 {
   font-size: 23px;
 }
@@ -756,6 +759,9 @@ footer {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
+}
+.registration-access-fields {
+  align-items: start;
 }
 .actions {
   display: flex;

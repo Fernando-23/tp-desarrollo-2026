@@ -70,13 +70,15 @@ export default function PersonDetailPage() {
             </section>
             <SocialProfiles cuentas={person.data.cuentas} />
             {colectivoId && person.data.aceptaMensajeriaInterna && (
-              <MessageComposer
-                key={`${colectivoId}:${id}`}
-                colectivoId={colectivoId}
-                person={person.data}
-                initialProjectId={projectId}
-                initialProfileId={profileId}
-              />
+              <div className="person-invitation">
+                <MessageComposer
+                  key={`${colectivoId}:${id}`}
+                  colectivoId={colectivoId}
+                  person={person.data}
+                  initialProjectId={projectId}
+                  initialProfileId={profileId}
+                />
+              </div>
             )}
             <section className="panel">
               <h2>Datos de contacto</h2>

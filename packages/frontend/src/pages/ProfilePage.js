@@ -57,7 +57,7 @@ function AccessFields({ value, onChange }) {
   return (
     <>
       <h3>Tus datos para ingresar</h3>
-      <div className="form-grid">
+      <div className="form-grid registration-access-fields">
         <Field
           label="Email"
           type="email"
