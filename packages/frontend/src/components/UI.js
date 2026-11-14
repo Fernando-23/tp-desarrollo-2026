@@ -145,39 +145,6 @@ export function Skills({ skills = [] }) {
   );
 }
 Skills.propTypes = { skills: PropTypes.array };
-export function SkillPicker({ label, skills, value, onChange }) {
-  return (
-    <fieldset className="skill-picker">
-      <legend>{label}</legend>
-      {skills.length ? (
-        <div className="tags">
-          {skills.map((skill) => (
-            <Check
-              key={skill.codigo}
-              label={skill.titulo}
-              checked={value.includes(skill.codigo)}
-              onChange={(e) =>
-                onChange(
-                  e.target.checked
-                    ? [...value, skill.codigo]
-                    : value.filter((code) => code !== skill.codigo),
-                )
-              }
-            />
-          ))}
-        </div>
-      ) : (
-        <p>No hay habilidades disponibles en el catálogo.</p>
-      )}
-    </fieldset>
-  );
-}
-SkillPicker.propTypes = {
-  label: PropTypes.string,
-  skills: PropTypes.array.isRequired,
-  value: PropTypes.array.isRequired,
-  onChange: PropTypes.func.isRequired,
-};
 export function ActorRequired({ tipo, children }) {
   return (
     <Empty

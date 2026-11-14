@@ -56,6 +56,7 @@ const project = (changes = {}) => ({
       cuposDisponibles: 1,
       habilidadesRequeridas: ["react"],
       habilidadesOpcionales: ["javascript"],
+      coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] },
       postulacionesAceptadas: [
         {
           id: "publica",
@@ -835,6 +836,7 @@ test("crear un perfil desde el detalle persiste y recarga el proyecto con su nue
   const form = await screen.findByRole("form", { name: "Agregar perfil" });
   userEvent.type(within(form).getByLabelText(/Nombre del rol/), "Tester nuevo");
   userEvent.type(within(form).getByLabelText(/Descripción del rol/), "Pruebas de la aplicación");
+  userEvent.click(within(form).getByText("Seleccionar habilidades"));
   userEvent.click(within(form).getByRole("checkbox", { name: "React" }));
   userEvent.click(within(form).getByRole("button", { name: "Guardar perfil" }));
   expect(await screen.findByText("Perfil creado.")).toBeInTheDocument();

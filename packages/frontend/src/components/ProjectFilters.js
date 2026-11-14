@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { habilidadesService } from "../services/habilidades";
 import { useResource } from "../hooks/useResource";
 import { Check, Field } from "./UI";
+import SkillSelector from "./SkillSelector";
 
 export const emptyProjectFilters = {
   q: "",
@@ -26,23 +27,18 @@ export default function ProjectFilters({
   loading,
 }) {
   const [form, setForm] = useState(applied);
-  const [skillQuery, setSkillQuery] = useState("");
+  const [skillVersion, setSkillVersion] = useState(0);
   const skills = useResource(
     useCallback((signal) => habilidadesService.listar(signal), []),
   );
   useEffect(() => {
     setForm(applied);
+    setSkillVersion(current => current + 1);
   }, [applied]);
   const update = (key) => (event) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
   const dirty =
     JSON.stringify(normalize(form)) !== JSON.stringify(normalize(applied));
-  const catalog = skills.data || [];
-  const visibleSkills = catalog.filter((h) =>
-    h.titulo
-      .toLocaleLowerCase()
-      .includes(skillQuery.trim().toLocaleLowerCase()),
-  );
 
   function submit(event) {
     event.preventDefault();
@@ -73,62 +69,10 @@ export default function ProjectFilters({
         onChange={update("q")}
       />
       <div className="project-search-grid">
-        <div className="project-skill-field">
-          <span>Habilidades</span>
-          <details className="project-skill-menu">
-            <summary>
-              {form.habilidades.length
-                ? `${form.habilidades.length} seleccionadas`
-                : "Todas las habilidades"}
-            </summary>
-            <div className="project-skill-options">
-              <Field
-                label="Buscar habilidades"
-                value={skillQuery}
-                onChange={(event) => setSkillQuery(event.target.value)}
-              />
-              {skills.loading ? (
-                <p>Cargando habilidades…</p>
-              ) : skills.error ? (
-                <div>
-                  <p>No se pudieron cargar las habilidades.</p>
-                  <button
-                    className="text-button"
-                    type="button"
-                    onClick={skills.reload}
-                  >
-                    Reintentar habilidades
-                  </button>
-                </div>
-              ) : visibleSkills.length ? (
-                visibleSkills.map((h) => (
-                  <Check
-                    key={h.codigo}
-                    label={h.titulo}
-                    checked={form.habilidades.includes(h.codigo)}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      setForm((current) => ({
-                        ...current,
-                        habilidades: checked
-                          ? [...current.habilidades, h.codigo]
-                          : current.habilidades.filter(
-                              (codigo) => codigo !== h.codigo,
-                            ),
-                      }));
-                    }}
-                  />
-                ))
-              ) : (
-                <p>
-                  {catalog.length
-                    ? "No hay habilidades con ese nombre."
-                    : "No hay habilidades disponibles."}
-                </p>
-              )}
-            </div>
-          </details>
-        </div>
+        <SkillSelector key={skillVersion} label="Habilidades" emptyLabel="Todas las habilidades"
+          skills={skills.data || []} value={form.habilidades}
+          onChange={habilidades => setForm(current => ({ ...current, habilidades }))}
+          loading={skills.loading} error={skills.error} onRetry={skills.reload} />
         <Field
           label="Modalidad"
           value={form.modalidad}
@@ -156,27 +100,6 @@ export default function ProjectFilters({
           </select>
         </Field>
       </div>
-      {form.habilidades.length > 0 && (
-        <div className="tags project-selected-skills">
-          {form.habilidades.map((codigo) => (
-            <button
-              className="badge"
-              type="button"
-              key={codigo}
-              aria-label={`Quitar ${catalog.find((h) => h.codigo === codigo)?.titulo || codigo}`}
-              onClick={() =>
-                setForm((current) => ({
-                  ...current,
-                  habilidades: current.habilidades.filter((h) => h !== codigo),
-                }))
-              }
-            >
-              {catalog.find((h) => h.codigo === codigo)?.titulo || codigo}{" "}
-              <span aria-hidden="true">×</span>
-            </button>
-          ))}
-        </div>
-      )}
       <div className="project-search-checks">
         <Check
           label="Con búsqueda abierta"
@@ -210,7 +133,7 @@ export default function ProjectFilters({
           type="button"
           onClick={() => {
             setForm({ ...emptyProjectFilters });
-            setSkillQuery("");
+            setSkillVersion(current => current + 1);
           }}
         >
           Limpiar filtros

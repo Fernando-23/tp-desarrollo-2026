@@ -31,8 +31,15 @@ test("prepara todos los filtros y los envía juntos solamente al buscar", async 
     "  Mapa  ",
   );
   userEvent.click(screen.getByText("Todas las habilidades"));
-  userEvent.click(await screen.findByRole("checkbox", { name: "React" }));
-  userEvent.click(screen.getByRole("checkbox", { name: "Cypress" }));
+  await screen.findByRole("checkbox", { name: "React" });
+  const skillSearch = screen.getByRole("textbox", { name: "Buscar habilidades" });
+  userEvent.type(skillSearch, "react");
+  userEvent.click(screen.getByText("React", { selector: ".skill-selector-option span" }));
+  expect(screen.getByRole("button", { name: "Quitar React" })).toBeInTheDocument();
+  userEvent.clear(skillSearch);
+  userEvent.type(skillSearch, "cypress");
+  userEvent.click(screen.getByText("Cypress", { selector: ".skill-selector-option span" }));
+  expect(screen.getByRole("button", { name: "Quitar Cypress" })).toBeInTheDocument();
   userEvent.selectOptions(
     screen.getByRole("combobox", { name: "Modalidad" }),
     "GRATUITA",
@@ -127,4 +134,23 @@ test("un error de catálogo permite reintentar sin enviar una búsqueda de proye
     await screen.findByRole("checkbox", { name: "React" }),
   ).toBeInTheDocument();
   expect(onSearch).not.toHaveBeenCalled();
+});
+
+test("buscar una habilidad y seleccionarla solo prepara el filtro; limpiar reinicia también el buscador", async () => {
+  const onSearch = jest.fn();
+  render(<ProjectFilters applied={emptyProjectFilters} onSearch={onSearch} />);
+  userEvent.click(screen.getByText("Todas las habilidades"));
+  await screen.findByRole("checkbox", { name: "React" });
+  userEvent.type(screen.getByRole("textbox", { name: "Buscar habilidades" }), "REACT");
+  expect(screen.queryByRole("checkbox", { name: "Cypress" })).toBeNull();
+  userEvent.click(screen.getByRole("checkbox", { name: "React" }));
+  expect(onSearch).not.toHaveBeenCalled();
+  userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  expect(onSearch).toHaveBeenCalledWith({ ...emptyProjectFilters, habilidades: ["react"] });
+  userEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+  userEvent.click(screen.getByText("Todas las habilidades"));
+  expect(screen.getByRole("textbox", { name: "Buscar habilidades" })).toHaveValue("");
+  expect(screen.getByRole("checkbox", { name: "Cypress" })).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "React" })).not.toBeChecked();
+  expect(onSearch).toHaveBeenCalledTimes(1);
 });

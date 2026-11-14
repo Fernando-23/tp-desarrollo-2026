@@ -170,6 +170,124 @@
   color: var(--ink);
   font-weight: 600;
 }
+.mobile-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+}
+.mobile-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+}
+.mobile-menu-button:hover {
+  background: #f0ebfc;
+}
+.mobile-header .brand-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 30px;
+}
+.mobile-account {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--ink);
+}
+.mobile-account-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mobile-account .avatar {
+  width: 38px;
+  height: 38px;
+}
+.mobile-navigation {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(320px, 85vw);
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  overflow: hidden;
+}
+.mobile-navigation[open] {
+  display: flex;
+  flex-direction: column;
+  animation: mobile-menu-in 0.18s ease-out;
+}
+.mobile-navigation::backdrop {
+  background: rgba(24, 22, 32, 0.5);
+}
+.mobile-navigation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.mobile-navigation-heading h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.mobile-navigation .sidebar {
+  position: static;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 22px 18px;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mobile-navigation .brand {
+  margin-bottom: 24px;
+}
+.mobile-navigation .sidebar-note {
+  display: none;
+}
+.mobile-navigation .workspace-link {
+  margin-top: 24px;
+}
+@keyframes mobile-menu-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-navigation[open] { animation: none; }
+}
 main {
   padding: 34px 44px 56px;
   max-width: 1600px;
@@ -420,34 +538,6 @@ footer {
   gap: 18px;
   margin-top: 18px;
 }
-.project-skill-field > span {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 7px;
-}
-.project-skill-menu summary {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px;
-  cursor: pointer;
-  font-size: 13px;
-}
-.project-skill-menu[open] summary {
-  margin-bottom: 12px;
-}
-.project-skill-options {
-  display: grid;
-  gap: 12px;
-  max-height: 260px;
-  overflow: auto;
-  padding: 4px 2px 12px;
-}
-.project-skill-options input:focus-visible {
-  outline: 2px solid var(--purple);
-  outline-offset: -2px;
-}
-.project-selected-skills,
 .project-search-checks {
   margin-top: 18px;
 }
@@ -1175,67 +1265,22 @@ details[open] > summary {
   .app-shell {
     display: block;
   }
-  .sidebar {
-    position: static;
-    width: 100%;
-    padding: 18px 20px 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 15px;
-    overflow: visible;
-  }
-  .brand {
-    margin: 0;
-    font-size: 16px;
-  }
-  .brand-icon {
-    width: 37px;
-    height: 37px;
-    font-size: 30px;
-  }
-  .sidebar nav {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-  }
-  .sidebar nav a {
-    flex-direction: column;
-    gap: 5px;
-    padding: 8px 3px;
-    font-size: 10px;
-    text-align: center;
-  }
-  .sidebar-note,
-  .nav-caption {
-    display: none;
-  }
-  .workspace-link {
-    grid-column: 2;
-    grid-row: 1;
-    border: 0;
-    padding: 0;
-    margin-top: 0;
-  }
-  .workspace-link strong {
-    max-width: 110px;
-  }
-  .workspace-link small {
-    font-size: 9px;
-  }
-  .workspace-link .avatar {
-    display: none;
-  }
   .main-shell {
     width: 100%;
     margin: 0;
   }
   .topbar {
-    padding: 12px 20px;
-    font-size: 10px;
+    justify-content: flex-end;
+    padding: 8px 16px;
+    font-size: 12px;
     gap: 10px;
+  }
+  .topbar .actions .button {
+    width: auto;
+    min-height: 40px;
+  }
+  .topbar .text-button {
+    min-height: 36px;
   }
   main {
     padding: 22px 20px 40px;

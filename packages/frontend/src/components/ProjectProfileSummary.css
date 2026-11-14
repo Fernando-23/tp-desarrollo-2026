@@ -1,0 +1,119 @@
+.project-profile-summary {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #e4deee;
+  border-radius: 12px;
+  background: #fbfaff;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-profile-summary .profile-summary-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.project-profile-summary .profile-summary-header h3 {
+  flex: 1 1 130px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.project-profile-summary .badge {
+  font-size: 12px;
+  padding: 5px 9px;
+}
+
+.project-profile-summary .profile-summary-details {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+
+.project-profile-summary .profile-summary-details > div {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+}
+
+.project-profile-summary .profile-summary-details dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.project-profile-summary .profile-summary-details dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.project-profile-summary .profile-summary-modalities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.project-profile-summary .profile-summary-modalities span {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #eee8fa;
+  color: var(--purple-dark);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.project-profile-summary .profile-summary-match {
+  margin-top: 14px;
+  padding: 12px;
+  border-left: 3px solid #bcb5ca;
+  border-radius: 0 8px 8px 0;
+  background: #f0eef5;
+}
+
+.project-profile-summary .profile-summary-match--total {
+  border-left-color: #5b863c;
+  background: #eff6e8;
+}
+
+.project-profile-summary .profile-summary-match--parcial {
+  border-left-color: #c38b2e;
+  background: #fff7e9;
+}
+
+.project-profile-summary .profile-summary-match-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.project-profile-summary .profile-summary-match-heading > span:first-child {
+  color: #51495e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.project-profile-summary .profile-summary-coverage {
+  margin: 10px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.project-profile-summary .profile-summary-missing {
+  margin: 6px 0 0;
+  color: #81581b;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.5;
+}

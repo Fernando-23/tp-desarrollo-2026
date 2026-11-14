@@ -109,16 +109,29 @@ export class ProyectoService {
         if (filtros.habilidades?.length) await this._resolverHabilidades(filtros.habilidades);
         const proyectos = await this.proyectoRepository.findAbiertosParaHabilidades(codigos, { q, ...filtros });
         await this.postulacionRepository.cargarEnProyectos(proyectos);
+        return this._armarResultadosBusqueda(proyectos, { colaborador, filtros, soloCompatibles: true });
+    }
+
+    async prepararResultadosBusqueda(proyectos, { colaboradorId, filtros = {} } = {}) {
+        const colaborador = colaboradorId
+            ? await this.colaboradorService.obtenerColaboradorPorId(colaboradorId)
+            : null;
+        if (colaboradorId && !colaborador) throw new ColaboradorNotFoundError(colaboradorId);
+        return this._armarResultadosBusqueda(proyectos, { colaborador, filtros });
+    }
+
+    _armarResultadosBusqueda(proyectos, { colaborador, filtros, soloCompatibles = false }) {
+        const codigos = new Set(colaborador?.habilidades.map(h => h.codigo));
         return proyectos.map(proyecto => ({
             proyecto,
-            coincidencias: proyecto.perfiles.map(perfil => ({
+            ...(colaborador ? { coincidencias: proyecto.perfiles.map(perfil => ({
                 perfilId: perfil.id,
                 coincidencia: perfil.calcularCoincidencia(colaborador),
-            })),
+            })) } : {}),
             ...(filtros.habilidades?.length || filtros.modalidad || filtros.abiertos ? {
                 perfilesCoincidentes: proyecto.perfiles.filter(perfil =>
                     (!filtros.abiertos || perfil.estaBusquedaAbierta()) &&
-                    perfil.habilidadesRequeridas.some(h => codigos.includes(h.codigo)) &&
+                    (!soloCompatibles || perfil.habilidadesRequeridas.some(h => codigos.has(h.codigo))) &&
                     (!filtros.habilidades?.length || perfil.habilidadesRequeridas.some(h => filtros.habilidades.includes(h.codigo))) &&
                     (!filtros.modalidad || perfil.modalidadesColaboracion.includes(filtros.modalidad))
                 ).map(perfil => perfil.id),

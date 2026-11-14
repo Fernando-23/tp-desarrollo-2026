@@ -155,6 +155,57 @@ describe('Proyectos compatibles con texto opcional', () => {
         expect(resultado.body.find(p => p.id === total.id).perfiles[0].postulacionesAceptadas[0].personaId).toBeNull();
     });
 
+    test.each(['/api/proyectos?', '/api/proyectos/buscador?q=Mapa&'])('evalúa %s sin excluir proyectos cerrados, perfiles sin coincidencia ni proyectos sin perfiles', async ruta => {
+        const general = await consultar(ruta);
+        const evaluado = await consultar(`${ruta}colaboradorId=${persona.id}`);
+        expect(evaluado.status).toBe(200);
+        expect(evaluado.body.map(p => p.id)).toEqual(general.body.map(p => p.id));
+        expect(evaluado.body.find(p => p.id === total.id).perfiles[0]).toMatchObject({
+            cantidadHoras: 8, unidadCompromiso: 'HORAS_MENSUALES', modalidadesColaboracion: ['GRATUITA'],
+            cuposDisponibles: 0, coincidencia: { nivel: 'TOTAL' },
+            postulacionesAceptadas: [{ personaId: null, personaPublica: null, esAnonima: true }],
+        });
+        expect(evaluado.body.find(p => p.id === parcial.id).perfiles[0].coincidencia).toMatchObject({
+            nivel: 'PARCIAL', habilidadesFaltantes: [{ codigo: 'node.js', titulo: 'Node.js' }],
+        });
+        expect(evaluado.body.find(p => p.titulo === 'Mapa sin coincidencias').perfiles[0].coincidencia).toBeNull();
+        expect(evaluado.body.find(p => p.titulo === 'Mapa cerrado')).toBeDefined();
+        expect(evaluado.body.find(p => p.titulo === 'Mapa sin perfiles').perfiles).toEqual([]);
+        expect(model.updateOne).not.toHaveBeenCalled();
+    });
+
+    test('la evaluación usa las habilidades vigentes incluso sin habilidades y conserva el catálogo', async () => {
+        const ruta = `/api/proyectos?colaboradorId=${persona.id}`;
+        const inicial = await consultar(ruta);
+        persona.habilidades = [];
+        const sinHabilidades = await consultar(ruta);
+        expect(sinHabilidades.body.map(p => p.id)).toEqual(inicial.body.map(p => p.id));
+        expect(sinHabilidades.body.every(p => p.perfiles.every(perfil => perfil.coincidencia === null))).toBe(true);
+        expect((await buscar()).body).toEqual([]);
+    });
+
+    test.each(['/api/proyectos?', '/api/proyectos/buscador?q=Mapa&'])('los perfiles visibles de %s cumplen los filtros aunque no sean compatibles', async ruta => {
+        const respuesta = await consultar(`${ruta}colaboradorId=${persona.id}&habilidades=css&modalidad=GRATUITA&abiertos=1`);
+        expect(respuesta.status).toBe(200);
+        const separado = respuesta.body.find(p => p.id === separados.id);
+        expect(separado.perfilesCoincidentes).toEqual([separados.perfiles[1].id]);
+        expect(separado.perfiles[1].coincidencia).toBeNull();
+        expect(separado.perfiles).toHaveLength(2);
+        const publico = await consultar(`${ruta}habilidades=css&modalidad=GRATUITA&abiertos=1`);
+        expect(publico.body.find(p => p.id === separados.id).perfilesCoincidentes).toEqual(separado.perfilesCoincidentes);
+        expect(publico.body.every(p => p.perfiles.every(perfil => !Object.hasOwn(perfil, 'coincidencia')))).toBe(true);
+        const compatible = await consultar(`/api/proyectos/compatibles?colaboradorId=${persona.id}&habilidades=css&modalidad=GRATUITA&abiertos=1`);
+        expect(compatible.body.map(p => p.id)).not.toContain(separados.id);
+    });
+
+    test.each(['/api/proyectos?', '/api/proyectos/buscador?q=Mapa&'])('valida el contexto opcional de %s y no confunde un error con falta de coincidencia', async ruta => {
+        for (const query of ['colaboradorId=mal', `colaboradorId=${persona.id}&colaboradorId=${persona.id}`, 'colaboradorId[valor]=otro']) {
+            expect((await consultar(ruta + query)).status).toBe(400);
+        }
+        expect(model.find).not.toHaveBeenCalled();
+        expect((await consultar(`${ruta}colaboradorId=${randomUUID()}`)).status).toBe(404);
+    });
+
     test.each(['Mapa', '[solidario]', '  SOLIDARIO  '])('texto %s se combina con compatibilidad', async texto => {
         expect((await buscar(texto)).body.map(p => p.id)).toEqual(texto === 'Mapa' ? [total.id, parcial.id, separados.id] : [total.id]);
         const filtro = model.find.mock.calls[0][0];

@@ -5,7 +5,7 @@ jest.mock("axios", () => ({ create: jest.fn().mockReturnThis(), request: jest.fn
 const project = {
   versionHitos: 0,
   id: "proyecto", titulo: "Mapa", descripcion: "Proyecto comunitario", estado: "PUBLICADO",
-  perfiles: [{ id: "perfil", nombre: "Desarrollo", cuposDisponibles: 0, habilidadesRequeridas: ["react"], coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] }, postulacionesAceptadas: [{ id: "aceptada", estado: "ACEPTADA", personaId: null, esAnonima: true, personaPublica: null }] }],
+  perfiles: [{ id: "perfil", nombre: "Desarrollo", cantidadHoras: 8, unidadCompromiso: "HORAS_MENSUALES", modalidadesColaboracion: ["GRATUITA"], cuposDisponibles: 0, habilidadesRequeridas: ["react"], coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1, habilidadesFaltantes: [] }, postulacionesAceptadas: [{ id: "aceptada", estado: "ACEPTADA", personaId: null, esAnonima: true, personaPublica: null }] }],
 };
 beforeEach(() => jest.clearAllMocks());
 
@@ -39,6 +39,34 @@ test("admite coincidencias parciales y otros perfiles sin coincidencia en el mis
   const resultado = [{ ...project, perfiles: [parcial, { ...project.perfiles[0], id: "otro", coincidencia: null }] }];
   axios.request.mockResolvedValue({ status: 200, data: resultado });
   await expect(proyectosService.compatibles("persona")).resolves.toEqual(resultado);
+});
+
+test.each(["listar", "buscar"])("%s evalúa sin exigir algún perfil compatible y mantiene signal", async metodo => {
+  const signal = new AbortController().signal;
+  const resultado = [{ ...project, perfiles: [{ ...project.perfiles[0], coincidencia: null }], perfilesCoincidentes: ["perfil"] }];
+  axios.request.mockResolvedValue({ status: 200, data: resultado });
+  const filtros = { colaboradorId: "persona/id", orden: "recientes" };
+  const consultar = () => metodo === "listar" ? proyectosService.listar(signal, filtros) : proyectosService.buscar("Mapa", signal, filtros);
+  await expect(consultar()).resolves.toEqual(resultado);
+  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({
+    url: `${metodo === "listar" ? "proyectos?" : "proyectos/buscador?q=Mapa&"}orden=recientes&colaboradorId=persona%2Fid`, signal,
+  }));
+  const sinEvaluar = { ...resultado[0].perfiles[0] };
+  delete sinEvaluar.coincidencia;
+  axios.request.mockResolvedValue({ status: 200, data: [{ ...project, perfiles: [sinEvaluar] }] });
+  await expect(consultar()).rejects.toThrow(/válid/);
+  axios.request.mockResolvedValue({ status: 200, data: [{ ...project, perfiles: [], perfilesCoincidentes: [] }] });
+  await expect(consultar()).resolves.toHaveLength(1);
+});
+
+test.each(["listar", "buscar"])("%s rechaza perfiles incompletos o IDs de filtros inexistentes", async metodo => {
+  const consultar = () => metodo === "listar" ? proyectosService.listar() : proyectosService.buscar("Mapa");
+  for (const cambio of [{ cantidadHoras: undefined }, { modalidadesColaboracion: null }, { cuposDisponibles: -1 }]) {
+    axios.request.mockResolvedValue({ status: 200, data: [{ ...project, perfiles: [{ ...project.perfiles[0], ...cambio }] }] });
+    await expect(consultar()).rejects.toThrow(/válid/);
+  }
+  axios.request.mockResolvedValue({ status: 200, data: [{ ...project, perfilesCoincidentes: ["inexistente"] }] });
+  await expect(consultar()).rejects.toThrow(/válid/);
 });
 
 test.each([
