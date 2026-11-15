@@ -22,7 +22,11 @@ export const proyectoSchema = z.object({
     busquedaAbierta: z.boolean().optional().openapi({
         description: "Habilita la búsqueda de colaboraciones. Si se omite, se crea abierta.", example: true,
     }),
-    busquedaAbiertaHasta: z.iso.datetime({ offset: true }).nullable().optional().openapi({
+    busquedaAbiertaHasta: z.iso.datetime({ offset: true })
+        .refine((fecha) => new Date(fecha) > new Date(), {
+            message: "La fecha de fin de búsqueda debe ser posterior a la fecha actual",
+        })
+        .nullable().optional().openapi({
         description: "Vencimiento de la búsqueda en formato ISO 8601 con zona horaria. Omitido o null indica sin vencimiento. Al alcanzar esta fecha la búsqueda deja de estar abierta.",
         example: "2030-06-01T12:00:00.000Z",
     }),

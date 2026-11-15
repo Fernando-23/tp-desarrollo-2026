@@ -1,6 +1,6 @@
 import { Proyecto } from "../../domain/Proyecto.js"
 import { DomainError } from "../../domain/errors/DomainError.js"
-import { ProyectoCerradoError,ProyectoMissingFieldError,ProyectoFechaLimiteInvalidaError } from "../../domain/errors/ProyectoErrors.js"
+import { ProyectoCerradoError,ProyectoMissingFieldError,ProyectoFechaLimiteInvalidaError,ProyectoFechaFinBusquedaInvalidaError } from "../../domain/errors/ProyectoErrors.js"
 import { EstadoProyecto } from "../../domain/enums/EstadoProyecto.js"
 import { describe, it, expect } from "@jest/globals"
 import { Colectivo } from "../../domain/Colectivo.js"
@@ -130,6 +130,11 @@ describe("Proyecto", () => {
 
     it.each([new Date(NaN), "fecha-inválida", "", false, 0, {}])("rechaza un vencimiento inválido: %p", busquedaAbiertaHasta => {
       expect(() => new Proyecto(datosValidos({ busquedaAbiertaHasta }))).toThrow(DomainError)
+    })
+
+    it("rechaza un vencimiento de búsqueda que no es futuro", () => {
+      const ayer = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      expect(() => new Proyecto(datosValidos({ busquedaAbiertaHasta: ayer }))).toThrow(ProyectoFechaFinBusquedaInvalidaError)
     })
 
     it("admite fechas y convierte fechas de texto", () => {

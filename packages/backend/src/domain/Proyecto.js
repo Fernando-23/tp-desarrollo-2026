@@ -1,6 +1,6 @@
 // domain/Proyecto.js
 import {DomainError} from './errors/DomainError.js';
-import {ProyectoCerradoError,ProyectoFechaLimiteInvalidaError,ProyectoMissingFieldError} from './errors/ProyectoErrors.js';
+import {ProyectoCerradoError,ProyectoFechaFinBusquedaInvalidaError,ProyectoFechaLimiteInvalidaError,ProyectoMissingFieldError} from './errors/ProyectoErrors.js';
 import {EstadoProyecto} from './enums/EstadoProyecto.js';
 import { randomUUID } from "node:crypto";
 import { types } from "node:util";
@@ -60,6 +60,10 @@ export class Proyecto {
     }
 
     const fechaFinBusqueda = validarBusqueda(busquedaAbierta, busquedaAbiertaHasta);
+    // Solo al crear: un proyecto reconstruido desde la base puede tener la búsqueda ya vencida.
+    if (fechaFinBusqueda && fechaFinBusqueda <= new Date()) {
+      throw new ProyectoFechaFinBusquedaInvalidaError();
+    }
 
     this.id = id ?? randomUUID();
     this.titulo = titulo;

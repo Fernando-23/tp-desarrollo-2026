@@ -32,6 +32,12 @@ export class ProyectoFechaLimiteInvalidaError extends DomainError {
     }
 }
 
+export class ProyectoFechaFinBusquedaInvalidaError extends DomainError {
+    constructor() {
+        super('La fecha de fin de búsqueda debe ser posterior a la fecha actual');
+    }
+}
+
 export class ProyectoParamInvalidoError extends DomainError {
     constructor(param) {
         super(`Parametro "${param}" invalido`);

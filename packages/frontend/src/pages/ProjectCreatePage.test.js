@@ -499,6 +499,20 @@ test("una fecha límite pasada se informa sin enviar la solicitud", async () => 
   expect(posts()).toHaveLength(0);
 });
 
+test("un vencimiento de búsqueda pasado se informa sin enviar la solicitud", async () => {
+  showPage();
+  await fillProject();
+  fireEvent.change(
+    screen.getByLabelText("Recibir postulaciones hasta (opcional)"),
+    { target: { value: "2020-01-01T10:00" } },
+  );
+  userEvent.click(screen.getByRole("button", { name: /Publicar proyecto/ }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "fecha válida y futura para el vencimiento de la búsqueda",
+  );
+  expect(posts()).toHaveLength(0);
+});
+
 test("un enlace informado debe ser HTTP(S)", async () => {
   showPage();
   await fillProject();

@@ -99,9 +99,12 @@ export default function ProjectCreatePage() {
           : null;
         if (Number.isNaN(fechaLimite.getTime()) || fechaLimite <= new Date())
           throw new Error("Elegí una fecha límite válida y futura.");
-        if (fechaBusqueda && Number.isNaN(fechaBusqueda.getTime()))
+        if (
+          fechaBusqueda &&
+          (Number.isNaN(fechaBusqueda.getTime()) || fechaBusqueda <= new Date())
+        )
           throw new Error(
-            "Elegí una fecha válida para el vencimiento de la búsqueda.",
+            "Elegí una fecha válida y futura para el vencimiento de la búsqueda.",
           );
         for (const campo of [
           "enlaceCodigoFuente",

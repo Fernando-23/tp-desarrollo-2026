@@ -108,7 +108,8 @@ describe('Proyectos compatibles con texto opcional', () => {
         const cerrado = crear('Mapa cerrado', [[react]]);
         cerrado.cerrar();
         const deshabilitado = crear('Búsqueda deshabilitada', [[react]], { busquedaAbierta: false });
-        const vencido = crear('Búsqueda vencida', [[react]], { busquedaAbiertaHasta: '2020-01-01T00:00:00Z' });
+        const vencido = crear('Búsqueda vencida', [[react]]);
+        vencido.busquedaAbiertaHasta = new Date('2020-01-01T00:00:00Z');
         const sinPerfiles = crear('Mapa sin perfiles', []);
         for (const proyecto of [total, parcial, ninguno, varios, separados, cerrado, deshabilitado, vencido, sinPerfiles]) await proyectos.save(proyecto);
         esperados = [total, parcial, varios, separados, deshabilitado, vencido].map(p => p.id);

@@ -278,13 +278,18 @@ describe('Configuración de búsqueda: controllers, servicios y persistencia', (
         expect(documentos.get(creado.body.id).perfiles[0].limiteColaboraciones).toBeNull();
     });
 
-    test('admite null y una fecha ya vencida sin confundirla con fechaLimite', async () => {
+    test('admite null como vencimiento sin confundirlo con fechaLimite', async () => {
         const sinVencimiento = await crear(proyectoController, { ...datosProyecto, busquedaAbiertaHasta: null });
         expect(sinVencimiento.body.busquedaAbiertaHasta).toBeNull();
-        const vencido = await crear(proyectoController, { ...datosProyecto, busquedaAbiertaHasta: '2020-01-01T00:00:00.000Z' });
-        const recuperado = await proyectos.findById(vencido.body.id);
+        const recuperado = await proyectos.findById(sinVencimiento.body.id);
         expect(recuperado.fechaLimite).toEqual(new Date(datosProyecto.fechaLimite));
-        expect(recuperado.estaBusquedaAbierta()).toBe(false);
+        expect(recuperado.estaBusquedaAbierta()).toBe(true);
+    });
+
+    test('rechaza crear un proyecto con la búsqueda ya vencida', async () => {
+        await expect(crear(proyectoController, { ...datosProyecto, busquedaAbiertaHasta: '2020-01-01T00:00:00.000Z' }))
+            .rejects.toMatchObject({ statusCode: 400 });
+        expect(model.updateOne).not.toHaveBeenCalled();
     });
 
     test.each([
