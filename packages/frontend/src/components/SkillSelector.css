@@ -53,6 +53,8 @@
 }
 
 .skill-selector .skill-selector-menu[open] summary {
+  /* Anula el margen global de details[open] > summary: el panel flota y no debe mover la fila. */
+  margin-bottom: 0;
   border-color: var(--purple);
   border-radius: 8px 8px 0 0;
 }
