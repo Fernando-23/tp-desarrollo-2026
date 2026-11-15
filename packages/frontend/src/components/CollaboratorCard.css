@@ -26,6 +26,7 @@
 .collaborator-match p { font-size: 13px; }
 .collaborator-card__footer { margin-top: auto; }
 .collaborator-card__footer .actions { gap: 12px; }
+.collaborator-card button:disabled { cursor: default; }
 .collaborator-card__selection { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 13px; font-weight: 650; }
 .collaborator-card__selection input { width: 18px; height: 18px; accent-color: var(--purple); }
 .invitation-selection .actions { margin-top: 12px; }
