@@ -847,6 +847,13 @@ test("un proyecto sin enlaces permite editar solo el título y agregar un enlace
   userEvent.click(
     await screen.findByRole("button", { name: "Editar proyecto" }),
   );
+  expect(screen.getByText("Repositorio no disponible")).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  expect(
+    screen.getByText("Sistema en producción no disponible"),
+  ).toHaveClass("is-unavailable");
   let form = screen.getByRole("form", { name: "Editar proyecto" });
   expect(
     within(form).getByRole("button", { name: "Guardar cambios" }),

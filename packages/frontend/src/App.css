@@ -1003,6 +1003,13 @@ footer {
   font-size: 12px;
   margin-bottom: 12px;
 }
+/* Sin enlace: mismo recuadro, en gris. #524e5c sobre --background da 7,6:1 (WCAG AAA). */
+.external-link.is-unavailable {
+  color: var(--unavailable);
+  background: var(--background);
+  border-style: dashed;
+  cursor: not-allowed;
+}
 .role-card .section-heading {
   align-items: flex-start;
 }

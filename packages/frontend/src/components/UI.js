@@ -188,9 +188,13 @@ export const isSearchOpen = (project) =>
   project.busquedaAbierta &&
   (!project.busquedaAbiertaHasta ||
     new Date(project.busquedaAbiertaHasta) > new Date());
-export function ExternalLink({ href, children }) {
+export function ExternalLink({ href, children, unavailable }) {
   if (!/^https?:\/\//i.test(href || ""))
-    return <span>Enlace no disponible</span>;
+    return (
+      <span className="external-link is-unavailable" aria-disabled="true">
+        {unavailable || "Enlace no disponible"}
+      </span>
+    );
   return (
     <a
       className="external-link"
@@ -202,4 +206,31 @@ export function ExternalLink({ href, children }) {
     </a>
   );
 }
-ExternalLink.propTypes = { href: PropTypes.string, children: PropTypes.node };
+ExternalLink.propTypes = {
+  href: PropTypes.string,
+  children: PropTypes.node,
+  unavailable: PropTypes.node,
+};
+export function ProjectLinks({ project, repositorio, sistema }) {
+  return (
+    <>
+      <ExternalLink
+        href={project.enlaceCodigoFuente}
+        unavailable="Repositorio no disponible"
+      >
+        {repositorio}
+      </ExternalLink>
+      <ExternalLink
+        href={project.enlaceSistemaEnFuncionamiento}
+        unavailable="Sistema en producción no disponible"
+      >
+        {sistema}
+      </ExternalLink>
+    </>
+  );
+}
+ProjectLinks.propTypes = {
+  project: PropTypes.object.isRequired,
+  repositorio: PropTypes.node,
+  sistema: PropTypes.node,
+};

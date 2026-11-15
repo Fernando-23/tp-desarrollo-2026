@@ -160,7 +160,14 @@ test("crea sin enlaces ni perfiles, con el colectivo activo y navega al detalle 
       signal: expect.any(AbortSignal),
     }),
   );
-  expect(screen.getAllByText("Enlace no disponible")).toHaveLength(2);
+  expect(screen.getByText("Repositorio no disponible")).toHaveClass(
+    "external-link",
+    "is-unavailable",
+  );
+  expect(
+    screen.getByText("Sistema en producción no disponible"),
+  ).toHaveClass("is-unavailable");
+  expect(screen.queryByRole("link", { name: /Repositorio de código/ })).toBeNull();
   expect(mock).not.toHaveBeenCalled();
   expect(skillsMock).not.toHaveBeenCalled();
 });

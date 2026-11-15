@@ -11,7 +11,7 @@ import ProjectMilestones from "../components/ProjectMilestones";
 import {
   Badge,
   Notice,
-  ExternalLink,
+  ProjectLinks,
   PageHeader,
   Resource,
   dateLabel,
@@ -97,14 +97,11 @@ export default function ProjectDetailPage() {
                   <section className="panel">
                     <ProjectMilestones key={`${project.id}:${actor?.id || "publico"}`} project={project} canManage={canManageProject(project)} scope={actor?.id || "publico"} onSaved={() => { setSavedMilestonesId(project.id); resource.reload(); }} onReload={resource.reload} />
                     <div className="link-cards">
-                      <ExternalLink href={project.enlaceCodigoFuente}>
-                        Ver repositorio
-                      </ExternalLink>
-                      <ExternalLink
-                        href={project.enlaceSistemaEnFuncionamiento}
-                      >
-                        Visitar sistema en producción
-                      </ExternalLink>
+                      <ProjectLinks
+                        project={project}
+                        repositorio="Ver repositorio"
+                        sistema="Visitar sistema en producción"
+                      />
                     </div>
                   </section>
                 ) : (
@@ -135,12 +132,11 @@ export default function ProjectDetailPage() {
                       : "Sin vencimiento"}
                   </dd>
                 </dl>
-                <ExternalLink href={project.enlaceCodigoFuente}>
-                  Repositorio de código
-                </ExternalLink>
-                <ExternalLink href={project.enlaceSistemaEnFuncionamiento}>
-                  Sistema en producción
-                </ExternalLink>
+                <ProjectLinks
+                  project={project}
+                  repositorio="Repositorio de código"
+                  sistema="Sistema en producción"
+                />
                 {canManageProject(project) && editing !== project.id && (
                   <button
                     className="button secondary"
