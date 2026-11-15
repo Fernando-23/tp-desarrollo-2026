@@ -49,6 +49,17 @@ const proyectoCompatibleRespuestaDoc = registry.register("ProyectoCompatibleResp
     })),
 }));
 
+const paginaDoc = (nombre, itemDoc) => registry.register(nombre, z.object({
+    items: z.array(itemDoc),
+    total: z.number().int().nonnegative().openapi({ description: "Cantidad total de proyectos que cumplen los filtros, sin contar la paginación." }),
+    pagina: z.number().int().positive(),
+    limite: z.number().int().positive(),
+    totalPaginas: z.number().int().nonnegative().openapi({ description: "Cero si no hay resultados." }),
+}));
+const paginaBusquedaDoc = paginaDoc("PaginaProyectosBusqueda", proyectoBusquedaRespuestaDoc);
+const paginaCompatiblesDoc = paginaDoc("PaginaProyectosCompatibles", proyectoCompatibleRespuestaDoc);
+const descripcionPaginacion = " Paginación opcional: con pagina (desde 1) o limite (1 a 50, 12 por defecto) responde un objeto { items, total, pagina, limite, totalPaginas } ordenado por fechaAlta según orden (recientes por defecto) con desempate por ID; una página posterior a la última devuelve items vacío. Sin esos parámetros responde el array completo.";
+
 const hitoRespuestaDoc = registry.register("HitoRespuesta", z.object({
     id: z.string(),
     fecha: fechaDoc,
@@ -134,14 +145,14 @@ registry.registerPath({
     method: "get",
     path: "/api/proyectos",
     summary: "Obtiene el listado de todos los proyectos",
-    description: "Admite habilidades repetidas como parámetros (coincide alguna requerida), modalidad, abiertos=1 y orden=recientes o antiguos. Las condiciones de habilidades y modalidad se aplican al mismo perfil. Al especificar filtros se ordena por fechaAlta, recientes por defecto, con desempate por ID. Abiertos exige proyecto PUBLICADO, búsqueda habilitada y no vencida y un perfil con búsqueda habilitada que cumpla los otros filtros. colaboradorId es opcional y agrega coincidencias con sus habilidades vigentes, sin filtrar por compatibilidad ni excluir proyectos cerrados. perfilesCoincidentes identifica los perfiles que cumplen los filtros aplicados.",
+    description: "Admite habilidades repetidas como parámetros (coincide alguna requerida), modalidad, abiertos=1 y orden=recientes o antiguos. Las condiciones de habilidades y modalidad se aplican al mismo perfil. Al especificar filtros se ordena por fechaAlta, recientes por defecto, con desempate por ID. Abiertos exige proyecto PUBLICADO, búsqueda habilitada y no vencida y un perfil con búsqueda habilitada que cumpla los otros filtros. colaboradorId es opcional y agrega coincidencias con sus habilidades vigentes, sin filtrar por compatibilidad ni excluir proyectos cerrados. perfilesCoincidentes identifica los perfiles que cumplen los filtros aplicados." + descripcionPaginacion,
     request: { query: listadoProyectosSchema },
     responses: {
         200: {
-            description: "Array con todos los proyectos",
-            content: { "application/json": { schema: z.array(proyectoBusquedaRespuestaDoc) } },
+            description: "Array con todos los proyectos, o una página si se pidió pagina o limite",
+            content: { "application/json": { schema: z.union([z.array(proyectoBusquedaRespuestaDoc), paginaBusquedaDoc]) } },
         },
-        400: { description: "Filtros inválidos, modalidad u orden desconocidos." },
+        400: { description: "Filtros inválidos, modalidad u orden desconocidos, o pagina/limite fuera de rango." },
         404: { description: "Habilidad seleccionada o colaborador solicitado inexistente." },
     },
 });
@@ -180,14 +191,14 @@ registry.registerPath({
     method: "get",
     path: "/api/proyectos/compatibles",
     summary: "Busca proyectos abiertos con algún perfil compatible con las habilidades de un colaborador",
-    description: "Consulta pública. El colaborador debe poseer al menos una habilidad requerida de algún perfil. Cada perfil informa coincidencia TOTAL si posee todas sus requeridas, PARCIAL si posee algunas, o null si no posee ninguna; incluye cantidades y habilidades faltantes. Las opcionales no condicionan la compatibilidad ni se mezclan requisitos de distintos perfiles. Excluye proyectos CERRADOS. Admite habilidades seleccionadas y modalidad, que deben coincidir en el mismo perfil compatible. abiertos=1 exige búsqueda del proyecto habilitada y no vencida y apertura en el mismo perfil compatible; orden=recientes o antiguos ordena por fechaAlta con desempate por ID. q es opcional y combina compatibilidad AND texto literal sobre título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales. Omitido o vacío conserva todos los compatibles. Sin habilidades propias devuelve []. Cada proyecto aparece una sola vez e incluye perfiles completos y aceptadas con el mismo anonimato del catálogo; no modifica postulaciones ni filtra por cupos o mensajería.",
+    description: "Consulta pública. El colaborador debe poseer al menos una habilidad requerida de algún perfil. Cada perfil informa coincidencia TOTAL si posee todas sus requeridas, PARCIAL si posee algunas, o null si no posee ninguna; incluye cantidades y habilidades faltantes. Las opcionales no condicionan la compatibilidad ni se mezclan requisitos de distintos perfiles. Excluye proyectos CERRADOS. Admite habilidades seleccionadas y modalidad, que deben coincidir en el mismo perfil compatible. abiertos=1 exige búsqueda del proyecto habilitada y no vencida y apertura en el mismo perfil compatible; orden=recientes o antiguos ordena por fechaAlta con desempate por ID. q es opcional y combina compatibilidad AND texto literal sobre título, descripción, nombre del colectivo y códigos de habilidades requeridas u opcionales. Omitido o vacío conserva todos los compatibles. Sin habilidades propias devuelve []. Cada proyecto aparece una sola vez e incluye perfiles completos y aceptadas con el mismo anonimato del catálogo; no modifica postulaciones ni filtra por cupos o mensajería." + descripcionPaginacion,
     request: { query: busquedaProyectoSchema },
     responses: {
         200: {
-            description: "Proyectos con coincidencias totales o parciales por perfil",
-            content: { "application/json": { schema: z.array(proyectoCompatibleRespuestaDoc) } },
+            description: "Proyectos con coincidencias totales o parciales por perfil, o una página si se pidió pagina o limite",
+            content: { "application/json": { schema: z.union([z.array(proyectoCompatibleRespuestaDoc), paginaCompatiblesDoc]) } },
         },
-        400: { description: "Falta el colaboradorId, UUID o texto inválido, parámetros repetidos o desconocidos" },
+        400: { description: "Falta el colaboradorId, UUID o texto inválido, parámetros repetidos o desconocidos, o pagina/limite fuera de rango" },
         404: { description: "Colaborador o habilidad seleccionada no encontrados" },
     },
 });
@@ -208,16 +219,16 @@ registry.registerPath({
   method: "get",
   path: "/api/proyectos/buscador",
   summary: "Busca proyectos por título, descripción, colectivo y habilidades de sus perfiles",
-  description: "Consulta pública por coincidencia parcial literal, sin distinguir mayúsculas. Busca por nombre del colectivo y códigos de habilidades requeridas u opcionales, además de título y descripción. Recorta espacios en los extremos; q vacío devuelve una lista vacía. Admite los mismos filtros de habilidades, modalidad, abiertos y orden del catálogo, combinados con el texto. Habilidades y modalidad deben coincidir en el mismo perfil. colaboradorId es opcional y agrega coincidencias sin excluir resultados sin compatibilidad. perfilesCoincidentes identifica los perfiles que cumplen los filtros aplicados. Incluye las mismas participaciones aceptadas y el mismo anonimato del listado general.",
+  description: "Consulta pública por coincidencia parcial literal, sin distinguir mayúsculas. Busca por nombre del colectivo y códigos de habilidades requeridas u opcionales, además de título y descripción. Recorta espacios en los extremos; q vacío devuelve una lista vacía. Admite los mismos filtros de habilidades, modalidad, abiertos y orden del catálogo, combinados con el texto. Habilidades y modalidad deben coincidir en el mismo perfil. colaboradorId es opcional y agrega coincidencias sin excluir resultados sin compatibilidad. perfilesCoincidentes identifica los perfiles que cumplen los filtros aplicados. Incluye las mismas participaciones aceptadas y el mismo anonimato del listado general." + descripcionPaginacion,
   request: {
     query: busquedaProyectoInputSchema,
   },
   responses: {
     200: {
-      description: "Proyectos que coinciden con el texto",
-      content: { "application/json": { schema: z.array(proyectoBusquedaRespuestaDoc) } },
+      description: "Proyectos que coinciden con el texto, o una página si se pidió pagina o limite",
+      content: { "application/json": { schema: z.union([z.array(proyectoBusquedaRespuestaDoc), paginaBusquedaDoc]) } },
     },
-    400: { description: "Falta q, su tipo no es válido o hay parámetros desconocidos" },
+    400: { description: "Falta q, su tipo no es válido, hay parámetros desconocidos o pagina/limite fuera de rango" },
     404: { description: "Habilidad seleccionada o colaborador solicitado inexistente" },
   },
 });

@@ -3,11 +3,7 @@ import axios from "axios";
 import { render, screen } from "@testing-library/react";
 import App from "./App";
 
-jest.mock("axios", () => ({
-  create: jest.fn().mockReturnThis(),
-  request: jest.fn(),
-  isCancel: (error) => error.code === "ERR_CANCELED",
-}));
+jest.mock("axios", () => require("./testUtils/axiosMock").crearAxiosMock());
 
 test("abre el catálogo público desde la raíz y conserva la navegación", async () => {
   axios.request.mockResolvedValue({ status: 200, data: [] });
@@ -27,7 +23,7 @@ test("abre el catálogo público desde la raíz y conserva la navegación", asyn
       "/comunidad",
     );
     expect(axios.request).toHaveBeenCalledWith(
-      expect.objectContaining({ url: "proyectos?orden=recientes", signal: expect.anything() }),
+      expect.objectContaining({ url: "proyectos?orden=recientes&pagina=1&limite=12", signal: expect.anything() }),
     );
   } finally {
     scroll.mockRestore();

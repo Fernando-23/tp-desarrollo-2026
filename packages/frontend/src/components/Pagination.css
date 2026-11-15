@@ -1,0 +1,72 @@
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 28px 0 8px;
+}
+
+.pagination ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pagination button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pagination button:hover:not(:disabled) {
+  border-color: var(--purple);
+  background: #f3effb;
+}
+
+.pagination button:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.pagination button[aria-current="page"] {
+  border-color: var(--purple);
+  background: var(--purple);
+  color: #fff;
+  cursor: default;
+}
+
+.pagination button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.pagination .pagination-gap {
+  min-width: 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  /* En pantallas angostas los pasos van arriba y los números abajo, sin desbordar. */
+  .pagination .pagination-step {
+    flex: 1 1 40%;
+  }
+
+  .pagination ol {
+    order: 1;
+    justify-content: center;
+    width: 100%;
+  }
+}

@@ -20,6 +20,10 @@ export class ProyectoMapper {
         return proyectos.map(proyecto => this.toDto(proyecto));
     }
 
+    static toPaginaDto(items, total, { pagina, limite }) {
+        return { items, total, pagina, limite, totalPaginas: Math.ceil(total / limite) };
+    }
+
     static toCompatiblesDtoList(resultados) {
         return this.toResultadosBusquedaDtoList(resultados);
     }

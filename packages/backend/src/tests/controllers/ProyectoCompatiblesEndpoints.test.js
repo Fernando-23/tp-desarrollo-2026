@@ -256,7 +256,7 @@ describe('Proyectos compatibles con texto opcional', () => {
         const operacion = doc.paths['/api/proyectos/compatibles'].get;
         expect(operacion.parameters.find(p => p.name === 'q').required).toBe(false);
         expect(operacion.description).toContain('al menos una habilidad requerida');
-        expect(operacion.responses['200'].content['application/json'].schema.items.$ref).toBe('#/components/schemas/ProyectoCompatibleRespuesta');
+        expect(operacion.responses['200'].content['application/json'].schema.anyOf[0].items.$ref).toBe('#/components/schemas/ProyectoCompatibleRespuesta');
         expect(doc.components.schemas.CoincidenciaPerfil.properties.nivel.enum).toEqual(['TOTAL', 'PARCIAL']);
         expect(operacion.parameters.map(p => p.name)).toEqual(expect.arrayContaining(['habilidades', 'modalidad', 'orden', 'abiertos']));
     });
