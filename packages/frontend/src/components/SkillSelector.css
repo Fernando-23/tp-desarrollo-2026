@@ -39,6 +39,10 @@
   line-height: 1;
 }
 
+.skill-selector .skill-selector-menu {
+  position: relative;
+}
+
 .skill-selector .skill-selector-menu summary {
   padding: 11px 12px;
   border: 1px solid var(--border);
@@ -58,13 +62,20 @@
 }
 
 .skill-selector .skill-selector-panel {
+  /* Se superpone al contenido (como un <select>) en vez de empujarlo hacia abajo. */
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 30;
   display: grid;
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--purple);
   border-top: 0;
   border-radius: 0 0 8px 8px;
   background: #fff;
+  box-shadow: 0 12px 28px rgba(53, 36, 73, 0.14);
 }
 
 .skill-selector .skill-selector-panel > label {
