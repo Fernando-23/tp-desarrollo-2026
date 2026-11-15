@@ -21,7 +21,7 @@ import ProjectFilters, { emptyProjectFilters } from "../components/ProjectFilter
 import ProjectProfileSummary from "../components/ProjectProfileSummary";
 import Pagination from "../components/Pagination";
 
-const PROYECTOS_POR_PAGINA = 6;
+export const PROYECTOS_POR_PAGINA = 6;
 
 export function ProjectCard({ project, index = 0, returnTo, showProfiles = true, personalized = false, onlyCompatible = false }) {
   const skills = [
