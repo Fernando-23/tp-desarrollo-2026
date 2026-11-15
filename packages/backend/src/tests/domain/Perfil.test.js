@@ -401,6 +401,32 @@ describe("Perfil", () => {
       expect(perfil.habilidadesRequeridas).toEqual([react, react, node, node])
       expect(persona.habilidades).toEqual([react, react])
     })
+
+    it("reutiliza el cálculo y completa requeridas y opcionales cubiertas sin duplicados", () => {
+      const perfil = crearPerfil([react, react, node])
+      perfil.habilidadesOpcionales = [css, css]
+      const persona = { habilidades: [react, react, css, css] }
+      const calcular = jest.spyOn(perfil, "calcularCoincidencia")
+      expect(perfil.evaluarCompatibilidad(persona)).toEqual({
+        nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1,
+        habilidadesFaltantes: [node], habilidadesCoincidentes: [react],
+        habilidadesOpcionalesCoincidentes: [css], cantidadOpcionalesCoincidentes: 1,
+      })
+      expect(calcular).toHaveBeenCalledWith(persona)
+      expect(perfil.habilidadesOpcionales).toEqual([css, css])
+      expect(persona.habilidades).toEqual([react, react, css, css])
+    })
+
+    it("tener opcionales no cambia TOTAL y permite cero opcionales cubiertas", () => {
+      expect(crearPerfil().evaluarCompatibilidad({ habilidades: [react, node] })).toMatchObject({
+        nivel: "TOTAL", habilidadesFaltantes: [], habilidadesCoincidentes: [react, node],
+        habilidadesOpcionalesCoincidentes: [], cantidadOpcionalesCoincidentes: 0,
+      })
+    })
+
+    it.each([[], [css]].map(habilidades => [habilidades]))("excluye de la evaluación a quien no tiene requeridas: %p", habilidades => {
+      expect(crearPerfil().evaluarCompatibilidad({ habilidades })).toBeNull()
+    })
   })
 
   describe("cumpleRequisitos", () => {

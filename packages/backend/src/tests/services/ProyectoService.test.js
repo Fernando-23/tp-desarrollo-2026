@@ -296,7 +296,7 @@ describe('ProyectoService', () => {
             mockColaboradorService = {
                 obtenerColaboradorPorId: jest.fn(),
                 obtenerTodosLosColaboradores: jest.fn(),
-                buscarConTodasLasHabilidades: jest.fn(),
+                buscarConAlgunaHabilidad: jest.fn(),
             };
             proyectoService = new ProyectoService(mockProyectoRepo, null, null, mockColaboradorService,
                 { cargarEnProyectos: jest.fn() });
@@ -368,18 +368,44 @@ describe('ProyectoService', () => {
     })
 
         describe('buscarPorPerfilDeProyecto', () => {
+            test('ordena por nivel, opcionales, alias e ID sin depender del orden del repositorio', async () => {
+                const datos = [
+                    ['parcial-muchas', 'Ana', 'PARCIAL', 5],
+                    ['zeta', 'Zeta', 'TOTAL', 0],
+                    ['ana-2', 'ana', 'TOTAL', 0],
+                    ['sin-alias-2', null, 'TOTAL', 0],
+                    ['total-opcionales', 'Zeta', 'TOTAL', 2],
+                    ['ana-1', ' Ana ', 'TOTAL', 0],
+                    ['sin-alias-1', '   ', 'TOTAL', 0],
+                    ['parcial-cero', 'Ana', 'PARCIAL', 0],
+                ];
+                const personas = datos.map(([id, nombreFantasia]) => ({ id, nombreFantasia }));
+                const evaluaciones = new Map(datos.map(([id, , nivel, cantidadOpcionalesCoincidentes]) => [id, { nivel, cantidadOpcionalesCoincidentes }]));
+                const perfil = { habilidadesRequeridas: [{ codigo: 'react' }], evaluarCompatibilidad: p => evaluaciones.get(p.id) };
+                mockProyectoRepo.findById.mockResolvedValue({ obtenerPerfilPorId: () => perfil });
+                const esperado = ['total-opcionales', 'ana-1', 'ana-2', 'sin-alias-1', 'sin-alias-2', 'zeta', 'parcial-muchas', 'parcial-cero'];
+                for (const entrada of [personas, [...personas].reverse()]) {
+                    const ordenOriginal = entrada.map(p => p.id);
+                    mockColaboradorService.buscarConAlgunaHabilidad.mockResolvedValue(entrada);
+                    const resultado = await proyectoService.buscarPorPerfilDeProyecto('pr-1', 'perfil-1');
+                    expect(resultado.map(r => r.persona.id)).toEqual(esperado);
+                    expect(entrada.map(p => p.id)).toEqual(ordenOriginal);
+                }
+            });
+
             test('Devuelve solo los colaboradores que encajan con el perfil', async () => {
                 // ------------- arrange
                 const perfil = { 
                     id: 'perfil-1' ,
                     habilidadesRequeridas: [{ codigo: 'react' }, { codigo: 'javascript' }],
+                    evaluarCompatibilidad: jest.fn(persona => persona.id === 'c1' ? { nivel: 'PARCIAL' } : null),
                 };
                 const proyecto = { id: 'pr-1', obtenerPerfilPorId: jest.fn().mockReturnValue(perfil) };
 
                 const compatible = { id: 'c1'};
 
                 mockProyectoRepo.findById.mockResolvedValue(proyecto);
-                mockColaboradorService.buscarConTodasLasHabilidades.mockResolvedValue([compatible]);
+                mockColaboradorService.buscarConAlgunaHabilidad.mockResolvedValue([compatible, { id: 'sin-requeridas' }]);
 
                 // ------------- act
                 const resultado = await proyectoService.buscarPorPerfilDeProyecto('pr-1', 'perfil-1');
@@ -387,8 +413,8 @@ describe('ProyectoService', () => {
                 // ------------- assert
                 expect(mockProyectoRepo.findById).toHaveBeenCalledWith('pr-1');
                 expect(proyecto.obtenerPerfilPorId).toHaveBeenCalledWith('perfil-1');
-                expect(mockColaboradorService.buscarConTodasLasHabilidades).toHaveBeenCalledWith(['react', 'javascript']);
-                expect(resultado).toEqual([compatible]);
+                expect(mockColaboradorService.buscarConAlgunaHabilidad).toHaveBeenCalledWith(['react', 'javascript']);
+                expect(resultado).toEqual([{ persona: compatible, coincidencia: { nivel: 'PARCIAL' } }]);
             });
 
             test('Se lanza NotFoundError si el proyecto no existe', async () => {
@@ -400,7 +426,7 @@ describe('ProyectoService', () => {
                     proyectoService.buscarPorPerfilDeProyecto('no-existe', 'perfil-1')
                 ).rejects.toThrow(NotFoundError);
 
-                expect(mockColaboradorService.buscarConTodasLasHabilidades).not.toHaveBeenCalled();
+                expect(mockColaboradorService.buscarConAlgunaHabilidad).not.toHaveBeenCalled();
             });
 
             test('Se lanza PerfilNotFoundError si el perfil no existe en el proyecto', async () => {
@@ -416,7 +442,7 @@ describe('ProyectoService', () => {
                     proyectoService.buscarPorPerfilDeProyecto('pr-1', 'no-existe')
                 ).rejects.toThrow(PerfilNotFoundError);
 
-                expect(mockColaboradorService.buscarConTodasLasHabilidades).not.toHaveBeenCalled();
+                expect(mockColaboradorService.buscarConAlgunaHabilidad).not.toHaveBeenCalled();
             });
         })
     })   

@@ -9,6 +9,14 @@ const project = {
 };
 beforeEach(() => jest.clearAllMocks());
 
+test.each([undefined, null, { nivel: "TOTAL" }, {
+  nivel: "PARCIAL", cantidadRequeridas: 2, cantidadCoincidentes: 1, habilidadesFaltantes: [{ codigo: "js", titulo: "JS" }],
+  habilidadesCoincidentes: [{ codigo: "react", titulo: "React" }], habilidadesOpcionalesCoincidentes: [], cantidadOpcionalesCoincidentes: 1,
+}])("no acepta evaluaciones de personas ausentes o inconsistentes: %p", async coincidencia => {
+  axios.request.mockResolvedValue({ status: 200, data: [{ id: "persona", habilidades: [], aceptaMensajeriaInterna: true, coincidencia }] });
+  await expect(proyectosService.personasCompatibles("proyecto", "perfil")).rejects.toThrow(/compatibilidad.*formato válido/);
+});
+
 test.each(["", "   ", " Mapa [solidario] "])("compatibles codifica persona y texto %p, y propaga signal", async query => {
   const signal = new AbortController().signal;
   axios.request.mockResolvedValue({ status: 200, data: [project] });

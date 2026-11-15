@@ -45,3 +45,17 @@ export const colaboradorResponseSchema = z.object({
         descripcion: z.string(),
     }).strict()),
 }).strict();
+
+const habilidadCoincidenteSchema = z.object({ codigo: z.string(), titulo: z.string() }).strict();
+
+export const colaboradorCompatibleResponseSchema = colaboradorResponseSchema.extend({
+    coincidencia: z.object({
+        nivel: z.enum(["TOTAL", "PARCIAL"]),
+        cantidadRequeridas: z.number().int().positive(),
+        cantidadCoincidentes: z.number().int().positive(),
+        habilidadesFaltantes: z.array(habilidadCoincidenteSchema),
+        habilidadesCoincidentes: z.array(habilidadCoincidenteSchema),
+        habilidadesOpcionalesCoincidentes: z.array(habilidadCoincidenteSchema),
+        cantidadOpcionalesCoincidentes: z.number().int().nonnegative(),
+    }).strict(),
+});

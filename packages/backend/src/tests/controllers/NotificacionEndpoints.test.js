@@ -130,6 +130,38 @@ describe('Invitaciones y bandejas de notificaciones', () => {
         expect(externo.enviar).not.toHaveBeenCalled();
     });
 
+    test('invita a una persona con coincidencia parcial y replica su mensaje sin crear una postulación', async () => {
+        perfil.habilidadesRequeridas.push({ codigo: 'javascript' });
+        persona.agregarMedioDeContacto(new MedioDeContacto({ tipo: 'EMAIL', valor: 'prueba@example.org' }));
+        const creada = await consultar('POST', ruta(), body());
+        expect(creada.status).toBe(201);
+        expect(documentos.size).toBe(1);
+        expect(externo.enviar).toHaveBeenCalledTimes(1);
+        expect((await consultar('GET', `/api/colaboradores/${persona.id}/notificaciones`)).body).toEqual([creada.body]);
+        expect(perfil.postulaciones).toEqual([]);
+    });
+
+    test('una coincidencia parcial no habilita enviar a quien no acepta mensajes', async () => {
+        perfil.habilidadesRequeridas.push({ codigo: 'javascript' });
+        persona.aceptaMensajeriaInterna = false;
+        const resultado = await consultar('POST', ruta(), body());
+        expect(resultado.status).toBe(409);
+        expect(resultado.body.message).toMatch(/no acepta mensajería/);
+        expect(model.updateOne).not.toHaveBeenCalled();
+        expect(externo.enviar).not.toHaveBeenCalled();
+    });
+
+    test('tener únicamente habilidades opcionales no permite recibir la invitación', async () => {
+        perfil.habilidadesOpcionales = [...persona.habilidades];
+        persona.habilidades = [];
+        persona.habilidades.push({ codigo: 'css' });
+        perfil.habilidadesOpcionales.push({ codigo: 'css' });
+        const resultado = await consultar('POST', ruta(), body());
+        expect(resultado.status).toBe(409);
+        expect(resultado.body.message).toMatch(/al menos una habilidad requerida/);
+        expect(model.updateOne).not.toHaveBeenCalled();
+    });
+
     test.each(['incompatible', 'mensajería revocada', 'proyecto ajeno'])('rechaza %s sin guardar', async caso => {
         if (caso === 'incompatible') persona.habilidades = [];
         if (caso === 'mensajería revocada') persona.aceptaMensajeriaInterna = false;

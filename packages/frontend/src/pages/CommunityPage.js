@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { colaboradoresService } from "../services/colaboradores";
 import { proyectosService } from "../services/proyectos";
 import { useActor } from "../hooks/useActor";
 import { useResource } from "../hooks/useResource";
 import { useDebouncedValue } from "../hooks/useDebounce";
-import { Badge, Empty, Field, Notice, PageHeader, Resource, Skills, personName } from "../components/UI";
+import CollaboratorCard from "../components/CollaboratorCard";
+import InvitationDialog from "../components/InvitationDialog";
+import { Empty, Field, Notice, PageHeader, Resource, isSearchOpen, personName } from "../components/UI";
 
 export default function CommunityPage() {
   const { actor, isOrganization, canManageProject } = useActor();
@@ -13,6 +15,9 @@ export default function CommunityPage() {
   const [params, setParams] = useSearchParams();
   const projectId = isOrganization ? params.get("proyecto") || "" : "";
   const profileId = isOrganization ? params.get("perfil") || "" : "";
+  const [invitation, setInvitation] = useState(null);
+  const invitationScope = `${colectivoId}:${projectId}:${profileId}`;
+  useEffect(() => { setInvitation(null); }, [invitationScope]);
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query, 400);
   const [skill, setSkill] = useState("");
@@ -128,28 +133,28 @@ export default function CommunityPage() {
         </details>
       )}
       <Resource resource={listing}>
+        {compatibleMode && profile && <div className="panel">
+          <h2>Colaboradoras para {profile.nombre}</h2>
+          <p>{project.titulo}</p>
+        </div>}
         <p className="result-count" aria-live="polite">
           {filtered.length} personas {projectId && profileId ? "compatibles con el perfil" : "en la comunidad"}
         </p>
         {filtered.length ? (
           <div className="people-grid">
             {filtered.map(person => (
-              <article className="panel person-card" key={person.id}>
-                <span className="avatar large">{personName(person).slice(0, 2).toUpperCase()}</span>
-                <h2>
-                  <Link to={`/comunidad/${encodeURIComponent(person.id)}${detailSearch ? `?${detailSearch}` : ""}`}>{personName(person)}</Link>
-                </h2>
-                <p className="muted">{person.pronombres?.join(" / ")}</p>
-                <p>{person.presentacion || "Sin presentación."}</p>
-                <Skills skills={person.habilidades} />
-                <Badge tone={person.aceptaMensajeriaInterna ? "green" : ""}>{person.aceptaMensajeriaInterna ? "Acepta mensajes internos" : "Mensajería no habilitada"}</Badge>
-              </article>
+              <CollaboratorCard key={person.id} person={person} detailSearch={detailSearch} compatible={compatibleMode}
+                canMessage={!!colectivoId} searchOpen={!compatibleMode || (!!project && isSearchOpen(project) && profile?.busquedaAbierta !== false)}
+                onMessage={event => setInvitation({ person, scope: invitationScope, trigger: event.currentTarget })} />
             ))}
           </div>
         ) : (
           <Empty title={query.trim() || skill || compatibleMode || people.data?.length ? "No encontramos coincidencias" : "Todavía no hay personas en la comunidad"}>{query.trim() || skill || compatibleMode ? "Probá con otra búsqueda o con un perfil diferente." : "Los perfiles aparecerán cuando haya personas registradas."}</Empty>
         )}
       </Resource>
+      {invitation?.scope === invitationScope && colectivoId && <InvitationDialog
+        key={`${invitationScope}:${invitation.person.id}`} person={invitation.person} colectivoId={colectivoId}
+        projectId={projectId} profileId={profileId} returnFocusTo={invitation.trigger} onClose={() => setInvitation(null)} />}
     </>
   );
 }

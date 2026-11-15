@@ -6,6 +6,18 @@ import { Habilidad } from '../../domain/Habilidad.js';
 import { HabilidadNotFoundError } from '../../domain/errors/HabilidadErrors.js';
 
 describe('ColaboradorRepository: contactos embebidos y habilidades referenciadas', () => {
+    test('consulta por alguna requerida sin duplicar códigos y reconstruye las personas', async () => {
+        const react = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' });
+        const doc = new ColaboradorModel({ _id: 'persona-parcial', nombreFantasia: 'Parcial', habilidades: ['react'] }).toObject();
+        const model = { find: jest.fn(() => ({ lean: async () => [doc] })) };
+        const repo = new ColaboradorRepository({ buscarPorCodigo: async () => react }, model);
+        const personas = await repo.findConAlgunaHabilidad(['react', 'javascript', 'react']);
+        expect(model.find).toHaveBeenCalledWith({ habilidades: { $in: ['react', 'javascript'] } });
+        expect(personas).toHaveLength(1);
+        expect(personas[0]).toBeInstanceOf(PersonaColaboradora);
+        expect(personas[0].habilidades).toEqual([react]);
+    });
+
     test('recupera identidad, consentimiento, cuentas y contactos después de reconstruir el repositorio', async () => {
         const habilidad = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' });
         const persona = new PersonaColaboradora({

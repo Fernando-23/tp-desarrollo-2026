@@ -35,11 +35,11 @@ export class NotificacionService {
 
         const perfil = proyecto.obtenerPerfilPorId(perfilId);
         if (!perfil.estaBusquedaAbierta()) throw new ConflictError("No se pueden enviar invitaciones: la búsqueda de este perfil está cerrada.");
-        if (!persona.encajaConPerfil(perfil)) {
-            throw new ConflictError("La persona colaboradora no cumple las habilidades requeridas por el perfil.");
-        }
         if (persona.aceptaMensajeriaInterna !== true) {
             throw new ConflictError("La persona colaboradora no acepta mensajería interna.");
+        }
+        if (!persona.poseeAlgunaHabilidad(perfil.habilidadesRequeridas)) {
+            throw new ConflictError("La persona colaboradora necesita al menos una habilidad requerida del perfil.");
         }
 
         const notificacion = new Notificacion({

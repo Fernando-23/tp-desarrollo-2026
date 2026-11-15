@@ -10,9 +10,7 @@ const perfilPublicoValido = perfil => perfil &&
       p.personaPublica.id === p.personaId && (p.personaPublica.nombreFantasia === null || typeof p.personaPublica.nombreFantasia === "string");
   });
 
-const coincidenciaValida = perfil => {
-  if (typeof perfil.nombre !== "string") return false;
-  const coincidencia = perfil.coincidencia;
+const esCoincidenciaValida = coincidencia => {
   if (coincidencia === null) return true;
   if (!coincidencia || !["TOTAL", "PARCIAL"].includes(coincidencia.nivel)) return false;
   const { cantidadRequeridas, cantidadCoincidentes, habilidadesFaltantes, nivel } = coincidencia;
@@ -22,6 +20,22 @@ const coincidenciaValida = perfil => {
     habilidadesFaltantes.length === cantidadRequeridas - cantidadCoincidentes &&
     (nivel === "TOTAL" ? cantidadCoincidentes === cantidadRequeridas : cantidadCoincidentes < cantidadRequeridas);
 };
+
+const coincidenciaValida = perfil => typeof perfil.nombre === "string" && esCoincidenciaValida(perfil.coincidencia);
+
+function validarPersonasCompatibles(personas) {
+  validarPersonas(personas);
+  const habilidadesValidas = lista => Array.isArray(lista) && lista.every(h => h && typeof h.codigo === "string" && typeof h.titulo === "string") && new Set(lista.map(h => h.codigo)).size === lista.length;
+  if (!personas.every(persona => {
+    const c = persona.coincidencia;
+    return c && esCoincidenciaValida(c) && habilidadesValidas(c.habilidadesCoincidentes) &&
+      c.habilidadesCoincidentes.length === c.cantidadCoincidentes && habilidadesValidas(c.habilidadesFaltantes) &&
+      habilidadesValidas(c.habilidadesOpcionalesCoincidentes) &&
+      Number.isInteger(c.cantidadOpcionalesCoincidentes) && c.cantidadOpcionalesCoincidentes >= 0 &&
+      c.habilidadesOpcionalesCoincidentes.length === c.cantidadOpcionalesCoincidentes;
+  })) throw new Error("El servidor no devolvió la compatibilidad de las personas en un formato válido.");
+  return personas;
+}
 
 const perfilResumenValido = perfil => perfil && typeof perfil.id === "string" &&
   typeof perfil.nombre === "string" && Number.isInteger(perfil.cantidadHoras) && perfil.cantidadHoras > 0 &&
@@ -107,7 +121,7 @@ export const proyectosService = {
     return proyectos;
   },
   personasCompatibles: async (proyectoId, perfilId, signal) =>
-    validarPersonas(
+    validarPersonasCompatibles(
       await request(
         `/proyectos/${encodeURIComponent(proyectoId)}/perfiles/${encodeURIComponent(perfilId)}/colaboradores-compatibles`,
         { signal },

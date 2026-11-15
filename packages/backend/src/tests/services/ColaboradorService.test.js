@@ -322,6 +322,14 @@ describe('ColaboradorService', () => {
         });
     });
 
+    test('busca personas con alguna habilidad requerida', async () => {
+        const personas = [{ id: 'persona-parcial' }];
+        const repo = { findConAlgunaHabilidad: jest.fn().mockResolvedValue(personas) };
+        const service = new ColaboradorService(repo);
+        expect(await service.buscarConAlgunaHabilidad(['react', 'javascript'])).toEqual(personas);
+        expect(repo.findConAlgunaHabilidad).toHaveBeenCalledWith(['react', 'javascript']);
+    });
+
     describe('buscarConTodasLasHabilidades', () => {
         test('delega en el repositorio con los códigos', async () => {
             const compatibles = [{ id: 1 }];

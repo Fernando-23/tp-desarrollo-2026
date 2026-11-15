@@ -13,18 +13,20 @@ import {
   personName,
 } from "./UI";
 
-function InvitationForm({
+export function InvitationForm({
   colectivoId,
   person,
   initialProjectId,
   initialProfileId,
   onCancel,
+  onPendingChange,
 }) {
   const [projectId, setProjectId] = useState(initialProjectId);
   const [profileId, setProfileId] = useState(initialProfileId);
   const [content, setContent] = useState("");
   const [sent, setSent] = useState(false);
   const action = useAction();
+  useEffect(() => { onPendingChange?.(action.pending); }, [action.pending, onPendingChange]);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -41,7 +43,8 @@ function InvitationForm({
   const codes = new Set(person.habilidades.map((skill) => skill.codigo));
   const compatible = (profile) =>
     Array.isArray(profile.habilidadesRequeridas) &&
-    profile.habilidadesRequeridas.every((code) => codes.has(code));
+    profile.busquedaAbierta !== false &&
+    profile.habilidadesRequeridas.some((code) => codes.has(code));
   const available = (projects.data || []).filter(
     (project) => isSearchOpen(project) && project.perfiles.some(compatible),
   );
@@ -183,6 +186,7 @@ const composerProps = {
 InvitationForm.propTypes = {
   ...composerProps,
   onCancel: PropTypes.func.isRequired,
+  onPendingChange: PropTypes.func,
 };
 
 export default function MessageComposer({
@@ -202,7 +206,7 @@ export default function MessageComposer({
     />
   ) : (
     <button className="button" onClick={() => setOpen(true)}>
-      Invitar a colaborar
+      Enviar mensaje
     </button>
   );
 }

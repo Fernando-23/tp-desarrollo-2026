@@ -224,6 +224,9 @@ test("buscar desde el perfil preselecciona proyecto y perfil y consulta compatib
     if (url === compatiblePath) return Promise.resolve(response([{
       id: "persona-compatible", nombreFantasia: "Yacaré", presentacion: "Interfaces comunitarias",
       habilidades: [{ codigo: "react", titulo: "React" }], aceptaMensajeriaInterna: true,
+      coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1,
+        habilidadesCoincidentes: [{ codigo: "react", titulo: "React" }], habilidadesFaltantes: [],
+        habilidadesOpcionalesCoincidentes: [], cantidadOpcionalesCoincidentes: 0 },
     }]));
     throw new Error(`Petición inesperada: ${url}`);
   });

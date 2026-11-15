@@ -29,6 +29,11 @@ export class ColaboradorRepository {
         return doc ? this._aDominio(doc) : null;
     }
 
+    async findConAlgunaHabilidad(codigos) {
+        const docs = await this.model.find({ habilidades: { $in: [...new Set(codigos)] } }).lean();
+        return Promise.all(docs.map(doc => this._aDominio(doc)));
+    }
+
     async findConTodasLasHabilidades(codigos) {
         const docs = await this.model.find({ habilidades: { $all: codigos } }).lean();
         return Promise.all(docs.map(doc => this._aDominio(doc)));

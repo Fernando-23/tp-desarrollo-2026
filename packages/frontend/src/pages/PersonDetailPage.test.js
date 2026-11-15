@@ -59,7 +59,7 @@ function showPage(path = "/comunidad/persona-real") {
 }
 async function openForm() {
   userEvent.click(
-    await screen.findByRole("button", { name: "Invitar a colaborar" }),
+    await screen.findByRole("button", { name: "Enviar mensaje" }),
   );
   await screen.findByRole("option", { name: "Proyecto abierto" });
 }
@@ -195,6 +195,19 @@ test("ofrece solo proyectos abiertos y perfiles compatibles, sin limitar por cup
   ).toBeDisabled();
 });
 
+test("permite enviar desde el detalle con una sola requerida de un perfil y excluye perfiles cerrados", async () => {
+  projects[0].perfiles[0].habilidadesRequeridas.push("javascript");
+  projects[0].perfiles.push({ ...projects[0].perfiles[0], id: "cerrado", nombre: "Perfil cerrado", busquedaAbierta: false });
+  showPage("/comunidad/persona-real?proyecto=proyecto-real&perfil=perfil-react");
+  await openForm();
+  expect(screen.getByLabelText("Perfil")).toHaveValue("perfil-react");
+  expect(screen.queryByRole("option", { name: "Perfil cerrado" })).not.toBeInTheDocument();
+  userEvent.type(screen.getByLabelText("Mensaje de la invitación"), "Invitación con coincidencia parcial");
+  userEvent.click(screen.getByRole("button", { name: "Enviar invitación" }));
+  expect(await screen.findByText("Invitación enviada en la mensajería interna.")).toBeInTheDocument();
+  expect(messages).toHaveLength(1);
+});
+
 test("conserva contexto al volver y preselecciona proyecto/perfil válidos", async () => {
   showPage(
     "/comunidad/persona-real?proyecto=proyecto-real&perfil=perfil-react",
@@ -232,7 +245,7 @@ test.each([null, { id: "otra-persona", tipo: "colaboradora" }])(
     showPage();
     await screen.findByRole("heading", { name: "Ana React" });
     expect(
-      screen.queryByRole("button", { name: "Invitar a colaborar" }),
+      screen.queryByRole("button", { name: "Enviar mensaje" }),
     ).toBeNull();
     expect(urls()).toEqual(["colaboradores/persona-real"]);
   },
@@ -245,7 +258,7 @@ test("una persona con mensajería deshabilitada conserva su detalle sin invitaci
     await screen.findByText("No tiene habilitada la mensajería interna."),
   ).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Invitar a colaborar" }),
+    screen.queryByRole("button", { name: "Enviar mensaje" }),
   ).toBeNull();
 });
 
@@ -253,7 +266,7 @@ test("sin proyectos compatibles muestra vacío sin habilitar el envío", async (
   projects = [];
   showPage();
   userEvent.click(
-    await screen.findByRole("button", { name: "Invitar a colaborar" }),
+    await screen.findByRole("button", { name: "Enviar mensaje" }),
   );
   expect(
     await screen.findByText(/No tenés proyectos con búsqueda abierta/),
@@ -271,7 +284,7 @@ test("un fallo de carga permite reintentar sin perder el texto", async () => {
   );
   showPage();
   userEvent.click(
-    await screen.findByRole("button", { name: "Invitar a colaborar" }),
+    await screen.findByRole("button", { name: "Enviar mensaje" }),
   );
   await screen.findByRole("button", { name: "Reintentar" });
   userEvent.type(
@@ -397,13 +410,13 @@ test("cancelar el formulario aborta la lectura de proyectos sin enviar", async (
   );
   showPage();
   userEvent.click(
-    await screen.findByRole("button", { name: "Invitar a colaborar" }),
+    await screen.findByRole("button", { name: "Enviar mensaje" }),
   );
   await waitFor(() => expect(signal).toBeDefined());
   userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   expect(signal.aborted).toBe(true);
   expect(
-    screen.getByRole("button", { name: "Invitar a colaborar" }),
+    screen.getByRole("button", { name: "Enviar mensaje" }),
   ).toBeInTheDocument();
   expect(
     axios.request.mock.calls.some(([config]) => config.method === "POST"),

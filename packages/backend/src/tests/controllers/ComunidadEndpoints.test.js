@@ -19,7 +19,7 @@ import { Proyecto } from '../../domain/Proyecto.js';
 import { Perfil } from '../../domain/Perfil.js';
 import { PersonaColaboradora } from '../../domain/PersonaColaboradora.js';
 import { ColectivoNotFoundError } from '../../domain/errors/ColectivoErrors.js';
-import { colaboradorResponseSchema } from '../../schemas/ColaboradorSchema.js';
+import { colaboradorResponseSchema, colaboradorCompatibleResponseSchema } from '../../schemas/ColaboradorSchema.js';
 import { generarSwagger } from '../../config/swagger.js';
 import '../../docs/ProyectoDocs.js';
 import '../../docs/ColaboradorDocs.js';
@@ -47,6 +47,7 @@ function coincidePersona(doc, filtro) {
         });
     })) return false;
     if (filtro.habilidades instanceof RegExp) return doc.habilidades.some(codigo => filtro.habilidades.test(codigo));
+    if (filtro.habilidades?.$in) return doc.habilidades.some(codigo => filtro.habilidades.$in.includes(codigo));
     return !filtro.habilidades || filtro.habilidades.$all.every(codigo => doc.habilidades.includes(codigo));
 }
 function modeloControlado(esPersona = false) {
@@ -92,7 +93,8 @@ describe('Comunidad: contratos HTTP y proyectos por colectivo', () => {
         } };
         const react = new Habilidad({ codigo: 'react', titulo: 'React', descripcion: 'Interfaces' });
         const js = new Habilidad({ codigo: 'javascript', titulo: 'JavaScript', descripcion: 'Lenguaje' });
-        const catalogo = new Map([react, js].map(h => [h.codigo, h]));
+        const css = new Habilidad({ codigo: 'css', titulo: 'CSS', descripcion: 'Estilos' });
+        const catalogo = new Map([react, js, css].map(h => [h.codigo, h]));
         const habilidadRepository = { buscarPorCodigo: async codigo => catalogo.get(codigo) };
         modeloPersonas = modeloControlado(true);
         personas = new ColaboradorRepository(habilidadRepository, modeloPersonas);
@@ -224,14 +226,61 @@ describe('Comunidad: contratos HTTP y proyectos por colectivo', () => {
         expect(operacion.responses['400']).toBeDefined();
     });
 
-    test('compatibilidad exige todas las requeridas; no exige mensajería ni proyecto abierto', async () => {
+    test('compatibilidad incluye coincidencias totales y parciales sin exigir mensajería ni proyecto abierto', async () => {
         const resultado = await consultar(`/api/proyectos/${propio.id}/perfiles/${perfil.id}/colaboradores-compatibles`, cookieDeColectivo(colectivo.id));
         expect(resultado.status).toBe(200);
-        expect(resultado.body.map(p => p.id)).toEqual([compatible.id]);
+        expect(resultado.body.map(p => p.id)).toEqual([compatible.id, incompatible.id]);
         expect(resultado.body[0].aceptaMensajeriaInterna).toBe(false);
         expect(resultado.body[0]).not.toHaveProperty('mediosDeContacto');
-        expect(modeloPersonas.find).toHaveBeenCalledWith({ habilidades: { $all: ['react', 'javascript'] } });
-        expect(colaboradorResponseSchema.safeParse(resultado.body[0]).success).toBe(true);
+        expect(modeloPersonas.find).toHaveBeenCalledWith({ habilidades: { $in: ['react', 'javascript'] } });
+        expect(resultado.body.every(p => colaboradorCompatibleResponseSchema.safeParse(p).success)).toBe(true);
+        expect(resultado.body[0].coincidencia).toMatchObject({ nivel: 'TOTAL', cantidadRequeridas: 2, cantidadCoincidentes: 2, habilidadesFaltantes: [], cantidadOpcionalesCoincidentes: 0 });
+        expect(resultado.body[1].coincidencia).toEqual({
+            nivel: 'PARCIAL', cantidadRequeridas: 2, cantidadCoincidentes: 1,
+            habilidadesFaltantes: [{ codigo: 'javascript', titulo: 'JavaScript' }],
+            habilidadesCoincidentes: [{ codigo: 'react', titulo: 'React' }],
+            habilidadesOpcionalesCoincidentes: [], cantidadOpcionalesCoincidentes: 0,
+        });
+        expect(JSON.stringify(resultado.body)).not.toMatch(/mediosDeContacto|privado@example.com/);
+        const { coincidencia, ...personaPublica } = resultado.body[0];
+        expect(colaboradorResponseSchema.safeParse(personaPublica).success).toBe(true);
+        expect(coincidencia.habilidadesCoincidentes).toEqual([{ codigo: 'react', titulo: 'React' }, { codigo: 'javascript', titulo: 'JavaScript' }]);
+    });
+
+    test('las opcionales se cuentan sin permitir aparecer a quien solo tiene opcionales o no tiene habilidades', async () => {
+        const [react, javascript] = perfil.habilidadesRequeridas;
+        perfil.habilidadesRequeridas = [react];
+        perfil.habilidadesOpcionales = [javascript, javascript];
+        await proyectoRepository.save(propio);
+        const soloOpcionales = new PersonaColaboradora({ nombreFantasia: 'Solo opcionales', habilidades: [javascript] });
+        const sinHabilidades = new PersonaColaboradora({ nombreFantasia: 'Sin habilidades' });
+        await personas.save(soloOpcionales);
+        await personas.save(sinHabilidades);
+        const resultado = await consultar(`/api/proyectos/${propio.id}/perfiles/${perfil.id}/colaboradores-compatibles`, cookieDeColectivo(colectivo.id));
+        expect(resultado.status).toBe(200);
+        expect(resultado.body.map(p => p.id)).toEqual([compatible.id, incompatible.id]);
+        expect(resultado.body[0].coincidencia).toMatchObject({ nivel: 'TOTAL', cantidadOpcionalesCoincidentes: 1, habilidadesOpcionalesCoincidentes: [{ codigo: 'javascript', titulo: 'JavaScript' }] });
+        expect(resultado.body[1].coincidencia).toMatchObject({ nivel: 'TOTAL', cantidadOpcionalesCoincidentes: 0 });
+        expect(resultado.body.every(p => colaboradorCompatibleResponseSchema.safeParse(p).success)).toBe(true);
+    });
+
+    test('el endpoint devuelve coincidencias ordenadas por nivel y opcionales desde personas desordenadas', async () => {
+        const [react, javascript] = perfil.habilidadesRequeridas;
+        const css = new Habilidad({ codigo: 'css', titulo: 'CSS', descripcion: 'Estilos' });
+        perfil.habilidadesOpcionales = [css];
+        await proyectoRepository.save(propio);
+        const tero = new PersonaColaboradora({ nombreFantasia: 'Tero', habilidades: [react, css] });
+        const calden = new PersonaColaboradora({ nombreFantasia: 'Calden', habilidades: [react, javascript], aceptaMensajeriaInterna: true });
+        const yacare = new PersonaColaboradora({ nombreFantasia: 'Yacaré', habilidades: [react, javascript, css], aceptaMensajeriaInterna: true });
+        for (const persona of [tero, calden, yacare]) await personas.save(persona);
+        const resultado = await consultar(`/api/proyectos/${propio.id}/perfiles/${perfil.id}/colaboradores-compatibles`, cookieDeColectivo(colectivo.id));
+        expect(resultado.status).toBe(200);
+        expect(resultado.body.map(p => p.id)).toEqual([yacare.id, calden.id, compatible.id, tero.id, incompatible.id]);
+        expect(resultado.body.map(p => [p.coincidencia.nivel, p.coincidencia.cantidadOpcionalesCoincidentes])).toEqual([
+            ['TOTAL', 1], ['TOTAL', 0], ['TOTAL', 0], ['PARCIAL', 1], ['PARCIAL', 0],
+        ]);
+        expect(resultado.body.every(p => colaboradorCompatibleResponseSchema.safeParse(p).success)).toBe(true);
+        expect(JSON.stringify(resultado.body)).not.toMatch(/mediosDeContacto|privado@example.com/);
     });
 
     test.each(['proyecto', 'perfil'])('compatibilidad responde 404 si no existe el %s seleccionado', async faltante => {

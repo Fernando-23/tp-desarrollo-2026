@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { registry } from "../config/swagger.js";
 import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
-import { colaboradorResponseSchema } from "../schemas/ColaboradorSchema.js";
+import { colaboradorCompatibleResponseSchema } from "../schemas/ColaboradorSchema.js";
 import { perfilSchema } from "../schemas/PerfilSchema.js";
 import { busquedaProyectoSchema, busquedaProyectoInputSchema, busquedaProyectosColectivoSchema, listadoProyectosSchema } from "../schemas/BusquedaProyectoSchema.js";
 import { postulacionAceptadaPublicaResponseSchema } from "../schemas/PostulacionSchema.js";
@@ -196,10 +196,10 @@ registry.registerPath({
     tags: ["Proyectos"],
     method: "get",
     path: "/api/proyectos/{id}/perfiles/{perfilId}/colaboradores-compatibles",
-    summary: "Busca colaboradores que cumplan todas las habilidades requeridas de un perfil",
+    summary: "Busca colaboradoras con al menos una habilidad requerida de un perfil",
     request: { params: z.object({ id: z.string(), perfilId: z.string() }) },
     responses: {
-        200: { description: "Personas con todas las habilidades requeridas, independientemente de su aceptación de mensajería o de la apertura del proyecto", content: { "application/json": { schema: z.array(colaboradorResponseSchema) } } },
+        200: { description: "Personas con al menos una requerida coincidente. Incluye coincidencia TOTAL o PARCIAL, cantidades, requeridas coincidentes y faltantes y opcionales cubiertas, sin duplicados por código. Solo tener opcionales no permite aparecer. Ordena TOTAL antes de PARCIAL y luego por cantidad de opcionales cubiertas descendente. Desempata por nombre de fantasía alfabético en español, sin distinguir mayúsculas ni acentos; usa el ID si falta el alias y como último desempate. No filtra por mensajería, cupos o apertura. No incluye medios de contacto.", content: { "application/json": { schema: z.array(colaboradorCompatibleResponseSchema) } } },
         404: { description: "Proyecto o perfil no encontrado" },
     },
 });
