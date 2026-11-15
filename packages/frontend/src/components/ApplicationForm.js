@@ -37,10 +37,12 @@ function ApplicationFields({ personaId, projectId, profile, onSent, onRejected, 
       <p className="muted">Si elegís participar de forma anónima, tu identidad no se mostrará en el proyecto público. Al aceptar tu postulación, el colectivo podrá ver tu identidad y tus datos de contacto.</p>
       <Feedback action={action} />
       <div className="actions">
-        <button className="button" disabled={action.pending}>
+        <button className="button" aria-busy={action.pending} disabled={action.pending || Boolean(action.error)}>
           {action.pending ? "Enviando…" : "Confirmar postulación"}
         </button>
-        <button className="text-button" type="button" disabled={action.pending} onClick={onCancel}>Cancelar</button>
+        <button className="text-button" type="button" disabled={action.pending} onClick={onCancel}>
+          Cancelar
+        </button>
       </div>
     </form>
   );

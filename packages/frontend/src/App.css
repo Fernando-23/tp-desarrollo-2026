@@ -360,6 +360,12 @@ footer {
   padding: 7px 17px;
   font-size: 12px;
 }
+.button:disabled {
+  cursor: not-allowed;
+}
+.button[aria-busy="true"]:disabled {
+  cursor: progress;
+}
 .text-button {
   border: none;
   background: transparent;
