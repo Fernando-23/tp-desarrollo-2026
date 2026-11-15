@@ -4,7 +4,7 @@ import { InvitationForm } from "./MessageComposer";
 import { personName } from "./UI";
 import "./CollaboratorCard.css";
 
-export default function InvitationDialog({ person, people, colectivoId, projectId, profileId, returnFocusTo, onClose, onResults, initialResults, initialContent, warning }) {
+export default function InvitationDialog({ person, people, colectivoId, projectId, profileId, returnFocusTo, onRestoreFocus, onClose, onResults, initialResults, initialContent, warning }) {
   const ref = useRef(null);
   const [pending, setPending] = useState(false);
   useEffect(() => {
@@ -13,9 +13,13 @@ export default function InvitationDialog({ person, people, colectivoId, projectI
     dialog.querySelector("textarea")?.focus();
     return () => {
       if (dialog.open) dialog.close();
-      if (returnFocusTo?.isConnected) returnFocusTo.focus();
+      // Esperar al cierre nativo antes de devolver el foco al listado.
+      requestAnimationFrame(() => {
+        if (returnFocusTo?.isConnected && !returnFocusTo.disabled) returnFocusTo.focus();
+        else onRestoreFocus?.();
+      });
     };
-  }, [returnFocusTo]);
+  }, [returnFocusTo, onRestoreFocus]);
   return (
     <dialog ref={ref} className="invitation-dialog" aria-label={people?.length > 1 ? `Enviar mensaje a ${people.length} colaboradoras` : `Enviar mensaje a ${personName(people?.[0] || person)}`} onKeyDown={event => {
       if (event.key !== "Tab") return;
@@ -46,6 +50,7 @@ InvitationDialog.propTypes = {
   projectId: PropTypes.string.isRequired,
   profileId: PropTypes.string.isRequired,
   returnFocusTo: PropTypes.object,
+  onRestoreFocus: PropTypes.func,
   onClose: PropTypes.func.isRequired,
   onResults: PropTypes.func,
   initialResults: PropTypes.array,

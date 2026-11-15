@@ -26,6 +26,12 @@
 .collaborator-match p { font-size: 13px; }
 .collaborator-card__footer { margin-top: auto; }
 .collaborator-card__footer .actions { gap: 12px; }
+.collaborator-card__selection { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 13px; font-weight: 650; }
+.collaborator-card__selection input { width: 18px; height: 18px; accent-color: var(--purple); }
+.invitation-selection .actions { margin-top: 12px; }
+.invitation-results { padding-left: 22px; }
+.invitation-results li { margin: 12px 0; }
+.invitation-results p { font-size: 13px; overflow-wrap: anywhere; }
 .invitation-dialog {
   width: min(680px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);

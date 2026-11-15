@@ -61,3 +61,15 @@ test("el directorio general muestra habilidades sin inventar compatibilidad ni o
   expect(screen.queryByText(/Coincidencia/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Enviar mensaje" })).not.toBeInTheDocument();
 });
+
+test("la selección no se ofrece sin contexto y requiere aceptación de mensajería", () => {
+  const onSelect = jest.fn();
+  const view = mostrar({ selectable: true, selected: true, onSelect });
+  const checkbox = screen.getByRole("checkbox", { name: "Seleccionar a Yacaré" });
+  expect(checkbox).toBeChecked();
+  fireEvent.click(checkbox);
+  expect(onSelect).toHaveBeenCalledTimes(1);
+  view.unmount();
+  mostrar({ selectable: true, onSelect, person: { ...person, aceptaMensajeriaInterna: false } });
+  expect(screen.getByRole("checkbox")).toBeDisabled();
+});
