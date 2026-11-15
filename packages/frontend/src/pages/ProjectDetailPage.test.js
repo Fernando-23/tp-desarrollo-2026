@@ -416,7 +416,7 @@ test.each([
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
   expect(screen.getByLabelText(/contribución sea anónima/)).toHaveValue("true");
   expect(screen.queryByText(/Tu postulación fue enviada/)).toBeNull();
-  expect(screen.getByRole("button", { name: "Confirmar postulación" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Confirmar postulación" })).toBeDisabled();
 });
 
 test("bloquea doble envío y descarta una respuesta exitosa después de cambiar de actor", async () => {
