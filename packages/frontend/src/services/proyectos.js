@@ -66,21 +66,37 @@ const filtrosQuery = filtros => {
   if (filtros.modalidad) params.set("modalidad", filtros.modalidad);
   if (filtros.orden) params.set("orden", filtros.orden);
   if (filtros.abiertos) params.set("abiertos", "1");
+  if (filtros.pagina) {
+    params.set("pagina", String(filtros.pagina));
+    if (filtros.limite) params.set("limite", String(filtros.limite));
+  }
   if (filtros.colaboradorId) params.set("colaboradorId", filtros.colaboradorId);
   return params.toString();
+};
+
+// Con filtros.pagina el backend responde { items, total, pagina, limite, totalPaginas }; sin ella, el array completo.
+const leerPagina = (respuesta, filtros, message) => {
+  if (!filtros.pagina) return { items: respuesta };
+  const numeros = respuesta && [respuesta.total, respuesta.pagina, respuesta.limite, respuesta.totalPaginas];
+  if (!numeros || !Array.isArray(respuesta.items) || !numeros.every(n => Number.isInteger(n) && n >= 0) ||
+    respuesta.pagina !== filtros.pagina || respuesta.items.length > respuesta.limite) throw new Error(message);
+  return respuesta;
 };
 
 export const proyectosService = {
   compatibles: async (colaboradorId, signal, query = "", filtros = {}) => {
     const texto = query.trim();
     const adicionales = filtrosQuery(filtros);
-    const proyectos = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}${adicionales ? `&${adicionales}` : ""}`, { signal });
+    const respuesta = await request(`/proyectos/compatibles?colaboradorId=${encodeURIComponent(colaboradorId)}${texto ? `&q=${encodeURIComponent(texto)}` : ""}${adicionales ? `&${adicionales}` : ""}`, { signal });
+    const mensaje = "El servidor no devolvió proyectos compatibles en un formato válido.";
+    const pagina = leerPagina(respuesta, filtros, mensaje);
+    const proyectos = pagina.items;
     validarResultados(proyectos, true, "El servidor no devolvió proyectos compatibles en un formato válido.");
     if (!Array.isArray(proyectos) || !proyectos.every(p => p && typeof p.id === "string" && typeof p.titulo === "string" && typeof p.descripcion === "string" && ["PUBLICADO", "CERRADO"].includes(p.estado) && Array.isArray(p.perfiles) && p.perfiles.every(perfil => perfil && typeof perfil.id === "string" && Array.isArray(perfil.habilidadesRequeridas) && perfil.habilidadesRequeridas.every(codigo => typeof codigo === "string") && Array.isArray(perfil.postulacionesAceptadas)))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     if (!proyectos.every(p => p.perfiles.every(coincidenciaValida) && p.perfiles.some(perfil => perfil.coincidencia !== null))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     if (!proyectos.every(p => p.perfiles.every(perfilPublicoValido))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
     if (!proyectos.every(p => p.perfilesCoincidentes === undefined || (Array.isArray(p.perfilesCoincidentes) && p.perfilesCoincidentes.length > 0 && p.perfilesCoincidentes.every(id => typeof id === "string" && p.perfiles.some(perfil => perfil.id === id && perfil.coincidencia))))) throw new Error("El servidor no devolvió proyectos compatibles en un formato válido.");
-    return proyectos;
+    return filtros.pagina ? pagina : proyectos;
   },
   crearPerfil: (proyectoId, body) => request(`/proyectos/${encodeURIComponent(proyectoId)}/perfiles`, { method: "POST", body }),
   actualizarPerfil: (proyectoId, perfilId, body) => request(`/proyectos/${encodeURIComponent(proyectoId)}/perfiles/${encodeURIComponent(perfilId)}`, { method: "PATCH", body }),
@@ -167,12 +183,16 @@ export const proyectosService = {
   },
   listar: async (signal, filtros = {}) => {
     const parametros = filtrosQuery(filtros);
-    const proyectos = await request(`/proyectos${parametros ? `?${parametros}` : ""}`, { signal });
-    return validarResultados(proyectos, !!filtros.colaboradorId, "El servidor no devolvió un listado de proyectos válido.");
+    const mensaje = "El servidor no devolvió un listado de proyectos válido.";
+    const pagina = leerPagina(await request(`/proyectos${parametros ? `?${parametros}` : ""}`, { signal }), filtros, mensaje);
+    validarResultados(pagina.items, !!filtros.colaboradorId, mensaje);
+    return filtros.pagina ? pagina : pagina.items;
   },
   buscar: async (query, signal, filtros = {}) => {
     const adicionales = filtrosQuery(filtros);
-    const proyectos = await request(`/proyectos/buscador?q=${encodeURIComponent(query)}${adicionales ? `&${adicionales}` : ""}`, { signal });
-    return validarResultados(proyectos, !!filtros.colaboradorId, "El servidor no devolvió resultados de búsqueda válidos.");
+    const mensaje = "El servidor no devolvió resultados de búsqueda válidos.";
+    const pagina = leerPagina(await request(`/proyectos/buscador?q=${encodeURIComponent(query)}${adicionales ? `&${adicionales}` : ""}`, { signal }), filtros, mensaje);
+    validarResultados(pagina.items, !!filtros.colaboradorId, mensaje);
+    return filtros.pagina ? pagina : pagina.items;
   },
 };

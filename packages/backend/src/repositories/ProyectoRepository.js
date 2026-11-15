@@ -195,9 +195,7 @@ export class ProyectoRepository {
         }));
     }
 
-    async findFiltrados({ q, habilidades = [], modalidad, orden = "recientes", abiertos = false } = {}, codigosColaborador) {
-        if (codigosColaborador && codigosColaborador.length === 0) return [];
-
+    async _consultaFiltrada({ q, habilidades = [], modalidad, abiertos = false } = {}, codigosColaborador) {
         const condiciones = [];
         if (q?.trim()) condiciones.push(await this._filtroTexto(q));
         if (abiertos || codigosColaborador) condiciones.push({ estado: EstadoProyecto.PUBLICADO });
@@ -212,10 +210,29 @@ export class ProyectoRepository {
         if (codigosColaborador) condicionesPerfil.push({ habilidadesRequeridas: { $in: codigosColaborador } });
         if (modalidad) condicionesPerfil.push({ modalidadesColaboracion: modalidad });
         if (condicionesPerfil.length) condiciones.push({ perfiles: { $elemMatch: { $and: condicionesPerfil } } });
-       
-        const docs = await this.model.find(condiciones.length ? { $and: condiciones } : {})
-            .sort({ fechaAlta: orden === "antiguos" ? 1 : -1, _id: 1 }).lean();
+        return condiciones.length ? { $and: condiciones } : {};
+    }
+
+    // El desempate por _id deja un orden total: sin él, skip/limit puede repetir o saltear proyectos entre páginas.
+    _orden(orden = "recientes") {
+        return { fechaAlta: orden === "antiguos" ? 1 : -1, _id: 1 };
+    }
+
+    async findFiltrados(filtros = {}, codigosColaborador) {
+        if (codigosColaborador && codigosColaborador.length === 0) return [];
+        const docs = await this.model.find(await this._consultaFiltrada(filtros, codigosColaborador))
+            .sort(this._orden(filtros.orden)).lean();
         return Promise.all(docs.map(doc => this._aDominio(doc)));
+    }
+
+    async findFiltradosPaginados(filtros = {}, codigosColaborador, { pagina, limite }) {
+        if (codigosColaborador && codigosColaborador.length === 0) return { proyectos: [], total: 0 };
+        const consulta = await this._consultaFiltrada(filtros, codigosColaborador);
+        const [docs, total] = await Promise.all([
+            this.model.find(consulta).sort(this._orden(filtros.orden)).skip((pagina - 1) * limite).limit(limite).lean(),
+            this.model.countDocuments(consulta),
+        ]);
+        return { proyectos: await Promise.all(docs.map(doc => this._aDominio(doc))), total };
     }
 
     async findAbiertosParaHabilidades(codigos, { q, ...filtros } = {}) {

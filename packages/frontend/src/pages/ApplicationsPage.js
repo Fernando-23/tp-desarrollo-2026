@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { postulacionesService } from "../services/postulaciones";
 import { proyectosService } from "../services/proyectos";
 import { useActor } from "../hooks/useActor";
-import { useAction, useResource } from "../hooks/useResource";
+import { useResource } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import { useConfirm } from "../hooks/useConfirm";
 import { ActorRequired, Badge, Empty, Feedback, Field, Notice, PageHeader, Resource, Skills, capitalize, dateLabel, humanize, personName } from "../components/UI";
 

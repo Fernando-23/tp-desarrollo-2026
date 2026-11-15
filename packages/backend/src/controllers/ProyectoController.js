@@ -1,6 +1,6 @@
 import { proyectoSchema, actualizarProyectoSchema, proyectosColectivoParamsSchema } from "../schemas/ProyectoSchema.js";
 import { AccesoDenegadoError } from "../domain/errors/AuthErrors.js";
-import { busquedaProyectoInputSchema, busquedaProyectoSchema, busquedaProyectosColectivoSchema, listadoProyectosSchema } from "../schemas/BusquedaProyectoSchema.js"
+import { busquedaProyectoInputSchema, busquedaProyectoSchema, busquedaProyectosColectivoSchema, listadoProyectosSchema, separarPaginacion } from "../schemas/BusquedaProyectoSchema.js"
 import { ProyectoMapper } from "../mappers/ProyectoMapper.js";
 import { ColaboradorMapper } from "../mappers/ColaboradorMapper.js"
 import { ValidationError } from "../domain/errors/ValidationError.js";
@@ -39,7 +39,12 @@ export class ProyectoController {
     obtenerTodos = async (req, res) => {
         const validacion = listadoProyectosSchema.safeParse(req.query ?? {});
         if (!validacion.success) throw new ValidationError(validacion.error.issues);
-        const { colaboradorId, ...filtros } = validacion.data;
+        const { paginacion, resto: { colaboradorId, ...filtros } } = separarPaginacion(validacion.data);
+        if (paginacion) {
+            const { proyectos, total } = await this.proyectoService.obtenerPaginaConPostulaciones(filtros, paginacion);
+            const resultados = await this.proyectoService.prepararResultadosBusqueda(proyectos, { colaboradorId, filtros });
+            return res.status(200).json(ProyectoMapper.toPaginaDto(ProyectoMapper.toResultadosBusquedaDtoList(resultados), total, paginacion));
+        }
         const proyectos = await this.proyectoService.obtenerTodosConPostulaciones(filtros);
         const resultados = await this.proyectoService.prepararResultadosBusqueda(proyectos, { colaboradorId, filtros });
         res.status(200).json(ProyectoMapper.toResultadosBusquedaDtoList(resultados));
@@ -65,7 +70,11 @@ export class ProyectoController {
         if (!validacion.success) 
             throw new ValidationError(validacion.error.issues);
 
-        const { colaboradorId, ...filtros } = validacion.data;
+        const { paginacion, resto: { colaboradorId, ...filtros } } = separarPaginacion(validacion.data);
+        if (paginacion) {
+            const { resultados, total } = await this.proyectoService.buscarPaginaPorHabilidadesDeColaborador(colaboradorId, filtros, paginacion);
+            return res.status(200).json(ProyectoMapper.toPaginaDto(ProyectoMapper.toCompatiblesDtoList(resultados), total, paginacion));
+        }
         const resultados = await this.proyectoService.buscarPorHabilidadesDeColaborador(colaboradorId, filtros);
         res.status(200).json(ProyectoMapper.toCompatiblesDtoList(resultados));
     };
@@ -83,7 +92,12 @@ export class ProyectoController {
       const validacion = busquedaProyectoInputSchema.safeParse(req.query);
       if (!validacion.success) throw new ValidationError(validacion.error.issues);
 
-      const { q, colaboradorId, ...filtros } = validacion.data;
+      const { paginacion, resto: { q, colaboradorId, ...filtros } } = separarPaginacion(validacion.data);
+      if (paginacion) {
+        const { proyectos, total } = await this.proyectoService.buscarPaginaPorInput(q, filtros, paginacion);
+        const resultados = await this.proyectoService.prepararResultadosBusqueda(proyectos, { colaboradorId, filtros });
+        return res.status(200).json(ProyectoMapper.toPaginaDto(ProyectoMapper.toResultadosBusquedaDtoList(resultados), total, paginacion));
+      }
       const proyectos = await this.proyectoService.buscarProyectoPorInput(q, filtros);
       const resultados = await this.proyectoService.prepararResultadosBusqueda(proyectos, { colaboradorId, filtros });
       res.status(200).json(ProyectoMapper.toResultadosBusquedaDtoList(resultados));

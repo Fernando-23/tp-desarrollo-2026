@@ -22,12 +22,9 @@ import ApplicationsPage from "./ApplicationsPage";
 import PersonDetailPage from "./PersonDetailPage";
 import CommunityPage from "./CommunityPage";
 import { habilidadesService } from "../services/habilidades";
+import { PROYECTOS_POR_PAGINA } from "./ProjectsPage";
 
-jest.mock("axios", () => ({
-  create: jest.fn().mockReturnThis(),
-  request: jest.fn(),
-  isCancel: (error) => error.code === "ERR_CANCELED",
-}));
+jest.mock("axios", () => require("../testUtils/axiosMock").crearAxiosMock());
 jest.mock("../hooks/useActor", () => ({ useActor: jest.fn() }));
 
 const project = (changes = {}) => ({
@@ -341,7 +338,7 @@ test("conserva texto, compatibilidad y apertura al visitar detalle, avance y vol
   expect(screen.getByRole("combobox", { name: "Modalidad" })).toHaveValue("GRATUITA");
   expect(screen.getByRole("combobox", { name: "Ordenar por" })).toHaveValue("antiguos");
   expect(screen.getByText("Coincidencia TOTAL")).toBeInTheDocument();
-  expect(axios.request.mock.calls.filter(([config]) => config.url === "proyectos?orden=recientes")).toHaveLength(0);
+  expect(axios.request.mock.calls.filter(([config]) => config.url === `proyectos?orden=recientes&pagina=1&limite=${PROYECTOS_POR_PAGINA}`)).toHaveLength(0);
 });
 
 test.each([false, true])("envía una postulación con anonimato %s y permite verla PENDIENTE en Mis postulaciones", async anonymous => {
@@ -353,7 +350,7 @@ test.each([false, true])("envía una postulación con anonimato %s y permite ver
       applications.push(created);
       return Promise.resolve({ status: 201, data: created });
     }
-    return Promise.resolve(response(url.endsWith("/postulaciones") ? applications : url === "proyectos?orden=recientes" ? [project()] : project()));
+    return Promise.resolve(response(url.endsWith("/postulaciones") ? applications : url === `proyectos?orden=recientes&pagina=1&limite=${PROYECTOS_POR_PAGINA}` ? [project()] : project()));
   });
   showPage();
   userEvent.click(await screen.findByRole("button", { name: "Postularme" }));
@@ -471,7 +468,7 @@ test.each(["/proyectos", "/mis-proyectos"])(
     axios.request.mockImplementation(({ url }) =>
       Promise.resolve(
         response(
-          url === "proyectos?orden=recientes" || url === "colectivos/colectivo-real/proyectos"
+          url === `proyectos?orden=recientes&pagina=1&limite=${PROYECTOS_POR_PAGINA}` || url === "colectivos/colectivo-real/proyectos"
             ? [project()]
             : project(),
         ),
@@ -658,7 +655,7 @@ test("el servicio de actualización codifica el ID y no envía la identidad en h
 
 test("navega desde el catálogo real al detalle, avance y vuelta sin inventar datos", async () => {
   axios.request.mockImplementation(({ url }) =>
-    Promise.resolve(response(url === "proyectos?orden=recientes" ? [project()] : project())),
+    Promise.resolve(response(url === `proyectos?orden=recientes&pagina=1&limite=${PROYECTOS_POR_PAGINA}` ? [project()] : project())),
   );
   showPage("/proyectos");
   userEvent.click(await screen.findByRole("link", { name: "Mapa solidario" }));

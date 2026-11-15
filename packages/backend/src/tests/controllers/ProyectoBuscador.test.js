@@ -180,7 +180,7 @@ describe('Buscador de proyectos: resultados, alcance y participaciones', () => {
         expect(propio.parameters.find(p => p.name === 'q').required).toBe(false);
         expect(publico.responses['400']).toBeDefined();
         expect(publico.parameters.find(p => p.name === 'colaboradorId').required).toBe(false);
-        expect(publico.responses['200'].content['application/json'].schema.items.$ref).toBe('#/components/schemas/ProyectoBusquedaRespuesta');
+        expect(publico.responses['200'].content['application/json'].schema.anyOf[0].items.$ref).toBe('#/components/schemas/ProyectoBusquedaRespuesta');
         expect(propio.responses['200'].content['application/json'].schema.items.$ref).toBe('#/components/schemas/ProyectoRespuesta');
     });
 });

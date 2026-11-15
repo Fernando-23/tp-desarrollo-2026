@@ -3,7 +3,8 @@ import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
 import { notificacionesService } from "../services/notificaciones";
-import { useAction, useResource } from "../hooks/useResource";
+import { useResource } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import {
   Feedback,
   Field,

@@ -140,3 +140,41 @@ test.each([null, {}, { id: "proyecto", versionHitos: 0, hitos: [], porcentajeAva
   await expect(proyectosService.guardarHitos("proyecto", { versionHitos: 0, hitos: [] })).rejects.toThrow(/Recargá el historial/);
   expect(axios.request).toHaveBeenCalledTimes(1);
 });
+
+const pagina = (items, cambios = {}) => ({ items, total: items.length, pagina: 2, limite: 12, totalPaginas: 1, ...cambios });
+const consultarPagina = (metodo, filtros) => metodo === "listar" ? proyectosService.listar(undefined, filtros)
+  : metodo === "buscar" ? proyectosService.buscar("Mapa", undefined, filtros)
+    : proyectosService.compatibles("persona", undefined, "", filtros);
+
+test.each(["listar", "buscar", "compatibles"])("%s pide la página y devuelve items con el total", async metodo => {
+  const respuesta = pagina([project], { total: 25, totalPaginas: 3 });
+  axios.request.mockResolvedValue({ status: 200, data: respuesta });
+  await expect(consultarPagina(metodo, { orden: "recientes", pagina: 2, limite: 12 })).resolves.toEqual(respuesta);
+  const params = new URLSearchParams(axios.request.mock.calls.at(-1)[0].url.split("?")[1]);
+  expect(params.get("pagina")).toBe("2");
+  expect(params.get("limite")).toBe("12");
+});
+
+test.each([
+  ["un array sin paginar", [project]],
+  ["items que no son array", pagina([project], { items: null })],
+  ["un total fraccionario", pagina([project], { total: 1.5 })],
+  ["otra página", pagina([project], { pagina: 3 })],
+  ["más items que el límite", pagina([project, project], { limite: 1 })],
+])("con página rechaza %s", async (_, data) => {
+  for (const metodo of ["listar", "buscar", "compatibles"]) {
+    axios.request.mockResolvedValue({ status: 200, data });
+    await expect(consultarPagina(metodo, { pagina: 2, limite: 12 })).rejects.toThrow(/válid/);
+  }
+});
+
+test("con página también valida cada proyecto de items", async () => {
+  axios.request.mockResolvedValue({ status: 200, data: pagina([{ ...project, perfiles: [{ ...project.perfiles[0], cuposDisponibles: -1 }] }]) });
+  await expect(consultarPagina("listar", { pagina: 2 })).rejects.toThrow(/válid/);
+});
+
+test("sin página no envía pagina ni limite y conserva el array", async () => {
+  axios.request.mockResolvedValue({ status: 200, data: [project] });
+  await expect(proyectosService.listar(undefined, { limite: 12 })).resolves.toEqual([project]);
+  expect(axios.request.mock.calls.at(-1)[0].url).toBe("proyectos");
+});

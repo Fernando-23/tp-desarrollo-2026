@@ -176,6 +176,34 @@ export class ProyectoService {
         return proyectos;
     }
 
+    // Variantes paginadas: mismos filtros que las de arriba, pero devuelven { proyectos, total } ordenados.
+    async obtenerPaginaConPostulaciones(filtros = {}, paginacion) {
+        if (filtros.habilidades?.length) await this._resolverHabilidades(filtros.habilidades);
+        return this._cargarPagina(await this.proyectoRepository.findFiltradosPaginados(filtros, undefined, paginacion));
+    }
+
+    async buscarPaginaPorInput(query, filtros = {}, paginacion) {
+        if (filtros.habilidades?.length) await this._resolverHabilidades(filtros.habilidades);
+        if (!String(query ?? "").trim()) return { proyectos: [], total: 0 };
+        return this._cargarPagina(await this.proyectoRepository.findFiltradosPaginados({ ...filtros, q: query }, undefined, paginacion));
+    }
+
+    async buscarPaginaPorHabilidadesDeColaborador(colaboradorId, { q, ...filtros } = {}, paginacion) {
+        const colaborador = await this.colaboradorService.obtenerColaboradorPorId(colaboradorId);
+        if (!colaborador) throw new ColaboradorNotFoundError(colaboradorId);
+        if (filtros.habilidades?.length) await this._resolverHabilidades(filtros.habilidades);
+
+        const codigos = colaborador.habilidades.map(h => h.codigo);
+        const { proyectos, total } = await this._cargarPagina(
+            await this.proyectoRepository.findFiltradosPaginados({ q, ...filtros }, codigos, paginacion));
+        return { resultados: this._armarResultadosBusqueda(proyectos, { colaborador, filtros, soloCompatibles: true }), total };
+    }
+
+    async _cargarPagina(pagina) {
+        await this.postulacionRepository.cargarEnProyectos(pagina.proyectos);
+        return pagina;
+    }
+
     async obtenerPorColectivoConPostulaciones(colectivoId, { q } = {}) {
         await this.colectivoService.obtenerColectivoPorId(colectivoId);
         const proyectos = q

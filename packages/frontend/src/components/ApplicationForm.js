@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { postulacionesService } from "../services/postulaciones";
-import { useAction } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import { Feedback, Field, Notice } from "./UI";
 
 function ApplicationFields({ personaId, projectId, profile, onSent, onRejected, onCancel }) {

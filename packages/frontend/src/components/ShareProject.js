@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
-import { useAction } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import { linkedinService } from "../services/linkedin";
 import { Feedback } from "./UI";
 

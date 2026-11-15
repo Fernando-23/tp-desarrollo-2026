@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import PropTypes from "prop-types";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
@@ -19,6 +19,9 @@ import {
 import { useDebouncedValue } from "../hooks/useDebounce";
 import ProjectFilters, { emptyProjectFilters } from "../components/ProjectFilters";
 import ProjectProfileSummary from "../components/ProjectProfileSummary";
+import Pagination from "../components/Pagination";
+
+export const PROYECTOS_POR_PAGINA = 6;
 
 export function ProjectCard({ project, index = 0, returnTo, showProfiles = true, personalized = false, onlyCompatible = false }) {
   const skills = [
@@ -88,7 +91,9 @@ export default function ProjectsPage({ ownOnly = false }) {
     return { ...emptyProjectFilters, q: current.get("q") || "", habilidades: [...new Set(current.getAll("habilidades"))].sort(), modalidad: current.get("modalidad") || "", orden: current.get("orden") || "recientes", abiertos: current.get("abiertos") === "1", compatibles: !!isCollaborator && current.get("compatibles") === "1" };
   }, [search, isCollaborator]);
   const debouncedQuery = ownOnly ? ownQuery : query;
-  const filtros = useMemo(() => ownOnly ? null : ({ habilidades: applied.habilidades, modalidad: applied.modalidad, orden: applied.orden, abiertos: applied.abiertos }), [ownOnly, applied]);
+  // Mis proyectos no se pagina: el endpoint del colectivo devuelve todos sus proyectos.
+  const pagina = ownOnly ? 1 : Math.max(1, Number.parseInt(params.get("pagina"), 10) || 1);
+  const filtros = useMemo(() => ownOnly ? null : ({ habilidades: applied.habilidades, modalidad: applied.modalidad, orden: applied.orden, abiertos: applied.abiertos, pagina, limite: PROYECTOS_POR_PAGINA }), [ownOnly, applied, pagina]);
   const onlyOpen = params.get("abiertos") === "1";
   const colaboradorId = !ownOnly && actor?.tipo === "colaboradora" ? actor.id : null;
   const compatibleId = colaboradorId && params.get("compatibles") === "1" ? colaboradorId : null;
@@ -96,24 +101,33 @@ export default function ProjectsPage({ ownOnly = false }) {
   const projects = useResource(
     useCallback(
       async signal => {
-        let items;
-        if (ownOnly) items = colectivoId ? await proyectosService.listarPorColectivo(colectivoId, signal, debouncedQuery) : [];
-        else if (compatibleId) {
+        if (ownOnly) {
+          const items = colectivoId ? await proyectosService.listarPorColectivo(colectivoId, signal, debouncedQuery) : [];
+          return { items, total: items.length, totalPaginas: 1, sinHabilidades: false, scope };
+        }
+        let resultado;
+        if (compatibleId) {
           const person = await colaboradoresService.obtener(compatibleId, signal);
           if (signal.aborted) throw new DOMException("La consulta ya no está activa.", "AbortError");
-          if (!person.habilidades.length) return { items: [], sinHabilidades: true, scope };
-          items = await proyectosService.compatibles(compatibleId, signal, debouncedQuery, filtros);
+          if (!person.habilidades.length) return { items: [], total: 0, totalPaginas: 0, sinHabilidades: true, scope };
+          resultado = await proyectosService.compatibles(compatibleId, signal, debouncedQuery, filtros);
         } else {
           const contexto = colaboradorId ? { ...filtros, colaboradorId } : filtros;
-          items = debouncedQuery.trim() ? await proyectosService.buscar(debouncedQuery, signal, contexto) : await proyectosService.listar(signal, contexto);
+          resultado = debouncedQuery.trim() ? await proyectosService.buscar(debouncedQuery, signal, contexto) : await proyectosService.listar(signal, contexto);
         }
-        return { items, sinHabilidades: false, scope };
+        const { items, total, totalPaginas } = resultado;
+        return { items, total, totalPaginas, sinHabilidades: false, scope };
       },
       [ownOnly, colectivoId, colaboradorId, compatibleId, debouncedQuery, filtros, scope],
     ),
   );
   const resource = projects.data && projects.data.scope !== scope ? { ...projects, data: null, loading: true } : projects;
-  const filtered = (resource.data?.items || []).filter(p => (!ownOnly || canManageProject(p)) && (!onlyOpen || isSearchOpen(p)));
+  // En el catálogo, apertura y demás filtros ya los aplica el backend: filtrar acá desarmaría las páginas.
+  const filtered = (resource.data?.items || []).filter(p => !ownOnly || (canManageProject(p) && (!onlyOpen || isSearchOpen(p))));
+  const total = ownOnly ? filtered.length : resource.data?.total ?? 0;
+  const totalPaginas = resource.data?.totalPaginas ?? 0;
+  // Una página posterior a la última (por ejemplo, un enlace viejo después de que el catálogo se achicó) lleva a la última.
+  const fueraDeRango = !ownOnly && !resource.loading && !resource.error && !!resource.data && !filtered.length && totalPaginas > 0 && pagina > totalPaginas;
 
   const changeURL = (key, value) => {
     setParams(
@@ -127,13 +141,33 @@ export default function ProjectsPage({ ownOnly = false }) {
     );
   };
 
+  const setPage = useCallback((numero, options) => {
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      if (numero > 1) next.set("pagina", String(numero));
+      else next.delete("pagina");
+      return next;
+    }, options);
+  }, [setParams]);
+
+  const goToPage = numero => {
+    setPage(numero);
+    document.getElementById("projects-title")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  };
+
+  // replace: la página inexistente no queda en el historial, así "atrás" no vuelve a ella.
+  useEffect(() => {
+    if (fueraDeRango) setPage(totalPaginas, { replace: true });
+  }, [fueraDeRango, totalPaginas, setPage]);
+
   const handleField = e => {
     changeURL("q", e.target.value);
   };
 
   const searchProjects = next => {
     const updated = new URLSearchParams(params);
-    ["q", "habilidades", "modalidad", "orden", "abiertos", "compatibles"].forEach(key => updated.delete(key));
+    // Una búsqueda nueva siempre arranca en la primera página.
+    ["q", "habilidades", "modalidad", "orden", "abiertos", "compatibles", "pagina"].forEach(key => updated.delete(key));
     if (next.q) updated.set("q", next.q);
     next.habilidades.forEach(codigo => updated.append("habilidades", codigo));
     if (next.modalidad) updated.set("modalidad", next.modalidad);
@@ -204,16 +238,19 @@ export default function ProjectsPage({ ownOnly = false }) {
           }, { replace: true })}>Limpiar filtros</button>}
         </div> : <ProjectFilters key={actor?.id || "publico"} applied={applied} onSearch={searchProjects} isCollaborator={isCollaborator} isOrganization={isOrganization} loading={resource.loading} />}
         {compatibleId && <Notice>Estos proyectos tienen al menos un perfil con habilidades requeridas que coinciden con las tuyas. Combiná con “Con búsqueda abierta” para ver los que reciben postulaciones.</Notice>}
-        <Resource resource={resource}>
+        <Resource resource={fueraDeRango ? { ...resource, loading: true } : resource}>
           <p className="result-count" aria-live="polite">
-            {filtered?.length} proyectos {ownOnly ? "de tu colectivo" : "para explorar"}
+            {total} proyectos {ownOnly ? "de tu colectivo" : "para explorar"}
           </p>
           {filtered?.length ? (
-            <div className="project-grid">
-              {filtered.map((p, index) => (
-                <ProjectCard project={p} index={index} key={p.id} returnTo={location.pathname + location.search} showProfiles={!ownOnly} personalized={!!colaboradorId} onlyCompatible={!!compatibleId} />
-              ))}
-            </div>
+            <>
+              <div className="project-grid">
+                {filtered.map((p, index) => (
+                  <ProjectCard project={p} index={index} key={p.id} returnTo={location.pathname + location.search} showProfiles={!ownOnly} personalized={!!colaboradorId} onlyCompatible={!!compatibleId} />
+                ))}
+              </div>
+              {!ownOnly && <Pagination pagina={pagina} totalPaginas={totalPaginas} onChange={goToPage} label="Páginas de proyectos" />}
+            </>
           ) : (
             <Empty
               title={resource.data?.sinHabilidades ? "Agregá tus habilidades para encontrar proyectos compatibles" : ownOnly ? "Tu próximo proyecto empieza acá" : "Todo gran proyecto empieza con una idea"}

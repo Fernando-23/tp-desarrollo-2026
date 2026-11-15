@@ -59,7 +59,7 @@ export default function SkillSelector({
   return (
     <fieldset className="skill-selector" ref={root} disabled={disabled} onKeyDown={closeWithKeyboard}
       onBlur={event => {
-        // El clic exterior debe terminar antes de cerrar, porque el panel ocupa lugar en el formulario.
+        // El clic exterior debe terminar antes de cerrar el panel desplegado.
         if (!pointerDown.current && event.relatedTarget instanceof Element && !event.currentTarget.contains(event.relatedTarget)) details.current.open = false;
       }}>
       <legend>{label}</legend>

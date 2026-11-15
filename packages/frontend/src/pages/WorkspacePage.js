@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
-import { useAction } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import { Feedback, Field, Loading, PageHeader } from "../components/UI";
 
 export default function WorkspacePage() {
