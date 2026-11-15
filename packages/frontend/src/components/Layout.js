@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
-import { useAction } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import { Feedback } from "./UI";
 import MobileNavigation from "./MobileNavigation";
 

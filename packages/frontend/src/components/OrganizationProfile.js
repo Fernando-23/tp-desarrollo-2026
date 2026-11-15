@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { colectivosService } from "../services/colectivos";
-import { useAction } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import { Feedback, Field, capitalize, humanize } from "./UI";
 
 const locationName = (value) =>

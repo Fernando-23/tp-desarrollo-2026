@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { proyectosService } from "../services/proyectos";
-import { useAction } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import { useConfirm } from "../hooks/useConfirm";
 import { Field, Notice, dateLabel } from "./UI";
 

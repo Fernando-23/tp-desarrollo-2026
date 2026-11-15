@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import PropTypes from "prop-types";
 import { colectivosService } from "../services/colectivos";
 import { REDES_SOCIALES, urlRed } from "../utils/social";
-import { useAction } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import { Feedback, Field } from "./UI";
 import SocialProfiles from "./SocialProfiles";
 

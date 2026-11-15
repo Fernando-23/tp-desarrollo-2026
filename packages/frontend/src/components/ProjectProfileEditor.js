@@ -3,7 +3,8 @@ import PropTypes from "prop-types";
 import ProfileForm, { emptyProfile, profilePayload } from "./ProfileForm";
 import { habilidadesService } from "../services/habilidades";
 import { proyectosService } from "../services/proyectos";
-import { useAction, useResource } from "../hooks/useResource";
+import { useResource } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
 import { Feedback, Notice, Resource } from "./UI";
 
 export default function ProjectProfileEditor({

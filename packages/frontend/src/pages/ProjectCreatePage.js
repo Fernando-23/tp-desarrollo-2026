@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
 import { habilidadesService } from "../services/habilidades";
 import { useActor } from "../hooks/useActor";
-import { useAction, useResource } from "../hooks/useResource";
+import { useResource } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction"
 import {
   ActorRequired,
   Check,

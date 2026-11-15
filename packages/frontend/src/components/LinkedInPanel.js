@@ -4,7 +4,8 @@ import { linkedinService } from "../services/linkedin";
 import { postulacionesService } from "../services/postulaciones";
 import { proyectosService } from "../services/proyectos";
 import { useActor } from "../hooks/useActor";
-import { useResource, useAction } from "../hooks/useResource";
+import { useAction } from "../hooks/useAction";
+import { useResource } from "../hooks/useResource";
 import { Feedback, Notice, Resource } from "./UI";
 
 export default function LinkedInPanel() {
