@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Toaster } from "sonner";
 import { useActor } from "../hooks/useActor";
 import { useAction } from "../hooks/useAction";
 import { Feedback } from "./UI";
@@ -203,6 +204,15 @@ export default function Layout() {
           <span>Código a voluntad · DDS</span>
         </footer>
       </div>
+      <Toaster
+        className="app-toaster"
+        position="bottom-center"
+        duration={5000}
+        containerAriaLabel="Notificaciones"
+        toastOptions={{
+          classNames: { toast: "app-toast", success: "app-toast--success" },
+        }}
+      />
     </div>
   );
 }

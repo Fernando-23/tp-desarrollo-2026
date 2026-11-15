@@ -1493,3 +1493,74 @@ details[open] > summary {
 }
 
 
+
+/* Ingreso: botones más cerca de los campos y "¿Olvidaste…?" con aire debajo. */
+.login-form {
+  gap: 18px;
+}
+.login-actions {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.login-actions .actions {
+  margin-top: 0;
+}
+.forgot-link {
+  font-size: 13px;
+}
+
+/* Contraseña con botón para mostrarla. */
+.password-input {
+  position: relative;
+}
+.password-input input {
+  padding-right: 52px;
+}
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--unavailable);
+  background: transparent;
+}
+.password-toggle:hover,
+.password-toggle[aria-pressed="true"] {
+  color: var(--purple);
+}
+
+/* Diálogo de recuperación de contraseña (reusa .confirm-dialog). */
+.forgot-dialog__body {
+  display: grid;
+  gap: 16px;
+  padding: 28px 28px 22px;
+}
+.forgot-dialog h2 {
+  margin: 0;
+}
+.forgot-dialog .muted {
+  color: var(--unavailable);
+}
+
+/* Toasts de Sonner con la fuente del sitio. Verde: blanco sobre #166534 = 7,1:1 (AAA). */
+.app-toaster[data-sonner-toaster] {
+  font-family: inherit;
+}
+[data-sonner-toast].app-toast {
+  font-size: 14px;
+  line-height: 1.5;
+  border-radius: 12px;
+}
+[data-sonner-toast].app-toast--success {
+  --normal-bg: #166534;
+  --normal-border: #166534;
+  --normal-text: #ffffff;
+}

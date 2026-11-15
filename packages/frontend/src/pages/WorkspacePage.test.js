@@ -1,6 +1,6 @@
 import React from "react";
 import axios from "axios";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Layout from "../components/Layout";
@@ -116,4 +116,75 @@ test("Iniciar sesión en la barra guarda la página actual para volver", async (
   expect(
     await screen.findByText("Ruta actual: /proyectos/proyecto-1"),
   ).toBeInTheDocument();
+});
+
+describe("acciones del ingreso y recuperación de contraseña", () => {
+  let showModalDescriptor, closeDescriptor;
+  beforeEach(() => {
+    showModalDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+    closeDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+      configurable: true, value() { this.setAttribute("open", ""); },
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, "close", {
+      configurable: true, value() { this.removeAttribute("open"); },
+    });
+  });
+  afterEach(() => {
+    if (showModalDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "showModal", showModalDescriptor);
+    else delete HTMLDialogElement.prototype.showModal;
+    if (closeDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "close", closeDescriptor);
+    else delete HTMLDialogElement.prototype.close;
+  });
+
+  test("Crear mi perfil reemplaza a Seguir explorando y lleva al registro", async () => {
+    showApp("/espacio");
+    const crear = await screen.findByRole("link", { name: "Crear mi perfil" });
+    expect(screen.queryByText("Seguir explorando")).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Crear mi perfil" })).toHaveLength(1);
+    userEvent.click(crear);
+    expect(await screen.findByText("Ruta actual: /registro")).toBeInTheDocument();
+  });
+
+  test("el ojo muestra y oculta la contraseña", async () => {
+    showApp("/espacio");
+    const password = await screen.findByLabelText(/Contraseña/);
+    userEvent.type(password, "secreta");
+    expect(password).toHaveAttribute("type", "password");
+    userEvent.click(screen.getByRole("button", { name: "Mostrar contraseña" }));
+    expect(password).toHaveAttribute("type", "text");
+    expect(password).toHaveValue("secreta");
+    const ocultar = screen.getByRole("button", { name: "Ocultar contraseña" });
+    expect(ocultar).toHaveAttribute("aria-pressed", "true");
+    userEvent.click(ocultar);
+    expect(password).toHaveAttribute("type", "password");
+  });
+
+  test("¿Olvidaste tu contraseña? abre el diálogo con el email cargado y confirma con un aviso", async () => {
+    showApp("/espacio");
+    userEvent.type(await screen.findByLabelText(/Email/), " comedor@mail.com ");
+    userEvent.click(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Restablecer contraseña" });
+    expect(within(dialog).getByLabelText(/Email/)).toHaveValue("comedor@mail.com");
+    userEvent.click(within(dialog).getByRole("button", { name: "Enviar recuperación" }));
+
+    expect(
+      await screen.findByText(/vas a recibir un enlace para restablecer tu contraseña/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(axios.request).not.toHaveBeenCalledWith(expect.objectContaining({ url: "auth/login" }));
+  });
+
+  test("Cancelar cierra el diálogo sin enviar nada", async () => {
+    showApp("/espacio");
+    userEvent.click(await screen.findByRole("button", { name: "¿Olvidaste tu contraseña?" }));
+    // Sonner guarda los avisos en un store global: se compara contra lo que ya había.
+    const avisosPrevios = screen.queryAllByText(/vas a recibir un enlace/).length;
+    const dialog = screen.getByRole("dialog", { name: "Restablecer contraseña" });
+    userEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryAllByText(/vas a recibir un enlace/)).toHaveLength(avisosPrevios);
+    expect(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" })).toHaveFocus();
+  });
 });
