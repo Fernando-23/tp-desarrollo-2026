@@ -318,22 +318,31 @@ describe('Endpoints de postulaciones', () => {
         expect(resultado.body[0].estado).toBe('ACEPTADA');
     });
 
+    test('repetir la postulación al mismo perfil responde 409 mientras la anterior siga pendiente o aceptada', async () => {
+        const creada = await consultar('POST', rutaPersona(), datosPostulacion());
+        expect((await consultar('POST', rutaPersona(), datosPostulacion())).status).toBe(409);
+        await consultar('PATCH', `${ruta()}/${creada.body.id}/aceptacion`);
+        expect((await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima: true })).status).toBe(409);
+
+        expect((await consultar('GET', rutaPersona())).body.map(p => p.id)).toEqual([creada.body.id]);
+    });
+
     test('la bandeja privada incluye todos los estados y anónimas propias sin datos personales ni contactos', async () => {
-        perfil.limiteColaboraciones = 2;
-        const anonima = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima: true });
-        await consultar('PATCH', `${ruta()}/${anonima.body.id}/aceptacion`);
+        // En un mismo perfil solo se vuelve a postular después de un rechazo o una baja.
         const rechazada = await consultar('POST', rutaPersona(), datosPostulacion());
         await consultar('PATCH', `${ruta()}/${rechazada.body.id}/rechazo`);
-        const pendiente = await consultar('POST', rutaPersona(), datosPostulacion());
         const baja = await consultar('POST', rutaPersona(), datosPostulacion());
         await consultar('PATCH', `${ruta()}/${baja.body.id}/aceptacion`);
         await consultar('PATCH', `${ruta()}/${baja.body.id}/baja`);
+        const anonima = await consultar('POST', rutaPersona(), { ...datosPostulacion(), esAnonima: true });
+        await consultar('PATCH', `${ruta()}/${anonima.body.id}/aceptacion`);
+        const pendiente = await consultar('POST', rutaPersona(), { proyectoId: ajena.perfil.proyecto.id, perfilId: ajena.perfil.id });
 
         const listado = await consultar('GET', rutaPersona());
         expect(listado.status).toBe(200);
-        expect(listado.body.map(p => p.id)).toEqual([anonima.body.id, rechazada.body.id, pendiente.body.id, baja.body.id]);
-        expect(listado.body.map(p => p.estado)).toEqual(['ACEPTADA', 'RECHAZADA', 'PENDIENTE', 'BAJA']);
-        expect(listado.body[0]).toMatchObject({ personaId: null, esAnonima: true });
+        expect(listado.body.map(p => p.id)).toEqual([rechazada.body.id, baja.body.id, anonima.body.id, pendiente.body.id]);
+        expect(listado.body.map(p => p.estado)).toEqual(['RECHAZADA', 'BAJA', 'ACEPTADA', 'PENDIENTE']);
+        expect(listado.body.find(p => p.id === anonima.body.id)).toMatchObject({ personaId: null, esAnonima: true });
         expect(listado.body.every(p => postulacionResponseSchema.safeParse(p).success)).toBe(true);
         expect(JSON.stringify(listado.body)).not.toMatch(/privado|mediosDeContacto|personaColaboradora/);
         for (const estado of ['PENDIENTE', 'ACEPTADA', 'RECHAZADA', 'BAJA']) {

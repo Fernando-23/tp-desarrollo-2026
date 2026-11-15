@@ -63,9 +63,20 @@ export class Perfil {
       throw new ConflictError("Para postularte necesitás al menos una de las habilidades requeridas del perfil");
     }
 
+    // Se puede volver a postular solo si la anterior fue rechazada o dada de baja.
+    if (this.tienePostulacionActivaDe(personaColaboradora)) {
+      throw new ConflictError("Ya tenés una postulación pendiente o aceptada en este perfil");
+    }
+
     this.postulaciones.push(postulacion);
     personaColaboradora._agregarPostulacion(postulacion);
     return postulacion;
+  }
+
+  tienePostulacionActivaDe(personaColaboradora) {
+    return this.postulaciones.some(postulacion =>
+      postulacion.personaColaboradora.id === personaColaboradora.id &&
+      [EstadoPostulacion.PENDIENTE, EstadoPostulacion.ACEPTADA].includes(postulacion.estado));
   }
 
   estaBusquedaAbierta(ahora = new Date()) {

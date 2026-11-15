@@ -104,6 +104,9 @@ const showPage = (entry = "/proyectos/proyecto-real") =>
     </MemoryRouter>,
   );
 
+const llamadasSinPostulacionesPropias = () =>
+  axios.request.mock.calls.filter(([config]) => !(config.method === undefined && /^colaboradores\/[^/]+\/postulaciones$/.test(config.url)));
+
 beforeEach(() => {
   jest.spyOn(habilidadesService, "listar").mockResolvedValue([]);
   useActor.mockReturnValue({
@@ -175,7 +178,8 @@ test.each([null, "colectivo", "colaboradora"])(
     expect(
       screen.getByRole("link", { name: /Repositorio de código/ }),
     ).toHaveAttribute("href", "https://example.com/codigo");
-    expect(axios.request).toHaveBeenCalledTimes(1);
+    // La colaboradora además consulta sus postulaciones para no ofrecer una repetida.
+    expect(llamadasSinPostulacionesPropias()).toHaveLength(1);
     expect(axios.request).toHaveBeenCalledWith(
       expect.objectContaining({
         url: "proyectos/proyecto-real",
@@ -342,7 +346,7 @@ test("permite cancelar sin enviar, descarta el anonimato elegido y admite postul
   expect(screen.getByText("0 cupos disponibles")).toBeInTheDocument();
   userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   expect(screen.queryByRole("form")).toBeNull();
-  expect(axios.request).toHaveBeenCalledTimes(1);
+  expect(llamadasSinPostulacionesPropias()).toHaveLength(1);
   userEvent.click(screen.getByRole("button", { name: "Postularme" }));
   expect(screen.getByLabelText(/contribución sea anónima/)).toHaveValue("false");
 });

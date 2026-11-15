@@ -306,15 +306,15 @@ describe("Perfil", () => {
   describe("obtenerCuposDisponibles", () => {
     it("cuenta aceptadas públicas y anónimas, ignora pendientes y rechazadas y libera las bajas", () => {
       const perfil = new Perfil({ ...datosValidos(), limiteColaboraciones: 3 })
-      const persona = new PersonaColaboradora({ nombreFantasia: "Nube", habilidades: [habilidadValida()] })
+      const persona = () => new PersonaColaboradora({ nombreFantasia: "Nube", habilidades: [habilidadValida()] })
       expect(perfil.obtenerCuposDisponibles()).toBe(3)
-      perfil.postular(persona).aceptar()
+      perfil.postular(persona()).aceptar()
       expect(perfil.obtenerCuposDisponibles()).toBe(2)
-      perfil.postular(persona, { esAnonima: true }).aceptar()
-      perfil.postular(persona)
-      perfil.postular(persona).rechazar()
+      perfil.postular(persona(), { esAnonima: true }).aceptar()
+      perfil.postular(persona())
+      perfil.postular(persona()).rechazar()
       expect(perfil.obtenerCuposDisponibles()).toBe(1)
-      const tercera = perfil.postular(persona).aceptar()
+      const tercera = perfil.postular(persona()).aceptar()
       expect(perfil.obtenerCuposDisponibles()).toBe(0)
       tercera.darDeBaja("COLECTIVO")
       expect(perfil.obtenerCuposDisponibles()).toBe(1)
@@ -331,6 +331,39 @@ describe("Perfil", () => {
       const perfil = new Perfil({ ...datosValidos(), limiteColaboraciones: 1 })
       perfil.postulaciones = [{ estado: "ACEPTADA" }, { estado: "ACEPTADA" }]
       expect(perfil.obtenerCuposDisponibles()).toBe(0)
+    })
+  })
+
+  describe("postulaciones repetidas", () => {
+    const nuevaPersona = () => new PersonaColaboradora({ nombreFantasia: "Nube", habilidades: [habilidadValida()] })
+
+    it("rechaza otra postulación de la misma persona mientras la anterior está pendiente o aceptada", () => {
+      const perfil = new Perfil(datosValidos())
+      const persona = nuevaPersona()
+      const primera = perfil.postular(persona)
+
+      expect(() => perfil.postular(persona, { esAnonima: true })).toThrow("Ya tenés una postulación pendiente o aceptada")
+      primera.aceptar()
+      expect(() => perfil.postular(persona)).toThrow("Ya tenés una postulación pendiente o aceptada")
+      expect(perfil.postulaciones).toEqual([primera])
+      expect(persona.postulaciones).toEqual([primera])
+    })
+
+    it("permite volver a postularse después de un rechazo o de una baja", () => {
+      const perfil = new Perfil(datosValidos())
+      const persona = nuevaPersona()
+      perfil.postular(persona).rechazar()
+      perfil.postular(persona).aceptar().darDeBaja("COLECTIVO")
+
+      expect(perfil.postular(persona).estado).toBe("PENDIENTE")
+      expect(perfil.postulaciones.map(p => p.estado)).toEqual(["RECHAZADA", "BAJA", "PENDIENTE"])
+    })
+
+    it("no impide que otras personas se postulen al mismo perfil", () => {
+      const perfil = new Perfil(datosValidos())
+      perfil.postular(nuevaPersona()).aceptar()
+
+      expect(perfil.postular(nuevaPersona()).estado).toBe("PENDIENTE")
     })
   })
 

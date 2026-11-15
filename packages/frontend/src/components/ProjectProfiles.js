@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { proyectosService } from "../services/proyectos";
-import { useAction } from "../hooks/useResource";
+import { postulacionesService } from "../services/postulaciones";
+import { useAction, useResource } from "../hooks/useResource";
 import { useConfirm } from "../hooks/useConfirm";
 import ProjectProfileEditor from "./ProjectProfileEditor";
 import ApplicationForm from "./ApplicationForm";
@@ -11,10 +12,29 @@ import {
   CuposBadge,
   Empty,
   Feedback,
+  Notice,
   Skills,
   humanize,
   isSearchOpen,
 } from "./UI";
+
+// Mientras haya una postulación en estos estados el backend rechaza otra al mismo perfil.
+const ESTADOS_ACTIVOS = ["PENDIENTE", "ACEPTADA"];
+
+function AlreadyApplied({ application }) {
+  return (
+    <>
+      <Notice>
+        {application.estado === "ACEPTADA"
+          ? "Ya participás en este perfil."
+          : "Ya te postulaste a este perfil. Tu postulación está pendiente de revisión."}
+      </Notice>
+      <Link to="/postulaciones">Ver Mis postulaciones</Link>
+    </>
+  );
+}
+
+AlreadyApplied.propTypes = { application: PropTypes.object.isRequired };
 
 function RoleCard({ profile, searchOpen, children }) {
   return (
@@ -98,6 +118,18 @@ export default function ProjectProfiles({
     };
   }, []);
   const busy = action.pending || editing !== null;
+  // Si no se pueden cargar, se muestra el botón igual: el backend sigue frenando la repetida.
+  const personaId = actor?.tipo === "colaboradora" ? actor.id : null;
+  const ownApplications = useResource(
+    useCallback(
+      (signal) => (personaId ? postulacionesService.listarPorPersona(personaId, signal) : []),
+      [personaId],
+    ),
+  );
+  const activeApplication = (profileId) =>
+    (ownApplications.data || []).find(
+      (p) => p.proyectoId === project.id && p.perfilId === profileId && ESTADOS_ACTIVOS.includes(p.estado),
+    );
 
   function profileSaved(message) {
     setEditing(null);
@@ -216,12 +248,15 @@ export default function ProjectProfiles({
                 </div>
               )}
               {actor?.tipo === "colaboradora" &&
-                (isSearchOpen(project) && profile.busquedaAbierta !== false ? (
+                (activeApplication(profile.id) ? (
+                  <AlreadyApplied application={activeApplication(profile.id)} />
+                ) : isSearchOpen(project) && profile.busquedaAbierta !== false ? (
                   <ApplicationForm
                     key={`${project.id}:${profile.id}:${actor.id}`}
                     personaId={actor.id}
                     projectId={project.id}
                     profile={profile}
+                    onRejected={ownApplications.reload}
                   />
                 ) : (
                   <p className="muted">

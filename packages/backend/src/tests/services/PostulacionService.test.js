@@ -110,10 +110,33 @@ describe('PostulacionService', () => {
         jest.spyOn(postulaciones, 'findById');
     });
 
-    test.each([false, true])('la baja individual preserva otra aceptación de la misma persona (mismo perfil: %s)', async mismoPerfil => {
-        perfil.limiteColaboraciones = 2;
-        const destino = mismoPerfil ? perfil : new Perfil({ ...perfil, id: undefined });
-        if (!mismoPerfil) proyecto.agregarPerfil(destino);
+    test('rechaza una segunda postulación al mismo perfil mientras la anterior siga pendiente o aceptada', async () => {
+        const personaId = primera.personaColaboradora.id;
+
+        await expect(service.postular(personaId, proyecto.id, perfil.id)).rejects.toThrow(ConflictError);
+        await service.aceptar(colectivo.id, primera.id);
+        await expect(service.postular(personaId, proyecto.id, perfil.id, { esAnonima: true })).rejects.toThrow(ConflictError);
+
+        expect(postulaciones.save).toHaveBeenCalledTimes(1);
+        expect([...modeloPostulaciones.documentos.keys()]).toEqual([primera.id, segunda.id, ajena.id]);
+    });
+
+    test('permite volver a postularse al mismo perfil después de un rechazo o de una baja', async () => {
+        const personaId = primera.personaColaboradora.id;
+        await service.rechazar(colectivo.id, primera.id);
+        const nueva = await service.postular(personaId, proyecto.id, perfil.id);
+        await service.aceptar(colectivo.id, nueva.id);
+        await service.darDeBajaPostulacion(colectivo.id, nueva.id);
+
+        const otraVez = await service.postular(personaId, proyecto.id, perfil.id);
+
+        expect((await postulaciones.findById(otraVez.id)).estado).toBe(EstadoPostulacion.PENDIENTE);
+        expect((await service.listarPorPersona(personaId)).map(p => p.estado)).toEqual(['RECHAZADA', 'BAJA', 'PENDIENTE']);
+    });
+
+    test('la baja individual preserva otra aceptación de la misma persona en otro perfil', async () => {
+        const destino = new Perfil({ ...perfil, id: undefined });
+        proyecto.agregarPerfil(destino);
         await proyectos.save(proyecto);
         const otra = await service.postular(primera.personaColaboradora.id, proyecto.id, destino.id, { esAnonima: true });
         await service.aceptar(colectivo.id, primera.id);
@@ -242,14 +265,16 @@ describe('PostulacionService', () => {
 
     test.each([['colectivo', 'COLECTIVO'], ['persona', 'PERSONA_COLABORADORA']])('%s desanota de todos los perfiles y conserva otros estados, personas y proyectos', async (actor, origen) => {
         const otroPerfil = new Perfil({ ...perfil, id: undefined, limiteColaboraciones: 2 });
+        const tercerPerfil = new Perfil({ ...perfil, id: undefined, limiteColaboraciones: null });
         proyecto.agregarPerfil(otroPerfil);
+        proyecto.agregarPerfil(tercerPerfil);
         await proyectos.save(proyecto);
         const personaId = primera.personaColaboradora.id;
-        const anonima = await service.postular(personaId, proyecto.id, otroPerfil.id, { esAnonima: true });
-        const otraPersona = await service.postular(segunda.personaColaboradora.id, proyecto.id, otroPerfil.id);
-        const pendiente = await service.postular(personaId, proyecto.id, otroPerfil.id);
         const rechazada = await service.postular(personaId, proyecto.id, otroPerfil.id);
         await service.rechazar(colectivo.id, rechazada.id);
+        const anonima = await service.postular(personaId, proyecto.id, otroPerfil.id, { esAnonima: true });
+        const otraPersona = await service.postular(segunda.personaColaboradora.id, proyecto.id, otroPerfil.id);
+        const pendiente = await service.postular(personaId, proyecto.id, tercerPerfil.id);
         await service.aceptar(colectivo.id, primera.id);
         await service.aceptar(colectivo.id, anonima.id);
         await service.aceptar(colectivo.id, otraPersona.id);
@@ -353,24 +378,27 @@ describe('PostulacionService', () => {
 
     test('la bandeja propia incluye todos los estados y anónimas, y permite filtrar por estado sin incluir otras personas', async () => {
         const otroPerfil = new Perfil({ ...perfil, id: undefined, limiteColaboraciones: null });
+        const tercerPerfil = new Perfil({ ...perfil, id: undefined, limiteColaboraciones: null });
         proyecto.agregarPerfil(otroPerfil);
+        proyecto.agregarPerfil(tercerPerfil);
         await proyectos.save(proyecto);
         const personaId = primera.personaColaboradora.id;
         await service.aceptar(colectivo.id, primera.id);
-        const anonima = await service.postular(personaId, proyecto.id, otroPerfil.id, { esAnonima: true });
-        await service.aceptar(colectivo.id, anonima.id);
+        // En un mismo perfil solo se vuelve a postular después de un rechazo o una baja.
         const rechazada = await service.postular(personaId, proyecto.id, otroPerfil.id);
         await service.rechazar(colectivo.id, rechazada.id);
-        const pendiente = await service.postular(personaId, proyecto.id, otroPerfil.id);
         const baja = await service.postular(personaId, proyecto.id, otroPerfil.id);
         await service.aceptar(colectivo.id, baja.id);
         await service.darDeBajaPostulacion(colectivo.id, baja.id);
+        const anonima = await service.postular(personaId, proyecto.id, otroPerfil.id, { esAnonima: true });
+        await service.aceptar(colectivo.id, anonima.id);
+        const pendiente = await service.postular(personaId, proyecto.id, tercerPerfil.id);
         const deOtraPersona = await service.postular(segunda.personaColaboradora.id, proyecto.id, otroPerfil.id);
         await service.aceptar(colectivo.id, deOtraPersona.id);
 
         const participaciones = await service.listarPorPersona(personaId);
 
-        expect(participaciones.map(p => p.id)).toEqual([primera.id, anonima.id, rechazada.id, pendiente.id, baja.id]);
+        expect(participaciones.map(p => p.id)).toEqual([primera.id, rechazada.id, baja.id, anonima.id, pendiente.id]);
         expect(participaciones.find(p => p.id === anonima.id).esAnonima).toBe(true);
         for (const estado of Object.values(EstadoPostulacion)) {
             const filtradas = await service.listarPorPersona(personaId, { estado });

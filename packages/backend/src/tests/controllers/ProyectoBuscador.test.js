@@ -86,12 +86,13 @@ describe('Buscador de proyectos: resultados, alcance y participaciones', () => {
         };
         propio = crearProyecto(colectivo, 'Mapa solidario', 'Coordina aportes del barrio');
         ajeno = crearProyecto(otro, 'Mapa de alimentos', 'Organiza donaciones de comida');
-        const persona = new PersonaColaboradora({ nombre: 'Identidad privada', apellido: 'Reservada', habilidades: [habilidades.get('react')], mediosDeContacto: [{ tipo: 'EMAIL', valor: 'privado@example.org' }] });
+        const crearPersona = () => new PersonaColaboradora({ nombre: 'Identidad privada', apellido: 'Reservada', habilidades: [habilidades.get('react')], mediosDeContacto: [{ tipo: 'EMAIL', valor: 'privado@example.org' }] });
+        const persona = crearPersona();
         const rol = propio.perfiles[0];
-        rol.postular(persona).aceptar();
-        rol.postular(persona, { esAnonima: true }).aceptar();
-        rol.postular(persona);
         rol.postular(persona).rechazar();
+        rol.postular(persona).aceptar();
+        rol.postular(crearPersona(), { esAnonima: true }).aceptar();
+        rol.postular(crearPersona());
         const participaciones = [...rol.postulaciones];
         await Promise.all([propio, ajeno].map(p => proyectos.save(p)));
         cargarEnProyectos = jest.fn(async encontrados => {

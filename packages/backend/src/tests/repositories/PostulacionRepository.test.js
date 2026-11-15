@@ -253,10 +253,12 @@ describe('PostulacionRepository', () => {
 
     test('consulta aceptadas por persona/proyecto y actualiza todos sus perfiles sin reescribir fechas previas', async () => {
         const otroPerfil = new Perfil({ ...perfil, id: 'perfil-2', limiteColaboraciones: null });
+        const tercerPerfil = new Perfil({ ...perfil, id: 'perfil-3', limiteColaboraciones: null });
         proyecto.agregarPerfil(otroPerfil);
+        proyecto.agregarPerfil(tercerPerfil);
         const primera = perfil.postular(persona).aceptar();
         const segunda = otroPerfil.postular(persona, { esAnonima: true }).aceptar();
-        const pendiente = otroPerfil.postular(persona);
+        const pendiente = tercerPerfil.postular(persona);
         const ajena = otroPerfil.postular(otraPersona).aceptar();
         const repo = crearRepositorio();
         for (const p of [primera, segunda, pendiente, ajena]) await repo.save(p);

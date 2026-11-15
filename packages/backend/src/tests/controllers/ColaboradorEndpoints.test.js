@@ -54,7 +54,10 @@ describe('Edición de habilidades del perfil propio', () => {
         const postulacionService = new PostulacionService({
             save: async p => { postulaciones.push(p); return p; },
             findByPersonaId: async id => postulaciones.filter(p => p.personaColaboradora.id === id),
-        }, { findById: async id => id === proyecto.id ? proyecto : null }, null, colaboradorService);
+            cargarEnProyectos: async proyectos => {
+                for (const p of proyectos) for (const rol of p.perfiles) rol.postulaciones = postulaciones.filter(x => x.perfil.id === rol.id);
+            },
+        },{ findById: async id => id === proyecto.id ? proyecto : null }, null, colaboradorService);
         const app = express();
         app.use(express.json());
         app.use(cookieParser());

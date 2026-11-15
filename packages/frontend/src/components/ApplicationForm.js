@@ -5,7 +5,7 @@ import { postulacionesService } from "../services/postulaciones";
 import { useAction } from "../hooks/useResource";
 import { Feedback, Field, Notice } from "./UI";
 
-function ApplicationFields({ personaId, projectId, profile, onSent, onCancel }) {
+function ApplicationFields({ personaId, projectId, profile, onSent, onRejected, onCancel }) {
   const [anonymous, setAnonymous] = useState(false);
   const action = useAction();
   const active = useRef(false);
@@ -19,7 +19,10 @@ function ApplicationFields({ personaId, projectId, profile, onSent, onCancel }) 
     const result = await action.run(() => postulacionesService.crear(personaId, {
       proyectoId: projectId, perfilId: profile.id, esAnonima: anonymous,
     }));
-    if (result?.ok && active.current) onSent();
+    if (!active.current || !result) return;
+    if (result.ok) onSent();
+    // Si fue rechazada (por ejemplo, porque ya existía una), quien la contiene puede actualizar su estado.
+    else onRejected?.();
   }
 
   return (
@@ -48,10 +51,11 @@ ApplicationFields.propTypes = {
   projectId: PropTypes.string.isRequired,
   profile: PropTypes.object.isRequired,
   onSent: PropTypes.func.isRequired,
+  onRejected: PropTypes.func,
   onCancel: PropTypes.func.isRequired,
 };
 
-export default function ApplicationForm({ personaId, projectId, profile }) {
+export default function ApplicationForm({ personaId, projectId, profile, onRejected }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const trigger = useRef(null);
@@ -66,7 +70,7 @@ export default function ApplicationForm({ personaId, projectId, profile }) {
   return (
     <>
       {!open && <button ref={trigger} className="button" onClick={() => setOpen(true)}>Postularme</button>}
-      {open && <ApplicationFields personaId={personaId} projectId={projectId} profile={profile} onSent={() => setSent(true)} onCancel={() => {
+      {open && <ApplicationFields personaId={personaId} projectId={projectId} profile={profile} onSent={() => setSent(true)} onRejected={onRejected} onCancel={() => {
         setOpen(false);
         // El disparador vuelve a montarse al cancelar el formulario.
         requestAnimationFrame(() => trigger.current?.focus());
@@ -79,4 +83,5 @@ ApplicationForm.propTypes = {
   personaId: PropTypes.string.isRequired,
   projectId: PropTypes.string.isRequired,
   profile: PropTypes.object.isRequired,
+  onRejected: PropTypes.func,
 };
