@@ -218,34 +218,43 @@ export default function ProjectProfiles({
                 isSearchOpen(project) && profile.busquedaAbierta !== false
               }
             >
-              {editable && (
+              {canManage && (
                 <div className="actions">
-                  <button
+                  <Link
                     className="button secondary"
-                    disabled={busy}
-                    onClick={() => setEditing(profile.id)}
-                    aria-label={`Editar perfil ${profile.nombre}`}
+                    to={`/comunidad?proyecto=${encodeURIComponent(project.id)}&perfil=${encodeURIComponent(profile.id)}`}
+                    aria-label={`Buscar colaboradoras para ${profile.nombre}`}
                   >
-                    Editar
-                  </button>
-                  <button
-                    className="text-button"
-                    disabled={busy}
-                    onClick={() => toggle(profile)}
-                    aria-label={`${profile.busquedaAbierta === false ? "Abrir" : "Cerrar"} búsqueda de ${profile.nombre}`}
-                  >
-                    {profile.busquedaAbierta === false
-                      ? "Abrir búsqueda"
-                      : "Cerrar búsqueda"}
-                  </button>
-                  <button
-                    className="text-button danger"
-                    disabled={busy}
-                    onClick={() => remove(profile)}
-                    aria-label={`Eliminar perfil ${profile.nombre}`}
-                  >
-                    Eliminar
-                  </button>
+                    Buscar colaboradoras
+                  </Link>
+                  {editable && <>
+                    <button
+                      className="button secondary"
+                      disabled={busy}
+                      onClick={() => setEditing(profile.id)}
+                      aria-label={`Editar perfil ${profile.nombre}`}
+                    >
+                      Editar
+                    </button>
+                    <button
+                      className="text-button"
+                      disabled={busy}
+                      onClick={() => toggle(profile)}
+                      aria-label={`${profile.busquedaAbierta === false ? "Abrir" : "Cerrar"} búsqueda de ${profile.nombre}`}
+                    >
+                      {profile.busquedaAbierta === false
+                        ? "Abrir búsqueda"
+                        : "Cerrar búsqueda"}
+                    </button>
+                    <button
+                      className="text-button danger"
+                      disabled={busy}
+                      onClick={() => remove(profile)}
+                      aria-label={`Eliminar perfil ${profile.nombre}`}
+                    >
+                      Eliminar
+                    </button>
+                  </>}
                 </div>
               )}
               {actor?.tipo === "colaboradora" &&

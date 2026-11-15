@@ -1,6 +1,6 @@
 import React from "react";
 import axios from "axios";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { useActor } from "../hooks/useActor";
@@ -26,7 +26,7 @@ const project = {
   titulo: "Proyecto propio",
   estado: "PUBLICADO",
   busquedaAbierta: true,
-  perfiles: [{ id: "perfil-react", nombre: "Desarrollo React" }],
+  perfiles: [{ id: "perfil-react", nombre: "Desarrollo React", habilidadesRequeridas: ["react", "javascript"], busquedaAbierta: true }],
 };
 const person = {
   id: "persona-react",
@@ -37,6 +37,14 @@ const person = {
   pronombres: ["ella"],
   habilidades: [{ codigo: "react", titulo: "React" }],
   aceptaMensajeriaInterna: true,
+};
+const compatiblePerson = {
+  ...person,
+  coincidencia: {
+    nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1,
+    habilidadesCoincidentes: [{ codigo: "react", titulo: "React" }], habilidadesFaltantes: [],
+    habilidadesOpcionalesCoincidentes: [], cantidadOpcionalesCoincidentes: 0,
+  },
 };
 const otherPerson = {
   ...person,
@@ -93,9 +101,23 @@ const defaultRequest = ({ url }) => {
     return Promise.resolve(response([project]));
   if (url === "colectivos/colectivo-propio/postulaciones")
     return Promise.resolve(response([]));
-  if (url === compatiblePath) return Promise.resolve(response([person]));
+  if (url === compatiblePath) return Promise.resolve(response([compatiblePerson]));
   throw new Error(`Petición inesperada: ${url}`);
 };
+let showModalDescriptor, closeDescriptor;
+beforeAll(() => {
+  showModalDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  closeDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value() { this.setAttribute("open", ""); } });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value() { this.removeAttribute("open"); } });
+});
+afterAll(() => {
+  if (showModalDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "showModal", showModalDescriptor);
+  else delete HTMLDialogElement.prototype.showModal;
+  if (closeDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "close", closeDescriptor);
+  else delete HTMLDialogElement.prototype.close;
+});
+
 beforeEach(() => {
   actor();
   axios.request.mockReset().mockImplementation(defaultRequest);
@@ -170,7 +192,7 @@ test("buscar o filtrar compatibles es local y no vuelve a consultar el perfil", 
   jest.useFakeTimers();
   actor({ id: "colectivo-propio", tipo: "colectivo" });
   axios.request.mockImplementation(config => config.url === compatiblePath
-    ? Promise.resolve(response([person, { ...otherPerson, habilidades: [...person.habilidades, ...otherPerson.habilidades] }]))
+    ? Promise.resolve(response([compatiblePerson, { ...otherPerson, coincidencia: compatiblePerson.coincidencia, habilidades: [...person.habilidades, ...otherPerson.habilidades] }]))
     : defaultRequest(config));
   showPage(`/comunidad?proyecto=${project.id}&perfil=perfil-react`);
   await screen.findByText("2 personas compatibles con el perfil");
@@ -274,8 +296,8 @@ test("el colectivo carga proyectos propios y delega la compatibilidad al backend
   );
   expect(mockSend).not.toHaveBeenCalled();
   expect(
-    screen.queryByRole("button", { name: "Invitar a colaborar" }),
-  ).toBeNull();
+    screen.getByRole("button", { name: "Enviar mensaje" }),
+  ).toBeEnabled();
   userEvent.selectOptions(screen.getByLabelText("Proyecto"), "");
   expect(
     await screen.findByText("2 personas en la comunidad"),
@@ -298,16 +320,213 @@ test.each([
   expect(urls()).not.toContain(compatiblePath);
 });
 
-test("acepta un enlace directo válido después de verificar los proyectos del colectivo", async () => {
+test.each(["TOTAL", "PARCIAL"])("acepta un enlace directo y personas con evaluación %s sin cambiar el directorio", async nivel => {
   actor({ id: "colectivo-propio", tipo: "colectivo" });
+  const react = { codigo: "react", titulo: "React" };
+  const js = { codigo: "javascript", titulo: "JavaScript" };
+  axios.request.mockImplementation(config => config.url === compatiblePath ? Promise.resolve(response([{
+    ...person,
+    coincidencia: {
+      nivel, cantidadRequeridas: 2, cantidadCoincidentes: nivel === "TOTAL" ? 2 : 1,
+      habilidadesCoincidentes: nivel === "TOTAL" ? [react, js] : [react],
+      habilidadesFaltantes: nivel === "TOTAL" ? [] : [js],
+      habilidadesOpcionalesCoincidentes: [], cantidadOpcionalesCoincidentes: 0,
+    },
+  }])) : defaultRequest(config));
   showPage(`/comunidad?proyecto=${project.id}&perfil=perfil-react`);
   expect(
     await screen.findByText("1 personas compatibles con el perfil"),
   ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Persona React" })).toBeInTheDocument();
   expect(urls()).toEqual([
     "colectivos/colectivo-propio/proyectos",
     compatiblePath,
   ]);
+});
+
+test("envía a una persona parcial desde un único modal y conserva el listado al cerrar", async () => {
+  actor({ id: "colectivo-propio", tipo: "colectivo" });
+  const partial = { ...compatiblePerson, coincidencia: {
+    ...compatiblePerson.coincidencia, nivel: "PARCIAL", cantidadRequeridas: 2,
+    habilidadesFaltantes: [{ codigo: "javascript", titulo: "JavaScript" }],
+  } };
+  let finish;
+  axios.request.mockImplementation(config => {
+    if (config.url === compatiblePath) return Promise.resolve(response([partial]));
+    if (config.method === "POST") return new Promise(resolve => { finish = () => resolve(response({
+      ...config.data, id: "mensaje-confirmado", colectivoId: "colectivo-propio", fecha: "2026-11-15T12:00:00Z",
+    }, 201)); });
+    return defaultRequest(config);
+  });
+  showPage(`/comunidad?proyecto=${project.id}&perfil=perfil-react`);
+  expect(await screen.findByText("Coincidencia PARCIAL")).toBeInTheDocument();
+  expect(screen.getByText("Cubre 1 de 2 habilidades requeridas.")).toBeInTheDocument();
+  expect(screen.getByText("Requeridas que faltan")).toBeInTheDocument();
+  const trigger = screen.getByRole("button", { name: "Enviar mensaje" });
+  trigger.focus();
+  userEvent.click(trigger);
+  const dialog = screen.getByRole("dialog", { name: "Enviar mensaje a Persona React" });
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  await waitFor(() => expect(within(dialog).getByLabelText("Perfil")).toHaveValue("perfil-react"));
+  expect(within(dialog).getByLabelText("Proyecto")).toHaveValue(project.id);
+  userEvent.type(within(dialog).getByLabelText("Mensaje de la invitación"), "Nos gustaría contar con vos");
+  userEvent.click(within(dialog).getByRole("button", { name: "Enviar invitación" }));
+  fireEvent(dialog, new Event("cancel", { bubbles: true, cancelable: true }));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeDisabled();
+  await act(async () => finish());
+  expect(await within(dialog).findByText("Invitación enviada en la mensajería interna.")).toBeInTheDocument();
+  userEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(screen.getByText("Coincidencia PARCIAL")).toBeInTheDocument();
+  const posts = axios.request.mock.calls.filter(([config]) => config.method === "POST");
+  expect(posts).toHaveLength(1);
+  expect(posts[0][0]).toMatchObject({ url: "colectivos/colectivo-propio/notificaciones", data: {
+    personaId: person.id, proyectoId: project.id, perfilId: "perfil-react", contenido: "Nos gustaría contar con vos",
+  } });
+});
+
+test("Escape cierra sin enviar y cambiar de perfil descarta el formulario anterior", async () => {
+  actor({ id: "colectivo-propio", tipo: "colectivo" });
+  showPage(`/comunidad?proyecto=${project.id}&perfil=perfil-react`);
+  userEvent.click(await screen.findByRole("button", { name: "Enviar mensaje" }));
+  fireEvent(screen.getByRole("dialog"), new Event("cancel", { bubbles: true, cancelable: true }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  userEvent.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+  userEvent.selectOptions(screen.getByLabelText("Perfil necesario"), "");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(axios.request.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
+});
+
+function prepararEnvioMultiple() {
+  actor({ id: "colectivo-propio", tipo: "colectivo" });
+  const js = { codigo: "javascript", titulo: "JavaScript" };
+  const css = { codigo: "css", titulo: "CSS" };
+  const total = { ...compatiblePerson.coincidencia, cantidadRequeridas: 2, cantidadCoincidentes: 2,
+    habilidadesCoincidentes: [person.habilidades[0], js] };
+  const people = [
+    { ...person, id: "yacare", nombreFantasia: "Yacaré", habilidades: [...person.habilidades, js, css], coincidencia: { ...total, cantidadOpcionalesCoincidentes: 1, habilidadesOpcionalesCoincidentes: [css] } },
+    { ...person, id: "calden", nombreFantasia: "Calden", habilidades: [...person.habilidades, js], coincidencia: total },
+    { ...person, id: "tero", nombreFantasia: "Tero", aceptaMensajeriaInterna: false, coincidencia: {
+      ...total, nivel: "PARCIAL", cantidadCoincidentes: 1, habilidadesCoincidentes: person.habilidades, habilidadesFaltantes: [js],
+    } },
+  ];
+  const responder = config => response({ ...config.data, id: `mensaje-${config.data.personaId}`, colectivoId: "colectivo-propio", fecha: "2026-11-15T12:00:00Z" }, 201);
+  const send = jest.fn(async config => responder(config));
+  axios.request.mockImplementation(config => {
+    if (config.url === compatiblePath) return Promise.resolve(response(people));
+    if (config.url === "colectivos/colectivo-propio/notificaciones" && config.method === "POST") return send(config);
+    return defaultRequest(config);
+  });
+  return { send, responder };
+}
+
+test("selecciona Yacaré y Calden, conserva selección con filtros y envía uno a uno sin incluir Tero", async () => {
+  const { send, responder } = prepararEnvioMultiple();
+  let finish;
+  send.mockImplementationOnce(config => new Promise(resolve => { finish = () => resolve(responder(config)); }));
+  showPage(`/comunidad?proyecto=${project.id}&perfil=perfil-react`);
+  await screen.findByText("3 personas compatibles con el perfil");
+  expect(screen.getAllByRole("article").map(card => within(card).getByRole("heading", { level: 2 }).textContent)).toEqual(["Yacaré", "Calden", "Tero"]);
+  expect(screen.queryByText("Zorzal")).not.toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Seleccionar a Tero" })).toBeDisabled();
+  userEvent.click(screen.getByRole("checkbox", { name: "Seleccionar a Yacaré" }));
+  userEvent.click(screen.getByRole("checkbox", { name: "Seleccionar a Calden" }));
+  userEvent.type(screen.getByRole("searchbox"), "Yacaré");
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.getByText("2 colaboradoras seleccionadas")).toBeVisible();
+  expect(screen.getByText(/ocultas por los filtros/)).toBeVisible();
+  userEvent.click(screen.getByRole("button", { name: "Enviar a las seleccionadas" }));
+  const dialog = screen.getByRole("dialog", { name: "Enviar mensaje a 2 colaboradoras" });
+  await waitFor(() => expect(within(dialog).getByLabelText("Perfil")).toHaveValue("perfil-react"));
+  userEvent.type(within(dialog).getByLabelText("Mensaje de la invitación"), "Invitación para ambas");
+  const submit = within(dialog).getByRole("button", { name: "Enviar a 2 colaboradoras" });
+  userEvent.click(submit);
+  userEvent.click(submit);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(within(dialog).getByText("Procesando 1 de 2…")).toBeVisible();
+  fireEvent(dialog, new Event("cancel", { bubbles: true, cancelable: true }));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  await act(async () => finish());
+  expect(await within(dialog).findByText("El mensaje fue enviado a 2 colaboradoras.")).toBeVisible();
+  expect(send.mock.calls.map(([config]) => config.data)).toEqual([
+    { personaId: "yacare", proyectoId: project.id, perfilId: "perfil-react", contenido: "Invitación para ambas" },
+    { personaId: "calden", proyectoId: project.id, perfilId: "perfil-react", contenido: "Invitación para ambas" },
+  ]);
+  userEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+  expect(screen.getByText("0 colaboradoras seleccionadas")).toBeVisible();
+  expect(screen.getByRole("searchbox")).toHaveValue("Yacaré");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Ver resultado del envío" })).toHaveFocus());
+  userEvent.click(screen.getByRole("button", { name: "Ver resultado del envío" }));
+  expect(screen.getByText("El mensaje fue enviado a 2 colaboradoras.")).toBeVisible();
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+test.each(["rechazo", "sin confirmar"])("conserva texto y resultados sin repetir confirmadas ante %s", async caso => {
+  const { send, responder } = prepararEnvioMultiple();
+  send.mockImplementation(async config => {
+    if (config.data.personaId === "yacare") return responder(config);
+    if (caso === "rechazo") return response({ message: "La persona ya no acepta mensajes." }, 409);
+    throw new Error("Sin conexión");
+  });
+  showPage(`/comunidad?proyecto=${project.id}&perfil=perfil-react`);
+  userEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar a Yacaré" }));
+  userEvent.click(screen.getByRole("checkbox", { name: "Seleccionar a Calden" }));
+  userEvent.click(screen.getByRole("button", { name: "Enviar a las seleccionadas" }));
+  let dialog = screen.getByRole("dialog");
+  await waitFor(() => expect(within(dialog).getByLabelText("Perfil")).toHaveValue("perfil-react"));
+  userEvent.type(within(dialog).getByLabelText("Mensaje de la invitación"), "Texto que no debe perderse");
+  userEvent.click(within(dialog).getByRole("button", { name: "Enviar a 2 colaboradoras" }));
+  expect(await within(dialog).findByText("Se confirmaron 1 de 2 invitaciones.")).toBeVisible();
+  expect(within(dialog).getByText("Calden").closest("li")).toHaveTextContent(caso === "rechazo" ? "Rechazada" : "Sin confirmar");
+  expect(within(dialog).getByText("Texto que no debe perderse")).toBeVisible();
+  userEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+  expect(screen.getByRole("checkbox", { name: "Seleccionar a Yacaré" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Seleccionar a Calden" })).toBeChecked();
+  userEvent.click(screen.getByRole("button", { name: "Ver resultado del envío" }));
+  dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByText("Texto que no debe perderse")).toBeVisible();
+  expect(send).toHaveBeenCalledTimes(2);
+  userEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+  userEvent.click(screen.getByRole("button", { name: "Enviar a las seleccionadas" }));
+  dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByLabelText("Mensaje de la invitación")).toHaveValue("Texto que no debe perderse");
+  if (caso === "sin confirmar") expect(within(dialog).getByText(/Ya hubo un envío sin confirmar/)).toBeVisible();
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+test("un envío individual quita a esa persona de la selección para no repetirla en el envío conjunto", async () => {
+  const { send } = prepararEnvioMultiple();
+  showPage(`/comunidad?proyecto=${project.id}&perfil=perfil-react`);
+  userEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar a Yacaré" }));
+  userEvent.click(screen.getByRole("checkbox", { name: "Seleccionar a Calden" }));
+  userEvent.click(within(screen.getAllByRole("article")[0]).getByRole("button", { name: "Enviar mensaje" }));
+  let dialog = screen.getByRole("dialog");
+  await waitFor(() => expect(within(dialog).getByLabelText("Perfil")).toHaveValue("perfil-react"));
+  userEvent.type(within(dialog).getByLabelText("Mensaje de la invitación"), "Primero a Yacaré");
+  userEvent.click(within(dialog).getByRole("button", { name: "Enviar invitación" }));
+  await within(dialog).findByText("Invitación enviada en la mensajería interna.");
+  userEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+  expect(screen.getByRole("checkbox", { name: "Seleccionar a Yacaré" })).not.toBeChecked();
+  userEvent.click(screen.getByRole("button", { name: "Enviar a las seleccionadas" }));
+  dialog = screen.getByRole("dialog");
+  await waitFor(() => expect(within(dialog).getByLabelText("Perfil")).toHaveValue("perfil-react"));
+  userEvent.type(within(dialog).getByLabelText("Mensaje de la invitación"), "Ahora a Calden");
+  userEvent.click(within(dialog).getByRole("button", { name: "Enviar a 1 colaboradora" }));
+  await within(dialog).findByText("El mensaje fue enviado a 1 colaboradora.");
+  expect(send.mock.calls.map(([config]) => config.data.personaId)).toEqual(["yacare", "calden"]);
+});
+
+test("cambiar el perfil limpia la selección de destinatarias", async () => {
+  prepararEnvioMultiple();
+  showPage(`/comunidad?proyecto=${project.id}&perfil=perfil-react`);
+  userEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar a Yacaré" }));
+  userEvent.selectOptions(screen.getByLabelText("Perfil necesario"), "");
+  await screen.findByText("2 personas en la comunidad");
+  userEvent.selectOptions(screen.getByLabelText("Perfil necesario"), "perfil-react");
+  expect(await screen.findByRole("checkbox", { name: "Seleccionar a Yacaré" })).not.toBeChecked();
+  expect(screen.getByText("0 colaboradoras seleccionadas")).toBeVisible();
 });
 
 test("sin proyectos propios conserva la comunidad general", async () => {
@@ -447,7 +666,7 @@ test("propaga la cancelación al desmontar", async () => {
 test("codifica los IDs de las lecturas individuales y compatibles", async () => {
   axios.request
     .mockResolvedValueOnce(response({ ...person, id: "persona/a ?" }))
-    .mockResolvedValueOnce(response([person]));
+    .mockResolvedValueOnce(response([compatiblePerson]));
   await colaboradoresService.obtener(
     "persona/a ?",
     new AbortController().signal,

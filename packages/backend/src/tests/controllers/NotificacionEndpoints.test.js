@@ -20,6 +20,7 @@ import { TipoColectivo } from '../../domain/TipoColectivo.js';
 import { PersonaColaboradora } from '../../domain/PersonaColaboradora.js';
 import { Proyecto } from '../../domain/Proyecto.js';
 import { Perfil } from '../../domain/Perfil.js';
+import { Habilidad } from "../../domain/Habilidad.js";
 import { MedioDeContacto } from '../../domain/MedioDeContacto.js';
 import { notificacionResponseSchema } from '../../schemas/NotificacionSchema.js';
 import { generarSwagger } from '../../config/swagger.js';
@@ -28,7 +29,7 @@ import '../../docs/NotificacionDocs.js';
 const copiar = value => deserialize(serialize(value));
 
 describe('Invitaciones y bandejas de notificaciones', () => {
-    let server, colectivo, otroColectivo, persona, proyecto, perfil, documentos, model, externo;
+    let server, colectivo, otroColectivo, persona, proyecto, perfil, documentos, model, externo, personas, adaptadores;
     const ruta = (id = colectivo.id) => `/api/colectivos/${id}/notificaciones`;
     const body = () => ({ personaId: persona.id, proyectoId: proyecto.id, perfilId: perfil.id, contenido: '  Te invitamos a colaborar.  ' });
     const consultar = (method, path, datos, cookie = cookieDelDuenioDeRuta(path)) => new Promise((resolve, reject) => {
@@ -77,10 +78,12 @@ describe('Invitaciones y bandejas de notificaciones', () => {
         };
         const colectivos = new Map([colectivo, otroColectivo].map(item => [item.id, item]));
         const colectivoService = new ColectivoService({ findById: async id => colectivos.get(id) ?? null });
-        const colaboradorService = new ColaboradorService({ findById: async id => id === persona.id ? persona : null });
+        personas = new Map([[persona.id, persona]]);
+        const colaboradorService = new ColaboradorService({ findById: async id => personas.get(id) ?? null });
         const proyectoService = new ProyectoService({ findById: async id => id === proyecto.id ? proyecto : null });
         externo = { enviar: jest.fn(async () => true) };
-        const replicacion = new ReplicacionNotificacionService(new Map([['EMAIL', externo]]));
+        adaptadores = new Map([['EMAIL', externo]]);
+        const replicacion = new ReplicacionNotificacionService(adaptadores);
         const service = new NotificacionService(new NotificacionRepository(model), colectivoService, colaboradorService, proyectoService, replicacion);
         const app = express();
         app.use(express.json());
@@ -130,12 +133,81 @@ describe('Invitaciones y bandejas de notificaciones', () => {
         expect(externo.enviar).not.toHaveBeenCalled();
     });
 
+    test('invita a una persona con coincidencia parcial y replica su mensaje sin crear una postulación', async () => {
+        perfil.habilidadesRequeridas.push({ codigo: 'javascript' });
+        persona.agregarMedioDeContacto(new MedioDeContacto({ tipo: 'EMAIL', valor: 'prueba@example.org' }));
+        const creada = await consultar('POST', ruta(), body());
+        expect(creada.status).toBe(201);
+        expect(documentos.size).toBe(1);
+        expect(externo.enviar).toHaveBeenCalledTimes(1);
+        expect((await consultar('GET', `/api/colaboradores/${persona.id}/notificaciones`)).body).toEqual([creada.body]);
+        expect(perfil.postulaciones).toEqual([]);
+    });
+
+    test('una coincidencia parcial no habilita enviar a quien no acepta mensajes', async () => {
+        perfil.habilidadesRequeridas.push({ codigo: 'javascript' });
+        persona.aceptaMensajeriaInterna = false;
+        const resultado = await consultar('POST', ruta(), body());
+        expect(resultado.status).toBe(409);
+        expect(resultado.body.message).toMatch(/no acepta mensajería/);
+        expect(model.updateOne).not.toHaveBeenCalled();
+        expect(externo.enviar).not.toHaveBeenCalled();
+    });
+
+    test('tener únicamente habilidades opcionales no permite recibir la invitación', async () => {
+        perfil.habilidadesOpcionales = [...persona.habilidades];
+        persona.habilidades = [];
+        persona.habilidades.push({ codigo: 'css' });
+        perfil.habilidadesOpcionales.push({ codigo: 'css' });
+        const resultado = await consultar('POST', ruta(), body());
+        expect(resultado.status).toBe(409);
+        expect(resultado.body.message).toMatch(/al menos una habilidad requerida/);
+        expect(model.updateOne).not.toHaveBeenCalled();
+    });
+
     test.each(['incompatible', 'mensajería revocada', 'proyecto ajeno'])('rechaza %s sin guardar', async caso => {
         if (caso === 'incompatible') persona.habilidades = [];
         if (caso === 'mensajería revocada') persona.aceptaMensajeriaInterna = false;
         const resultado = await consultar('POST', caso === 'proyecto ajeno' ? ruta(otroColectivo.id) : ruta(), body());
         expect(resultado.status).toBe(409);
         expect(model.updateOne).not.toHaveBeenCalled();
+    });
+
+    test('dos peticiones individuales crean dos internos, replican solo los medios registrados y rechazan a Tero', async () => {
+        const react = persona.habilidades[0];
+        const js = new Habilidad({ codigo: 'javascript', titulo: 'JavaScript', descripcion: 'Lenguaje' });
+        const css = new Habilidad({ codigo: 'css', titulo: 'CSS', descripcion: 'Estilos' });
+        perfil.habilidadesRequeridas = [react, js];
+        perfil.habilidadesOpcionales = [css];
+        persona.nombreFantasia = 'Yacaré';
+        persona.habilidades = [react, js, css];
+        persona.agregarMedioDeContacto(new MedioDeContacto({ tipo: 'EMAIL', valor: 'yacare@example.org' }));
+        persona.agregarMedioDeContacto(new MedioDeContacto({ tipo: 'WHATSAPP', valor: '+5491112345678' }));
+        const whatsapp = { enviar: jest.fn(async () => true) };
+        adaptadores.set('WHATSAPP', whatsapp);
+        const calden = new PersonaColaboradora({ nombreFantasia: 'Calden', habilidades: [react, js], aceptaMensajeriaInterna: true });
+        const tero = new PersonaColaboradora({ nombreFantasia: 'Tero', habilidades: [react], aceptaMensajeriaInterna: false });
+        personas.set(calden.id, calden);
+        personas.set(tero.id, tero);
+        const primera = await consultar('POST', ruta(), body());
+        const segunda = await consultar('POST', ruta(), { ...body(), personaId: calden.id });
+        expect([primera.status, segunda.status]).toEqual([201, 201]);
+        expect(documentos.size).toBe(2);
+        expect(externo.enviar).toHaveBeenCalledTimes(1);
+        expect(whatsapp.enviar).toHaveBeenCalledTimes(1);
+        expect(externo.enviar.mock.calls[0][0].destino).toBe('yacare@example.org');
+        expect(whatsapp.enviar.mock.calls[0][0].destino).toBe('+5491112345678');
+        expect(documentos.get(primera.body.id).mediosExternosUtilizados.map(m => m.tipo)).toEqual(['EMAIL', 'WHATSAPP']);
+        expect(documentos.get(segunda.body.id).mediosExternosUtilizados).toEqual([]);
+        expect((await consultar('GET', `/api/colaboradores/${persona.id}/notificaciones`)).body).toEqual([primera.body]);
+        expect((await consultar('GET', `/api/colaboradores/${calden.id}/notificaciones`)).body).toEqual([segunda.body]);
+        const rechazo = await consultar('POST', ruta(), { ...body(), personaId: tero.id });
+        expect(rechazo.status).toBe(409);
+        expect(rechazo.body.message).toMatch(/no acepta mensajería/);
+        expect(documentos.size).toBe(2);
+        expect((await consultar('GET', `/api/colaboradores/${tero.id}/notificaciones`)).body).toEqual([]);
+        expect(externo.enviar).toHaveBeenCalledTimes(1);
+        expect(whatsapp.enviar).toHaveBeenCalledTimes(1);
     });
 
     test.each(['colectivo', 'persona', 'proyecto', 'perfil'])('responde 404 para %s inexistente', async caso => {

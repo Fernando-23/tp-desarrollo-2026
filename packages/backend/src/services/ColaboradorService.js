@@ -60,6 +60,10 @@ export class ColaboradorService {
         return await this.colaboradorRepository.save(colaborador);
     }
 
+    async buscarConAlgunaHabilidad(codigos) {
+        return await this.colaboradorRepository.findConAlgunaHabilidad(codigos);
+    }
+
     async buscarConTodasLasHabilidades(codigos) {
         return await this.colaboradorRepository.findConTodasLasHabilidades(codigos);
     }

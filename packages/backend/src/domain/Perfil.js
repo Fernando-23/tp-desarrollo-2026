@@ -132,6 +132,22 @@ export class Perfil {
     };
   }
 
+  evaluarCompatibilidad(personaColaboradora) {
+    const coincidencia = this.calcularCoincidencia(personaColaboradora);
+    if (!coincidencia) return null;
+
+    const propias = new Set(personaColaboradora.habilidades.map(h => h.codigo));
+    const coincidentes = habilidades => [...new Map(habilidades.map(h => [h.codigo, h])).values()]
+      .filter(h => propias.has(h.codigo));
+    const habilidadesOpcionalesCoincidentes = coincidentes(this.habilidadesOpcionales);
+    return {
+      ...coincidencia,
+      habilidadesCoincidentes: coincidentes(this.habilidadesRequeridas),
+      habilidadesOpcionalesCoincidentes,
+      cantidadOpcionalesCoincidentes: habilidadesOpcionalesCoincidentes.length,
+    };
+  }
+
   actualizar(datos) {
     const nuevos = {
       busquedaAbierta: datos.busquedaAbierta === undefined ? this.busquedaAbierta : datos.busquedaAbierta,

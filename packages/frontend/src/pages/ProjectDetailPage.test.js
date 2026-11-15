@@ -20,6 +20,7 @@ import ProjectsPage from "./ProjectsPage";
 import ProjectDetailPage from "./ProjectDetailPage";
 import ApplicationsPage from "./ApplicationsPage";
 import PersonDetailPage from "./PersonDetailPage";
+import CommunityPage from "./CommunityPage";
 import { habilidadesService } from "../services/habilidades";
 import { PROYECTOS_POR_PAGINA } from "./ProjectsPage";
 
@@ -96,6 +97,7 @@ const showPage = (entry = "/proyectos/proyecto-real") =>
         <Route path="/proyectos/:id" element={<ProjectDetailPage />} />
         <Route path="/proyectos/:id/avance" element={<ProjectDetailPage />} />
         <Route path="/postulaciones" element={<ApplicationsPage />} />
+        <Route path="/comunidad" element={<CommunityPage />} />
         <Route path="/comunidad/:id" element={<PersonDetailPage />} />
       </Routes>
     </MemoryRouter>,
@@ -164,8 +166,10 @@ test.each([null, "colectivo", "colaboradora"])(
     expect(screen.queryByRole("button", { name: "Publicar en LinkedIn" })).not.toBeInTheDocument();
     if (tipo === "colectivo") {
       expect(screen.getByRole("button", { name: "Compartir proyecto" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Buscar colaboradoras para Desarrollo frontend" })).toHaveAttribute("href", "/comunidad?proyecto=proyecto-real&perfil=perfil-real");
     } else {
       expect(screen.queryByRole("button", { name: "Compartir proyecto" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /Buscar colaboradoras/ })).not.toBeInTheDocument();
     }
     expect(
       screen.queryByRole("link", {
@@ -196,6 +200,55 @@ const seleccionarActor = (tipo = "colectivo", id = "colectivo-real") => {
       tipo === "colectivo" && value.colectivoId === id,
   });
 };
+
+test("cada perfil ofrece su búsqueda en Comunidad con los IDs codificados", async () => {
+  seleccionarActor();
+  const value = project();
+  value.perfiles.push({ ...value.perfiles[0], id: "perfil/datos &", nombre: "Análisis de datos" });
+  axios.request.mockResolvedValue(response(value));
+  showPage();
+  expect(await screen.findByRole("link", { name: "Buscar colaboradoras para Desarrollo frontend" })).toHaveAttribute("href", "/comunidad?proyecto=proyecto-real&perfil=perfil-real");
+  expect(screen.getByRole("link", { name: "Buscar colaboradoras para Análisis de datos" })).toHaveAttribute("href", "/comunidad?proyecto=proyecto-real&perfil=perfil%2Fdatos%20%26");
+});
+
+test("buscar desde el perfil preselecciona proyecto y perfil y consulta compatibles en Comunidad", async () => {
+  seleccionarActor();
+  const value = project();
+  const compatiblePath = "proyectos/proyecto-real/perfiles/perfil-real/colaboradores-compatibles";
+  axios.request.mockImplementation(({ url }) => {
+    if (url === "proyectos/proyecto-real") return Promise.resolve(response(value));
+    if (url === "colectivos/colectivo-real/proyectos") return Promise.resolve(response([value]));
+    if (url === compatiblePath) return Promise.resolve(response([{
+      id: "persona-compatible", nombreFantasia: "Yacaré", presentacion: "Interfaces comunitarias",
+      habilidades: [{ codigo: "react", titulo: "React" }], aceptaMensajeriaInterna: true,
+      coincidencia: { nivel: "TOTAL", cantidadRequeridas: 1, cantidadCoincidentes: 1,
+        habilidadesCoincidentes: [{ codigo: "react", titulo: "React" }], habilidadesFaltantes: [],
+        habilidadesOpcionalesCoincidentes: [], cantidadOpcionalesCoincidentes: 0 },
+    }]));
+    throw new Error(`Petición inesperada: ${url}`);
+  });
+  showPage();
+  userEvent.click(await screen.findByRole("link", { name: "Buscar colaboradoras para Desarrollo frontend" }));
+  expect(await screen.findByText("1 personas compatibles con el perfil")).toBeInTheDocument();
+  expect(screen.getByLabelText("Proyecto")).toHaveValue("proyecto-real");
+  expect(screen.getByLabelText("Perfil necesario")).toHaveValue("perfil-real");
+  expect(screen.getByRole("link", { name: "Yacaré" })).toHaveAttribute("href", "/comunidad/persona-compatible?proyecto=proyecto-real&perfil=perfil-real");
+  expect(axios.request.mock.calls.map(([config]) => config.url)).toEqual([
+    "proyectos/proyecto-real", "colectivos/colectivo-real/proyectos", compatiblePath,
+  ]);
+});
+
+test.each(["proyecto cerrado", "búsqueda del proyecto cerrada", "búsqueda del perfil cerrada", "cupo completo"])("permite buscar colaboradoras con %s", async caso => {
+  seleccionarActor();
+  const value = project();
+  if (caso === "proyecto cerrado") value.estado = "CERRADO";
+  if (caso === "búsqueda del proyecto cerrada") value.busquedaAbierta = false;
+  if (caso === "búsqueda del perfil cerrada") value.perfiles[0].busquedaAbierta = false;
+  if (caso === "cupo completo") value.perfiles[0].cuposDisponibles = 0;
+  axios.request.mockResolvedValue(response(value));
+  showPage();
+  expect(await screen.findByRole("link", { name: "Buscar colaboradoras para Desarrollo frontend" })).toHaveAttribute("href", "/comunidad?proyecto=proyecto-real&perfil=perfil-real");
+});
 
 test("el nombre de perfil público permite navegar a la persona y las anónimas no tienen enlace", async () => {
   seleccionarActor("colaboradora", "persona-real");
@@ -445,6 +498,7 @@ test.each([
   showPage();
   await screen.findByRole("heading", { level: 1, name: "Mapa solidario" });
   expect(screen.queryByRole("button", { name: "Editar proyecto" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Buscar colaboradoras/ })).not.toBeInTheDocument();
 });
 
 test("guarda solo los campos cambiados por HTTP y recarga el detalle conservando el avance", async () => {

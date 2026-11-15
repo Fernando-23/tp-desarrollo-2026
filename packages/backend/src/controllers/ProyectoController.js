@@ -85,7 +85,7 @@ export class ProyectoController {
 
         const potencialesColaboradores = await this.proyectoService.buscarPorPerfilDeProyecto(proyectoId,perfilId);
 
-        res.status(200).json(ColaboradorMapper.toDtoList(potencialesColaboradores));
+        res.status(200).json(ColaboradorMapper.toCompatiblesDtoList(potencialesColaboradores));
     }
 
     buscarPorInput = async (req, res) => {

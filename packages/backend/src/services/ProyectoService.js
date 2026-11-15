@@ -148,7 +148,17 @@ export class ProyectoService {
 
         const codigos = perfil.habilidadesRequeridas.map(h => h.codigo);
         
-        return await this.colaboradorService.buscarConTodasLasHabilidades(codigos);
+        const personas = await this.colaboradorService.buscarConAlgunaHabilidad(codigos);
+        return personas.map(persona => ({ persona, coincidencia: perfil.evaluarCompatibilidad(persona) }))
+            .filter(resultado => resultado.coincidencia !== null)
+            .sort((a, b) => {
+                const porNivel = Number(b.coincidencia.nivel === 'TOTAL') - Number(a.coincidencia.nivel === 'TOTAL');
+                const porOpcionales = b.coincidencia.cantidadOpcionalesCoincidentes - a.coincidencia.cantidadOpcionalesCoincidentes;
+                const nombreA = a.persona.nombreFantasia?.trim() || a.persona.id;
+                const nombreB = b.persona.nombreFantasia?.trim() || b.persona.id;
+                return porNivel || porOpcionales || nombreA.localeCompare(nombreB, 'es', { sensitivity: 'base' })
+                    || a.persona.id.localeCompare(b.persona.id);
+            });
     }
 
     async obtenerProyectoConPostulaciones(id) {
