@@ -285,15 +285,12 @@ test("Mis proyectos consulta el endpoint del colectivo y conserva sus tarjetas y
   ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Mapa solidario" })).toHaveAttribute(
     "href",
-    "/proyectos/propio",
+    "/mis-proyectos/propio",
   );
   expect(
     screen.getByText("2 perfiles · 2 participaciones"),
   ).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Crear proyecto/ })).toHaveAttribute(
-    "href",
-    "/proyectos/nuevo",
-  );
+  expect(screen.getByRole("link", { name: /Crear proyecto/ })).toHaveAttribute("href", "/mis-proyectos/nuevo");
   expect(axios.request).toHaveBeenCalledTimes(1);
   expect(axios.request).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -394,12 +391,8 @@ test("Mis proyectos muestra el vacío real conservando los enlaces de creación"
   expect(
     await screen.findByText("0 proyectos de tu colectivo"),
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole("link", { name: "Crear mi primer proyecto" }),
-  ).toHaveAttribute("href", "/proyectos/nuevo");
-  expect(
-    screen.getByRole("link", { name: /\+ Crear proyecto/ }),
-  ).toHaveAttribute("href", "/proyectos/nuevo");
+  expect(screen.getByRole("link", { name: "Crear mi primer proyecto" })).toHaveAttribute("href", "/mis-proyectos/nuevo");
+  expect(screen.getByRole("link", { name: /\+ Crear proyecto/ })).toHaveAttribute("href", "/mis-proyectos/nuevo");
 });
 
 test.each([400, 404, 503])(

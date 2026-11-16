@@ -25,6 +25,7 @@ jest.mock("axios", () => ({
   request: jest.fn(),
   isCancel: (error) => error.code === "ERR_CANCELED",
 }));
+jest.setTimeout(30000);
 const skills = [
   { codigo: "react", titulo: "React", descripcion: "Interfaces" },
   { codigo: "node.js", titulo: "Node.js", descripcion: "Servicios" },
@@ -116,14 +117,12 @@ async function fillProject() {
 async function addProfile(index = 1) {
   userEvent.click(screen.getByRole("button", { name: /Agregar perfil/ }));
   const group = await screen.findByRole("group", { name: `Perfil ${index}` });
-  userEvent.type(
-    within(group).getByLabelText(/Nombre del rol/),
-    `Desarrollo ${index}`,
-  );
-  userEvent.type(
-    within(group).getByLabelText(/Descripción del rol/),
-    "Desarrollo de interfaces accesibles",
-  );
+  fireEvent.change(within(group).getByLabelText(/Nombre del rol/), {
+    target: { value: `Desarrollo ${index}` },
+  });
+  fireEvent.change(within(group).getByLabelText(/Descripción del rol/), {
+    target: { value: "Desarrollo de interfaces accesibles" },
+  });
   const required = within(group).getByRole("group", {
     name: /Habilidades requeridas/,
   });

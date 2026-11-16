@@ -70,7 +70,7 @@ export default function MessagesPage() {
                       {sent ? `Para ${person ? personName(person) : `persona ${message.personaId.slice(0, 8)}`}` : `De ${project?.colectivo || `colectivo ${message.colectivoId.slice(0, 8)}`}`} · {role?.nombre || `Perfil ${message.perfilId.slice(0, 8)}`}
                     </p>
                     <p className="message-content">{message.contenido}</p>
-                    <Link to={`/mis-proyectos/${message.proyectoId}`}>Ver proyecto ↗</Link>
+                    <Link to={sent ? `/mis-proyectos/${message.proyectoId}` : `/proyectos/${message.proyectoId}`}>Ver proyecto ↗</Link>
                   </div>
                 </article>
               );
