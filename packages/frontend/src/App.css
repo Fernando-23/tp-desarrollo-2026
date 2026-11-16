@@ -1668,3 +1668,8 @@ details[open] > summary {
     grid-template-columns: 1fr;
   }
 }
+/* En la barra superior los botones no llevan el margen de .actions de los formularios:
+   así "Cerrar sesión" (o Iniciar sesión / Registrarme) queda a la altura del saludo. */
+.topbar .actions {
+  margin-top: 0;
+}

@@ -130,3 +130,29 @@ fieldset {
     scroll-behavior: auto !important;
   }
 }
+
+/* Flecha de los <select>: propia, separada 16 px del borde para que no quede pegada.
+   Sigue siendo el select nativo (teclado, lector de pantalla y lista del sistema intactos).
+   Gris #524e5c sobre blanco = 8,1:1 (supera el 3:1 que pide WCAG para íconos). */
+select:not([multiple]):not([size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23524e5c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 16px 16px;
+  cursor: pointer;
+}
+select:not([multiple]):not([size]):disabled {
+  cursor: not-allowed;
+}
+/* En alto contraste (Windows) las imágenes de fondo no se muestran: se vuelve a la flecha nativa. */
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]) {
+    -webkit-appearance: auto;
+    appearance: auto;
+    padding-right: 13px;
+    background-image: none;
+  }
+}
