@@ -2,10 +2,12 @@ import React from "react";
 import axios from "axios";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import * as sonner from "sonner";
+import { Toaster } from "sonner";
 import { useActor } from "../hooks/useActor";
 import { proyectosService as proyectosMock } from "../services/api";
-import ProjectsPage, { PROYECTOS_POR_PAGINA } from "./ProjectsPage";
+import ProjectsPage, { PROYECTOS_POR_PAGINA, limpiarFiltrosURL } from "./ProjectsPage";
 import { habilidadesService } from "../services/habilidades";
 
 jest.mock("../hooks/useActor", () => ({ useActor: jest.fn() }));
@@ -828,4 +830,48 @@ test("Mis proyectos no se pagina aunque la URL traiga una página", async () => 
   await screen.findByText("1 proyectos de tu colectivo");
   expect(axios.request.mock.calls.map(([config]) => config.url)).toEqual(["colectivos/colectivo-real/proyectos"]);
   expect(screen.queryByRole("navigation", { name: "Páginas de proyectos" })).toBeNull();
+});
+
+// Filtros inválidos en la URL (por ejemplo, editada a mano): se descartan en lugar de mostrar un error.
+const UbicacionActual = () => <output data-testid="ubicacion">{useLocation().search}</output>;
+const showPageConURL = entry =>
+  render(
+    <MemoryRouter initialEntries={[entry]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <Toaster />
+      <ProjectsPage />
+      <UbicacionActual />
+    </MemoryRouter>,
+  );
+
+test("una URL con filtros válidos no se reescribe ni avisa", async () => {
+  // Sonner guarda los avisos en un store global entre tests: se mira la llamada, no el DOM.
+  const aviso = jest.spyOn(sonner, "toast");
+  showPageConURL("/proyectos?modalidad=GRATUITA&orden=antiguos&abiertos=1&pagina=2");
+  await screen.findByText("1 proyectos para explorar");
+  expect(screen.getByTestId("ubicacion")).toHaveTextContent("?modalidad=GRATUITA&orden=antiguos&abiertos=1&pagina=2");
+  expect(aviso).not.toHaveBeenCalled();
+});
+
+test("descarta filtros inválidos de la URL, consulta sin ellos, limpia la dirección y avisa", async () => {
+  showPageConURL("/proyectos?habilidades=react&modalidad=PAGO&orden=raro&pagina=abc");
+  await screen.findByText("1 proyectos para explorar");
+  expect(axios.request).toHaveBeenCalledTimes(1);
+  expect(axios.request).toHaveBeenLastCalledWith(expect.objectContaining({ url: `proyectos?habilidades=react&orden=recientes&pagina=1&limite=${PROYECTOS_POR_PAGINA}` }));
+  await waitFor(() => expect(screen.getByTestId("ubicacion").textContent).toBe("?habilidades=react"));
+  expect(await screen.findByText("Ignoramos filtros que no son válidos.")).toBeInTheDocument();
+  expect(screen.getByText("Revisá: Modalidad, Ordenar por, Página.")).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Modalidad" })).toHaveValue("");
+  expect(screen.queryByText("Datos inválidos")).toBeNull();
+});
+
+test.each([
+  ["modalidad=PAGO", "", ["Modalidad"]],
+  ["modalidad=GRATUITA&modalidad=GRATUITA", "", ["Modalidad"]],
+  ["orden=raro&q=mapa", "q=mapa", ["Ordenar por"]],
+  ["pagina=2abc", "", ["Página"]],
+  ["abiertos=si&compatibles=2", "", ["Con búsqueda abierta", "Compatibles conmigo"]],
+  ["habilidades=react&habilidades=", "habilidades=react", ["Habilidades"]],
+  ["q=mapa&habilidades=react&modalidad=GRATUITA&orden=recientes&abiertos=1&compatibles=0&pagina=3", "q=mapa&habilidades=react&modalidad=GRATUITA&orden=recientes&abiertos=1&compatibles=0&pagina=3", []],
+])("limpiarFiltrosURL(%p)", (entrada, salida, descartados) => {
+  expect(limpiarFiltrosURL(entrada)).toEqual({ search: salida, descartados });
 });

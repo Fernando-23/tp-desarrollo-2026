@@ -1600,3 +1600,76 @@ details[open] > summary {
   border-color: #9b1c31;
   box-shadow: 0 0 0 1px #9b1c31;
 }
+
+/* Tarjetas de proyecto con la misma altura en cada fila: el contenido no las estira.
+   Título (2 líneas), descripción (3) y etiquetas (1 fila) tienen su espacio reservado,
+   así los perfiles y el pie quedan alineados entre tarjetas vecinas. */
+.project-card {
+  display: flex;
+  flex-direction: column;
+}
+.project-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.project-card h2.clamp-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.25;
+  min-height: 2.5em;
+}
+.project-card-body > .tags {
+  min-height: 25px;
+  max-height: 25px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.project-card-body > .card-bottom {
+  margin-top: auto;
+}
+.project-card-body > .profile-carousel {
+  margin-bottom: 20px;
+}
+.project-card-body > .tags:nth-last-child(2) {
+  margin-bottom: 24px;
+}
+/* Colectivo y estado en un solo renglón: un nombre largo se corta con "…" (completo en el title). */
+.project-card .card-meta {
+  flex-wrap: nowrap;
+}
+.project-card .card-meta-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-card .card-meta .badge {
+  flex-shrink: 0;
+}
+/* Detalle del aviso de error (lista de campos): blanco sobre el rojo, igual que el título. */
+[data-sonner-toast].app-toast--error [data-description] {
+  color: #ffffff;
+}
+.toast-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.toast-list li + li {
+  margin-top: 2px;
+}
+/* Dos columnas de proyectos por debajo de 640 px dejan tarjetas de ~230 px, donde
+   el carrusel de perfiles no entra: a partir de ahí, una tarjeta por fila. */
+@media (max-width: 640px) {
+  .project-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* En la barra superior los botones no llevan el margen de .actions de los formularios:
+   así "Cerrar sesión" (o Iniciar sesión / Registrarme) queda a la altura del saludo. */
+.topbar .actions {
+  margin-top: 0;
+}

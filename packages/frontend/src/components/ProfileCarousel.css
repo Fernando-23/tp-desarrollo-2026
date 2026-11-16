@@ -1,0 +1,207 @@
+/* Carrusel de perfiles dentro de la tarjeta de proyecto.
+   Contrastes (WCAG): violeta #5639b4 sobre blanco 7,9:1; gris #524e5c sobre blanco 8,1:1. */
+
+/* La caja del perfil tiene alto fijo: el contenido se amolda a la tarjeta, no al revés.
+   Así todas las cajas (y los puntos) quedan a la misma altura entre tarjetas vecinas.
+   El alto cubre el peor caso habitual: nombre en dos líneas y modalidades en dos renglones. */
+.project-card {
+  container: tarjeta / inline-size;
+}
+.profile-carousel {
+  --alto-perfil: 202px;
+  margin-top: 16px;
+  min-width: 0;
+}
+/* En tarjetas anchas las modalidades entran en un renglón: la caja puede ser más baja. */
+@container tarjeta (min-width: 420px) {
+  .profile-carousel {
+    --alto-perfil: 160px;
+  }
+}
+/* Con "Tu compatibilidad" el bloque crece cuando la tarjeta se angosta (los textos bajan
+   de renglón). El alto depende del ancho de la propia tarjeta, en escalones medidos para
+   el peor caso: coincidencia parcial, nombre en dos líneas y dos modalidades. */
+.profile-carousel.is-personalized {
+  --alto-perfil: 272px;
+}
+@container tarjeta (max-width: 419px) {
+  .profile-carousel.is-personalized {
+    --alto-perfil: 306px;
+  }
+}
+@container tarjeta (max-width: 379px) {
+  .profile-carousel.is-personalized {
+    --alto-perfil: 330px;
+  }
+}
+@container tarjeta (max-width: 339px) {
+  .profile-carousel.is-personalized {
+    --alto-perfil: 346px;
+  }
+}
+@container tarjeta (max-width: 299px) {
+  .profile-carousel.is-personalized {
+    --alto-perfil: 364px;
+  }
+}
+@container tarjeta (max-width: 279px) {
+  .profile-carousel.is-personalized {
+    --alto-perfil: 386px;
+  }
+}
+/* "Te falta: …" como máximo en dos renglones, para que entre en la caja. */
+.profile-carousel .profile-summary-missing {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Con un solo perfil no hay puntos, pero se reserva su lugar para no desnivelar. */
+.profile-carousel:not(.has-controls) {
+  padding-bottom: 32px;
+}
+
+.profile-carousel__stage {
+  position: relative;
+}
+
+/* Todos los perfiles en la misma celda: la caja toma la altura del más alto. */
+.profile-carousel__slides {
+  display: grid;
+  height: var(--alto-perfil);
+}
+.profile-carousel__slide {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.profile-carousel__slide.is-active {
+  visibility: visible;
+  opacity: 1;
+}
+.profile-carousel__slide .project-profile-summary {
+  margin-top: 0;
+  height: 100%;
+  overflow: hidden;
+}
+/* Nombre y cupos en una sola fila: el nombre se corta en dos líneas y el badge no baja. */
+.profile-carousel .profile-summary-header {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.profile-carousel .profile-summary-header h3 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.profile-carousel .profile-summary-header .badge {
+  flex-shrink: 0;
+}
+
+/* Flechas: 44x44 de área táctil (AAA 2.5.5), círculo visible de 32 px centrado en el
+   borde de la caja del perfil, así no tapan el texto (la caja tiene 16 px de padding). */
+.profile-carousel__arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translateY(-50%);
+}
+.profile-carousel__arrow.is-prev {
+  left: -22px;
+}
+.profile-carousel__arrow.is-next {
+  right: -22px;
+}
+.profile-carousel__arrow > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #d9d1ec;
+  border-radius: 50%;
+  color: var(--purple);
+  background: #ffffff;
+  box-shadow: 0 4px 12px #3524491f;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.profile-carousel__arrow:hover > span {
+  color: #ffffff;
+  background: var(--purple);
+  border-color: var(--purple);
+}
+.profile-carousel__arrow:focus-visible {
+  outline: none;
+}
+.profile-carousel__arrow:focus-visible > span {
+  outline: 3px solid var(--purple);
+  outline-offset: 2px;
+}
+
+/* Puntos: el activo es una píldora violeta; los demás, aros grises. */
+.profile-carousel__dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 8px;
+}
+.profile-carousel__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+.profile-carousel__dot > span {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--unavailable);
+  border-radius: 999px;
+  transition: width 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.profile-carousel__dot:hover > span {
+  border-color: var(--purple);
+}
+.profile-carousel__dot[aria-current="true"] > span {
+  width: 20px;
+  border-color: var(--purple);
+  background: var(--purple);
+}
+.profile-carousel__dot:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-carousel__slide,
+  .profile-carousel__dot > span {
+    transition: none;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

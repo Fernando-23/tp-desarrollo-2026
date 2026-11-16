@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { Toaster } from "sonner";
 import { useActor } from "../hooks/useActor";
 import {
   proyectosService as proyectosMock,
@@ -81,6 +82,7 @@ function showPage() {
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <Link to="/otra">Otra vista</Link>
+      <Toaster />
       <Routes>
         <Route path="/proyectos/nuevo" element={<ProjectCreatePage />} />
         <Route path="/proyectos/:id" element={<ProjectDetailPage />} />
@@ -88,6 +90,16 @@ function showPage() {
         <Route path="/otra" element={<h1>Otra pantalla</h1>} />
       </Routes>
     </MemoryRouter>,
+  );
+}
+// Los errores del formulario salen en un aviso flotante (Sonner), no en un recuadro fijo.
+async function expectToast(texto) {
+  await waitFor(() =>
+    expect(
+      [...document.querySelectorAll("[data-sonner-toast]")].some((aviso) =>
+        aviso.textContent.includes(texto),
+      ),
+    ).toBe(true),
   );
 }
 async function fillProject() {
@@ -308,9 +320,7 @@ test("no publica un perfil sin habilidades requeridas ni modalidades", async () 
   const group = await addProfile();
   userEvent.click(within(group).getByRole("checkbox", { name: "Voluntaria" }));
   userEvent.click(screen.getByRole("button", { name: /Publicar proyecto/ }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Cada perfil necesita al menos una habilidad requerida y una modalidad.",
-  );
+  await expectToast("Cada perfil necesita al menos una habilidad requerida y una modalidad.");
   expect(posts()).toHaveLength(0);
 });
 
@@ -393,9 +403,7 @@ test("un error de validación conserva el borrador y presenta los errores del pe
   await fillProject();
   await addProfile();
   userEvent.click(screen.getByRole("button", { name: /Publicar proyecto/ }));
-  expect(
-    await screen.findByText(/Perfil 1.*Revisá el nombre del rol/),
-  ).toBeInTheDocument();
+  await expectToast("Perfil 1 · Nombre del rol: Revisá el nombre del rol");
   expect(screen.getByLabelText(/^Título/)).toHaveValue("Proyecto de prueba");
   expect(screen.getByLabelText(/Nombre del rol/)).toHaveValue("Desarrollo 1");
 });
@@ -414,9 +422,7 @@ test("un colectivo inexistente informa el 404 sin cambiar la identidad ni usar e
   showPage();
   await fillProject();
   userEvent.click(screen.getByRole("button", { name: /Publicar proyecto/ }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Colectivo no encontrado",
-  );
+  await expectToast("Colectivo no encontrado");
   expect(posts()[0][0].data.colectivoId).toBe("colectivo-inexistente");
 });
 
@@ -485,9 +491,7 @@ test("una respuesta de creación incompleta no se trata como éxito", async () =
   showPage();
   await fillProject();
   userEvent.click(screen.getByRole("button", { name: /Publicar proyecto/ }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Consultá Mis proyectos antes de volver a publicar",
-  );
+  await expectToast("Consultá Mis proyectos antes de volver a publicar");
   expect(
     screen.getByRole("form", { name: "Crear proyecto" }),
   ).toBeInTheDocument();
@@ -500,9 +504,7 @@ test("una fecha límite pasada se informa sin enviar la solicitud", async () => 
     target: { value: "2020-01-01" },
   });
   userEvent.click(screen.getByRole("button", { name: /Publicar proyecto/ }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "fecha límite válida y futura",
-  );
+  await expectToast("fecha límite válida y futura");
   expect(posts()).toHaveLength(0);
 });
 
@@ -514,9 +516,7 @@ test("un vencimiento de búsqueda pasado se informa sin enviar la solicitud", as
     { target: { value: "2020-01-01T10:00" } },
   );
   userEvent.click(screen.getByRole("button", { name: /Publicar proyecto/ }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "fecha válida y futura para el vencimiento de la búsqueda",
-  );
+  await expectToast("fecha válida y futura para el vencimiento de la búsqueda");
   expect(posts()).toHaveLength(0);
 });
 
@@ -528,9 +528,7 @@ test("un enlace informado debe ser HTTP(S)", async () => {
     "ftp://example.com/codigo",
   );
   userEvent.click(screen.getByRole("button", { name: /Publicar proyecto/ }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "URL HTTP(S) válida",
-  );
+  await expectToast("URL HTTP(S) válida");
   expect(posts()).toHaveLength(0);
 });
 
