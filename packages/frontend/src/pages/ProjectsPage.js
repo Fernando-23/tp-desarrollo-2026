@@ -5,17 +5,7 @@ import { proyectosService } from "../services/proyectos";
 import { colaboradoresService } from "../services/colaboradores";
 import { useResource } from "../hooks/useResource";
 import { useActor } from "../hooks/useActor";
-import {
-  Badge,
-  Check,
-  Empty,
-  Field,
-  Notice,
-  PageHeader,
-  Resource,
-  Skills,
-  isSearchOpen,
-} from "../components/UI";
+import { Badge, Check, Empty, Field, Notice, PageHeader, Resource, Skills, isSearchOpen } from "../components/UI";
 import { useDebouncedValue } from "../hooks/useDebounce";
 import ProjectFilters, { emptyProjectFilters } from "../components/ProjectFilters";
 import ProjectProfileSummary from "../components/ProjectProfileSummary";
@@ -23,10 +13,8 @@ import Pagination from "../components/Pagination";
 
 export const PROYECTOS_POR_PAGINA = 6;
 
-export function ProjectCard({ project, index = 0, returnTo, showProfiles = true, personalized = false, onlyCompatible = false }) {
-  const skills = [
-    ...new Set(project.perfiles.flatMap((p) => p.habilidadesRequeridas)),
-  ];
+export function ProjectCard({ project, index = 0, returnTo, basePath = "/proyectos", showProfiles = true, personalized = false, onlyCompatible = false }) {
+  const skills = [...new Set(project.perfiles.flatMap(p => p.habilidadesRequeridas))];
   return (
     <article className="project-card">
       <div className={`project-art art-${index % 4}`} aria-hidden="true">
@@ -36,32 +24,21 @@ export function ProjectCard({ project, index = 0, returnTo, showProfiles = true,
       <div className="project-card-body">
         <div className="card-meta">
           <span>{project.colectivo}</span>
-          <Badge tone={isSearchOpen(project) ? "green" : ""}>
-            {isSearchOpen(project) ? "Búsqueda abierta" : "Sin búsqueda"}
-          </Badge>
+          <Badge tone={isSearchOpen(project) ? "green" : ""}>{isSearchOpen(project) ? "Búsqueda abierta" : "Sin búsqueda"}</Badge>
         </div>
         <h2>
-          <Link to={`/proyectos/${project.id}`} state={returnTo ? { returnTo } : undefined}>{project.titulo}</Link>
+          <Link to={`${basePath}/${project.id}`} state={returnTo ? { returnTo } : undefined}>
+            {project.titulo}
+          </Link>
         </h2>
         <p className="clamp">{project.descripcion}</p>
         <Skills skills={skills.slice(0, 4)} />
-        {showProfiles && project.perfiles.filter(perfil => (!onlyCompatible || perfil.coincidencia) && (!project.perfilesCoincidentes || project.perfilesCoincidentes.includes(perfil.id))).map(perfil => (
-          <ProjectProfileSummary key={perfil.id} profile={perfil} personalized={personalized} />
-        ))}
+        {showProfiles && project.perfiles.filter(perfil => (!onlyCompatible || perfil.coincidencia) && (!project.perfilesCoincidentes || project.perfilesCoincidentes.includes(perfil.id))).map(perfil => <ProjectProfileSummary key={perfil.id} profile={perfil} personalized={personalized} />)}
         <div className="card-bottom">
           <span>
-            {project.perfiles.length} perfiles ·{" "}
-            {project.perfiles.reduce(
-              (sum, p) => sum + (p.postulacionesAceptadas?.length || 0),
-              0,
-            )}{" "}
-            participaciones
+            {project.perfiles.length} perfiles · {project.perfiles.reduce((sum, p) => sum + (p.postulacionesAceptadas?.length || 0), 0)} participaciones
           </span>
-          <Link
-            to={`/proyectos/${project.id}`}
-            state={returnTo ? { returnTo } : undefined}
-            aria-label={`Ver proyecto ${project.titulo}`}
-          >
+          <Link to={`${basePath}/${project.id}`} state={returnTo ? { returnTo } : undefined} aria-label={`Ver proyecto ${project.titulo}`}>
             ↗
           </Link>
         </div>
@@ -73,6 +50,7 @@ ProjectCard.propTypes = {
   project: PropTypes.object.isRequired,
   index: PropTypes.number,
   returnTo: PropTypes.string,
+  basePath: PropTypes.string,
   showProfiles: PropTypes.bool,
   personalized: PropTypes.bool,
   onlyCompatible: PropTypes.bool,
@@ -93,7 +71,7 @@ export default function ProjectsPage({ ownOnly = false }) {
   const debouncedQuery = ownOnly ? ownQuery : query;
   // Mis proyectos no se pagina: el endpoint del colectivo devuelve todos sus proyectos.
   const pagina = ownOnly ? 1 : Math.max(1, Number.parseInt(params.get("pagina"), 10) || 1);
-  const filtros = useMemo(() => ownOnly ? null : ({ habilidades: applied.habilidades, modalidad: applied.modalidad, orden: applied.orden, abiertos: applied.abiertos, pagina, limite: PROYECTOS_POR_PAGINA }), [ownOnly, applied, pagina]);
+  const filtros = useMemo(() => (ownOnly ? null : { habilidades: applied.habilidades, modalidad: applied.modalidad, orden: applied.orden, abiertos: applied.abiertos, pagina, limite: PROYECTOS_POR_PAGINA }), [ownOnly, applied, pagina]);
   const onlyOpen = params.get("abiertos") === "1";
   const colaboradorId = !ownOnly && actor?.tipo === "colaboradora" ? actor.id : null;
   const compatibleId = colaboradorId && params.get("compatibles") === "1" ? colaboradorId : null;
@@ -124,7 +102,7 @@ export default function ProjectsPage({ ownOnly = false }) {
   const resource = projects.data && projects.data.scope !== scope ? { ...projects, data: null, loading: true } : projects;
   // En el catálogo, apertura y demás filtros ya los aplica el backend: filtrar acá desarmaría las páginas.
   const filtered = (resource.data?.items || []).filter(p => !ownOnly || (canManageProject(p) && (!onlyOpen || isSearchOpen(p))));
-  const total = ownOnly ? filtered.length : resource.data?.total ?? 0;
+  const total = ownOnly ? filtered.length : (resource.data?.total ?? 0);
   const totalPaginas = resource.data?.totalPaginas ?? 0;
   // Una página posterior a la última (por ejemplo, un enlace viejo después de que el catálogo se achicó) lleva a la última.
   const fueraDeRango = !ownOnly && !resource.loading && !resource.error && !!resource.data && !filtered.length && totalPaginas > 0 && pagina > totalPaginas;
@@ -141,14 +119,17 @@ export default function ProjectsPage({ ownOnly = false }) {
     );
   };
 
-  const setPage = useCallback((numero, options) => {
-    setParams(current => {
-      const next = new URLSearchParams(current);
-      if (numero > 1) next.set("pagina", String(numero));
-      else next.delete("pagina");
-      return next;
-    }, options);
-  }, [setParams]);
+  const setPage = useCallback(
+    (numero, options) => {
+      setParams(current => {
+        const next = new URLSearchParams(current);
+        if (numero > 1) next.set("pagina", String(numero));
+        else next.delete("pagina");
+        return next;
+      }, options);
+    },
+    [setParams],
+  );
 
   const goToPage = numero => {
     setPage(numero);
@@ -186,7 +167,7 @@ export default function ProjectsPage({ ownOnly = false }) {
             title="Mis proyectos"
             eyebrow={actor?.nombre}
             action={
-              <Link className="button" to="/proyectos/nuevo">
+              <Link className="button" to="/mis-proyectos/nuevo">
                 + Crear proyecto
               </Link>
             }
@@ -206,7 +187,7 @@ export default function ProjectsPage({ ownOnly = false }) {
                 <br />
                 Construyamos algo mejor, en comunidad.
               </p>
-              <Link className="button lime" to={isOrganization ? "/proyectos/nuevo" : isCollaborator ? "/proyectos" : "/registro"}>
+              <Link className="button lime" to={isOrganization ? "/mis-proyectos/nuevo" : isCollaborator ? "/proyectos" : "/registro"}>
                 {isOrganization ? "Publicar un proyecto" : isCollaborator ? "Explorar proyectos" : "Quiero ser parte"} <span aria-hidden="true">↗</span>
               </Link>
             </div>
@@ -227,16 +208,32 @@ export default function ProjectsPage({ ownOnly = false }) {
             <h2 id="projects-title">{ownOnly ? "Tus proyectos publicados" : "Proyectos que nos mueven"}</h2>
           </div>
         </div>
-        {ownOnly ? <div className="filters">
-          <Field label="Buscar proyectos" placeholder="Nombre, causa o habilidad…" type="search" value={query} onChange={handleField} />
-          <Check label="Con búsqueda abierta" checked={onlyOpen} onChange={e => changeURL("abiertos", e.target.checked ? "1" : "")} />
-          {!ownOnly && actor?.tipo === "colaboradora" && <Check label="Compatibles conmigo" checked={!!compatibleId} onChange={e => changeURL("compatibles", e.target.checked ? "1" : "")} />}
-          {(query || onlyOpen || compatibleId) && <button className="text-button" onClick={() => setParams(current => {
-            const next = new URLSearchParams(current);
-            ["q", "abiertos", "compatibles"].forEach(key => next.delete(key));
-            return next;
-          }, { replace: true })}>Limpiar filtros</button>}
-        </div> : <ProjectFilters key={actor?.id || "publico"} applied={applied} onSearch={searchProjects} isCollaborator={isCollaborator} isOrganization={isOrganization} loading={resource.loading} />}
+        {ownOnly ? (
+          <div className="filters">
+            <Field label="Buscar proyectos" placeholder="Nombre, causa o habilidad…" type="search" value={query} onChange={handleField} />
+            <Check label="Con búsqueda abierta" checked={onlyOpen} onChange={e => changeURL("abiertos", e.target.checked ? "1" : "")} />
+            {!ownOnly && actor?.tipo === "colaboradora" && <Check label="Compatibles conmigo" checked={!!compatibleId} onChange={e => changeURL("compatibles", e.target.checked ? "1" : "")} />}
+            {(query || onlyOpen || compatibleId) && (
+              <button
+                className="text-button"
+                onClick={() =>
+                  setParams(
+                    current => {
+                      const next = new URLSearchParams(current);
+                      ["q", "abiertos", "compatibles"].forEach(key => next.delete(key));
+                      return next;
+                    },
+                    { replace: true },
+                  )
+                }
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        ) : (
+          <ProjectFilters key={actor?.id || "publico"} applied={applied} onSearch={searchProjects} isCollaborator={isCollaborator} isOrganization={isOrganization} loading={resource.loading} />
+        )}
         {compatibleId && <Notice>Estos proyectos tienen al menos un perfil con habilidades requeridas que coinciden con las tuyas. Combiná con “Con búsqueda abierta” para ver los que reciben postulaciones.</Notice>}
         <Resource resource={fueraDeRango ? { ...resource, loading: true } : resource}>
           <p className="result-count" aria-live="polite">
@@ -246,7 +243,7 @@ export default function ProjectsPage({ ownOnly = false }) {
             <>
               <div className="project-grid">
                 {filtered.map((p, index) => (
-                  <ProjectCard project={p} index={index} key={p.id} returnTo={location.pathname + location.search} showProfiles={!ownOnly} personalized={!!colaboradorId} onlyCompatible={!!compatibleId} />
+                  <ProjectCard project={p} index={index} key={p.id} returnTo={location.pathname + location.search} basePath={ownOnly ? "/mis-proyectos" : "/proyectos"} showProfiles={!ownOnly} personalized={!!colaboradorId} onlyCompatible={!!compatibleId} />
                 ))}
               </div>
               {!ownOnly && <Pagination pagina={pagina} totalPaginas={totalPaginas} onChange={goToPage} label="Páginas de proyectos" />}
@@ -255,8 +252,12 @@ export default function ProjectsPage({ ownOnly = false }) {
             <Empty
               title={resource.data?.sinHabilidades ? "Agregá tus habilidades para encontrar proyectos compatibles" : ownOnly ? "Tu próximo proyecto empieza acá" : "Todo gran proyecto empieza con una idea"}
               action={
-                resource.data?.sinHabilidades ? <Link className="button secondary" to="/mi-perfil">Editar mis habilidades</Link> : ownOnly && !query && !onlyOpen ? (
-                  <Link className="button" to="/proyectos/nuevo">
+                resource.data?.sinHabilidades ? (
+                  <Link className="button secondary" to="/mi-perfil">
+                    Editar mis habilidades
+                  </Link>
+                ) : ownOnly && !query && !onlyOpen ? (
+                  <Link className="button" to="/mis-proyectos/nuevo">
                     Crear mi primer proyecto
                   </Link>
                 ) : undefined

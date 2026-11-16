@@ -161,7 +161,7 @@ export default function ApplicationsPage() {
                         {profile?.nombre || `Perfil ${application.perfilId.slice(0, 8)}`}
                       </p>
                       <h2>
-                        <Link to={`/proyectos/${application.proyectoId}`}>{project?.titulo || `Proyecto ${application.proyectoId.slice(0, 8)}`}</Link>
+                        <Link to={`/mis-proyectos/${application.proyectoId}`}>{project?.titulo || `Proyecto ${application.proyectoId.slice(0, 8)}`}</Link>
                       </h2>
                     </div>
                     <Badge tone={application.estado === "ACEPTADA" ? "green" : application.estado === "PENDIENTE" ? "amber" : ""}>{capitalize(humanize(application.estado))}</Badge>
