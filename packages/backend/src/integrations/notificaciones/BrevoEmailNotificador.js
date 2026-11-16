@@ -12,6 +12,10 @@ export class BrevoEmailNotificador {
 
     async enviar({ destino, contenido, contexto }) {
         const { asunto, texto, html } = armarEmailNotificacion(contenido, contexto);
+        return this.enviarEmail({ destino, asunto, texto, html });
+    }
+
+    async enviarEmail({ destino, asunto, texto, html }) {
         const sender = { email: this.remitente.email, ...(this.remitente.nombre && { name: this.remitente.nombre }) };
 
         const respuesta = await this.fetchHttp(URL_BREVO_EMAIL, {

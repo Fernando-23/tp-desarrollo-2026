@@ -14,6 +14,13 @@ export class CredencialesInvalidasError extends DomainError {
     }
 }
 
+// El token del enlace no existe, venció o ya se usó. Mismo mensaje para los tres casos.
+export class EnlaceRecuperacionInvalidoError extends DomainError {
+    constructor() {
+        super("El enlace para restablecer la contraseña venció o ya fue usado. Pedí uno nuevo.", 400);
+    }
+}
+
 // 403: sabemos quién sos, pero no podés hacer esto.
 export class AccesoDenegadoError extends DomainError {
     constructor(message = "No tenés permisos para realizar esta acción.") {

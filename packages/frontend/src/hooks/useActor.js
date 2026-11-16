@@ -89,6 +89,14 @@ export function ActorProvider({ children }) {
     selectActor(cuenta);
     return cuenta;
   };
+  // El enlace del email ya identifica al usuario: al cambiar la contraseña queda adentro.
+  const restablecerContrasena = async (token, password) => {
+    const cuenta = await actorDesde(
+      await authService.restablecerContrasena(token, password),
+    );
+    selectActor(cuenta);
+    return cuenta;
+  };
   // La cookie se borra en el backend; recién ahí se descarta la sesión local.
   // Se sale junto con la navegación para que ninguna ruta privada alcance a
   // redirigir a /espacio en el medio.
@@ -107,6 +115,7 @@ export function ActorProvider({ children }) {
         selectActor,
         ingresar,
         registrar,
+        restablecerContrasena,
         salir,
         isOrganization: actor?.tipo === "colectivo",
         isCollaborator: actor?.tipo === "colaboradora",

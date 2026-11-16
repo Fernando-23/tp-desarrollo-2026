@@ -52,6 +52,9 @@ import { PerfilRepository } from "./repositories/PerfilRepository.js";
 import { PerfilService } from "./services/PerfilService.js";
 import { PostulacionService } from "./services/PostulacionService.js";
 import { AuthService } from "./services/AuthService.js";
+import { RecuperacionContrasenaService } from "./services/RecuperacionContrasenaService.js";
+import { RestablecimientoContrasenaRepository } from "./repositories/RestablecimientoContrasenaRepository.js";
+import { cargarConfiguracionRecuperacion } from "./config/recuperacionContrasena.js";
 import { WebhookService } from "./services/WebhookService.js";
 import { EstadisticasService } from "./services/EstadisticasService.js";
 import { LinkedInService } from "./services/LinkedInService.js";
@@ -128,9 +131,16 @@ proyectoService.webhookService = webhookService;
 const authService = new AuthService(usuarioRepository, colectivoService, colaboradorService, configuracionAuth);
 const autenticar = crearAutenticacion(authService, configuracionAuth.cookie.nombre);
 
+const configuracionRecuperacion = cargarConfiguracionRecuperacion();
+const enviadorEmailRecuperacion = configuracionRecuperacion.email
+    ? new (configuracionRecuperacion.email.proveedor === "brevo" ? BrevoEmailNotificador : GmailEmailNotificador)(configuracionRecuperacion.email)
+    : null;
+const recuperacionService = new RecuperacionContrasenaService(usuarioRepository, new RestablecimientoContrasenaRepository(),
+    authService, enviadorEmailRecuperacion, configuracionRecuperacion);
+
 const services = { proyectoService, colaboradorService, medioDeContactoService, notificacionService, colectivoService, habilidadService, perfilService, postulacionService, webhookService, estadisticasService, linkedInService, hitoService };
 
-app.use("/api/auth", crearAuthRoutes(authService, configuracionAuth, autenticar));
+app.use("/api/auth", crearAuthRoutes(authService, configuracionAuth, autenticar, recuperacionService));
 app.use("/api", crearRoutes(services, autenticar));
 app.use(servirFrontend());
 app.use(errorHandler);

@@ -18,6 +18,7 @@ import CommunityPage from "./pages/CommunityPage";
 import PersonDetailPage from "./pages/PersonDetailPage";
 import ProfilePage, { RegistrationPage } from "./pages/ProfilePage";
 import WorkspacePage from "./pages/WorkspacePage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import ApplicationsPage from "./pages/ApplicationsPage";
 import MessagesPage from "./pages/MessagesPage";
 import StatisticsPage from "./pages/StatisticsPage";
@@ -109,6 +110,10 @@ export default function App() {
               }
             />
             <Route path="espacio" element={<WorkspacePage />} />
+            <Route
+              path="restablecer-contrasena"
+              element={<ResetPasswordPage />}
+            />
             <Route
               path="mi-perfil"
               element={

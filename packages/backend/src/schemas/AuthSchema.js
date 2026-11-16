@@ -16,11 +16,24 @@ export const loginSchema = z.object({
     password: z.string().min(1, "La contraseña es obligatoria").openapi({ example: "una-clave-segura" }),
 }).strict();
 
+// Tope de 72: bcrypt ignora los bytes siguientes.
+const passwordNuevaSchema = z.string().min(8, "La contraseña debe tener al menos 8 caracteres").max(72)
+    .openapi({ example: "una-clave-segura" });
+
 const credencialesRegistro = {
     email: emailSchema,
-    // Tope de 72: bcrypt ignora los bytes siguientes.
-    password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres").max(72).openapi({ example: "una-clave-segura" }),
+    password: passwordNuevaSchema,
 };
+
+export const solicitudRecuperacionSchema = z.object({
+    email: emailSchema,
+}).strict();
+
+export const restablecimientoSchema = z.object({
+    token: z.string().trim().min(1, "Falta el token del enlace").max(200)
+        .openapi({ description: "Token recibido en el enlace del email.", example: "f3Zq...base64url" }),
+    password: passwordNuevaSchema,
+}).strict();
 
 // El registro crea el actor y el usuario juntos: no se recibe un actorId,
 // así nadie puede quedarse con un colectivo o persona que ya existe.

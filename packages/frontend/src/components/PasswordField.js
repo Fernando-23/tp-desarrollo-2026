@@ -22,8 +22,9 @@ const EyeIcon = ({ crossed }) => (
 EyeIcon.propTypes = { crossed: PropTypes.bool };
 
 // Campo de contraseña con botón para mostrarla u ocultarla.
-export default function PasswordField({ label, ...props }) {
-  const id = useId();
+export default function PasswordField({ label, id: idPropio, ...props }) {
+  const idGenerado = useId();
+  const id = idPropio || idGenerado;
   const [visible, setVisible] = useState(false);
   return (
     <div className="field">
@@ -48,6 +49,7 @@ export default function PasswordField({ label, ...props }) {
   );
 }
 PasswordField.propTypes = {
+  id: PropTypes.string,
   label: PropTypes.string.isRequired,
   required: PropTypes.bool,
 };

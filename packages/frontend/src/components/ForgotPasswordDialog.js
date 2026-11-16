@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Field } from "./UI";
+import { Field, Notice } from "./UI";
+import { useAction } from "../hooks/useAction";
 
-// Pide el email para enviar el enlace de recuperación. Todavía no llama al
-// backend: solo avisa con onSent el email informado.
-export function ForgotPasswordDialog({ initialEmail = "", returnFocusTo, onSent, onClose }) {
+// Pide el email para enviar el enlace de recuperación. onSubmit(email) hace el pedido;
+// si falla, el error se muestra acá y el diálogo queda abierto.
+export function ForgotPasswordDialog({ initialEmail = "", returnFocusTo, onSubmit, onClose }) {
   const ref = useRef(null);
   const [email, setEmail] = useState(initialEmail);
+  const action = useAction();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -18,9 +20,13 @@ export function ForgotPasswordDialog({ initialEmail = "", returnFocusTo, onSent,
     };
   }, [returnFocusTo]);
 
+  const close = () => {
+    if (!action.pending) onClose();
+  };
+
   function submit(event) {
     event.preventDefault();
-    onSent(email.trim());
+    action.run(() => onSubmit(email.trim()), "");
   }
 
   return (
@@ -31,14 +37,14 @@ export function ForgotPasswordDialog({ initialEmail = "", returnFocusTo, onSent,
       aria-describedby="forgot-message"
       onCancel={(event) => {
         event.preventDefault(); // Esc
-        onClose();
+        close();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose(); // clic en el fondo
+        if (event.target === event.currentTarget) close(); // clic en el fondo
       }}
     >
       <form onSubmit={submit}>
-        <div className="forgot-dialog__body">
+        <fieldset disabled={action.pending} className="forgot-dialog__body">
           <h2 id="forgot-title">Restablecer contraseña</h2>
           <p id="forgot-message" className="muted">
             Si tu correo tiene una cuenta asociada, te vamos a enviar un enlace
@@ -52,13 +58,19 @@ export function ForgotPasswordDialog({ initialEmail = "", returnFocusTo, onSent,
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
-        </div>
+          {action.error && <Notice kind="error">{action.error}</Notice>}
+        </fieldset>
         <div className="actions">
-          <button type="button" className="button secondary" onClick={onClose}>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={close}
+            disabled={action.pending}
+          >
             Cancelar
           </button>
-          <button type="submit" className="button">
-            Enviar recuperación
+          <button type="submit" className="button" disabled={action.pending}>
+            {action.pending ? "Enviando…" : "Enviar recuperación"}
           </button>
         </div>
       </form>
@@ -69,6 +81,6 @@ export function ForgotPasswordDialog({ initialEmail = "", returnFocusTo, onSent,
 ForgotPasswordDialog.propTypes = {
   initialEmail: PropTypes.string,
   returnFocusTo: PropTypes.object,
-  onSent: PropTypes.func.isRequired,
+  onSubmit: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
 };

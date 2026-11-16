@@ -1,6 +1,6 @@
 import { registry } from "../config/swagger.js";
 import { NOMBRE_COOKIE_AUTH } from "../config/auth.js";
-import { loginSchema, registroSchema, sesionResponseSchema } from "../schemas/AuthSchema.js";
+import { loginSchema, registroSchema, restablecimientoSchema, sesionResponseSchema, solicitudRecuperacionSchema } from "../schemas/AuthSchema.js";
 
 export const cookieAuth = registry.registerComponent("securitySchemes", "cookieAuth", {
     type: "apiKey",
@@ -12,6 +12,8 @@ export const cookieAuth = registry.registerComponent("securitySchemes", "cookieA
 const loginDoc = registry.register("Login", loginSchema);
 const registroDoc = registry.register("Registro", registroSchema);
 const sesionDoc = registry.register("Sesion", sesionResponseSchema);
+const solicitudRecuperacionDoc = registry.register("SolicitudRecuperacion", solicitudRecuperacionSchema);
+const restablecimientoDoc = registry.register("Restablecimiento", restablecimientoSchema);
 const json = schema => ({ "application/json": { schema } });
 const setCookie = { "Set-Cookie": { description: `${NOMBRE_COOKIE_AUTH}=<JWT>; HttpOnly; SameSite=Lax`, schema: { type: "string" } } };
 
@@ -61,5 +63,32 @@ registry.registerPath({
     responses: {
         200: { description: "Sesión vigente", content: json(sesionDoc) },
         401: { description: "Sin sesión, o el token es inválido o expiró" },
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/api/auth/recuperacion",
+    tags: ["Auth"],
+    summary: "Pide un enlace para restablecer la contraseña",
+    description: "Si el email tiene una cuenta, envía por email un enlace de un solo uso que vence a los 10 minutos. "
+        + "Responde siempre 202 con el mismo mensaje, exista o no la cuenta, para no revelar qué emails están registrados. "
+        + "Un pedido nuevo invalida el enlace anterior; entre dos pedidos de la misma cuenta debe pasar al menos un minuto.",
+    request: { body: { content: json(solicitudRecuperacionDoc) } },
+    responses: {
+        202: { description: "Pedido recibido" },
+        400: { description: "Email inválido" },
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/api/auth/restablecer",
+    tags: ["Auth"],
+    summary: "Cambia la contraseña con el token del enlace e inicia sesión",
+    request: { body: { content: json(restablecimientoDoc) } },
+    responses: {
+        200: { description: "Contraseña actualizada; la cookie de sesión queda guardada", headers: setCookie, content: json(sesionDoc) },
+        400: { description: "Datos inválidos, o el enlace venció o ya fue usado" },
     },
 });

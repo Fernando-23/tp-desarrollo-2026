@@ -1541,7 +1541,17 @@ details[open] > summary {
 .forgot-dialog__body {
   display: grid;
   gap: 16px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
   padding: 28px 28px 22px;
+}
+.reset-password-form {
+  max-width: 560px;
+}
+.reset-password-form .muted {
+  color: var(--unavailable);
+  margin: 0;
 }
 .forgot-dialog h2 {
   margin: 0;
@@ -1563,4 +1573,30 @@ details[open] > summary {
   --normal-bg: #166534;
   --normal-border: #166534;
   --normal-text: #ffffff;
+}
+/* Error: blanco sobre #9b1c31 = 8,1:1 (AAA). El botón de acción va en blanco con texto rojo. */
+[data-sonner-toast].app-toast--error {
+  --normal-bg: #9b1c31;
+  --normal-border: #9b1c31;
+  --normal-text: #ffffff;
+}
+[data-sonner-toast].app-toast [data-button] {
+  height: auto;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  color: #9b1c31;
+  background: #ffffff;
+}
+[data-sonner-toast].app-toast [data-button]:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+/* Campo marcado con error: borde rojo además del aviso flotante. */
+.field input[aria-invalid="true"] {
+  border-color: #9b1c31;
+  box-shadow: 0 0 0 1px #9b1c31;
 }

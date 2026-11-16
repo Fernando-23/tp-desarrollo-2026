@@ -16,11 +16,16 @@ export class GmailEmailNotificador {
 
     async enviar({ destino, contenido, contexto }) {
         const { asunto, texto } = armarEmailNotificacion(contenido, contexto);
+        return this.enviarEmail({ destino, asunto, texto });
+    }
+
+    async enviarEmail({ destino, asunto, texto, html }) {
         const resultado = await this.transporte.sendMail({
             from: this.remitente,
             to: destino,
             subject: asunto,
             text: texto,
+            ...(html && { html }),
         });
 
         const aceptado = Array.isArray(resultado?.accepted) && resultado.accepted.some(email =>

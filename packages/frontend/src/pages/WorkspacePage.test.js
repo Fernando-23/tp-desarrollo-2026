@@ -1,6 +1,6 @@
 import React from "react";
 import axios from "axios";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Layout from "../components/Layout";
@@ -131,6 +131,7 @@ describe("acciones del ingreso y recuperación de contraseña", () => {
     });
   });
   afterEach(() => {
+    cleanup(); // desmonta el diálogo antes de restaurar showModal y close
     if (showModalDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "showModal", showModalDescriptor);
     else delete HTMLDialogElement.prototype.showModal;
     if (closeDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "close", closeDescriptor);
@@ -173,7 +174,23 @@ describe("acciones del ingreso y recuperación de contraseña", () => {
       await screen.findByText(/vas a recibir un enlace para restablecer tu contraseña/),
     ).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(axios.request).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "auth/recuperacion", method: "POST", data: { email: "comedor@mail.com" } }),
+    );
     expect(axios.request).not.toHaveBeenCalledWith(expect.objectContaining({ url: "auth/login" }));
+  });
+
+  test("si el pedido falla, el error queda en el diálogo abierto", async () => {
+    axios.request.mockImplementation((config) =>
+      config.url === "auth/recuperacion" ? reject(400, "El email no es válido") : backend(config));
+    showApp("/espacio");
+    userEvent.click(await screen.findByRole("button", { name: "¿Olvidaste tu contraseña?" }));
+    const dialog = screen.getByRole("dialog", { name: "Restablecer contraseña" });
+    userEvent.type(within(dialog).getByLabelText(/Email/), "comedor@mail.com");
+    userEvent.click(within(dialog).getByRole("button", { name: "Enviar recuperación" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("El email no es válido");
+    expect(screen.getByRole("dialog", { name: "Restablecer contraseña" })).toBeInTheDocument();
   });
 
   test("Cancelar cierra el diálogo sin enviar nada", async () => {
@@ -185,6 +202,7 @@ describe("acciones del ingreso y recuperación de contraseña", () => {
     userEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryAllByText(/vas a recibir un enlace/)).toHaveLength(avisosPrevios);
+    expect(axios.request).not.toHaveBeenCalledWith(expect.objectContaining({ url: "auth/recuperacion" }));
     expect(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" })).toHaveFocus();
   });
 });

@@ -20,4 +20,13 @@ export const authService = {
   registrar: (datos) =>
     request("/auth/registro", { method: "POST", body: datos }),
   salir: () => request("/auth/logout", { method: "POST" }),
+  // Responde igual exista o no la cuenta: no revela qué emails están registrados.
+  solicitarRecuperacion: (email) =>
+    request("/auth/recuperacion", { method: "POST", body: { email } }),
+  // Cambia la contraseña con el token del enlace y deja la sesión iniciada.
+  restablecerContrasena: (token, password) =>
+    request("/auth/restablecer", {
+      method: "POST",
+      body: { token, password },
+    }),
 };

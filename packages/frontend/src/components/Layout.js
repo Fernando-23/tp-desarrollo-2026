@@ -210,7 +210,11 @@ export default function Layout() {
         duration={5000}
         containerAriaLabel="Notificaciones"
         toastOptions={{
-          classNames: { toast: "app-toast", success: "app-toast--success" },
+          classNames: {
+            toast: "app-toast",
+            success: "app-toast--success",
+            error: "app-toast--error",
+          },
         }}
       />
     </div>

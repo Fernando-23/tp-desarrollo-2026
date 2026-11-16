@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { useActor } from "../hooks/useActor";
+import { authService } from "../services/auth";
 import { useAction } from "../hooks/useAction";
 import { Feedback, Field, Loading, PageHeader } from "../components/UI";
 import PasswordField from "../components/PasswordField";
@@ -36,7 +37,8 @@ export default function WorkspacePage() {
     action.run(() => ingresar(form.email.trim(), form.password), "");
   }
 
-  function recoverySent() {
+  async function sendRecovery(email) {
+    await authService.solicitarRecuperacion(email);
     setRecovering(false);
     toast.success(
       "Listo. Si el correo tiene una cuenta asociada, vas a recibir un enlace para restablecer tu contraseña.",
@@ -94,7 +96,7 @@ export default function WorkspacePage() {
         <ForgotPasswordDialog
           initialEmail={form.email.trim()}
           returnFocusTo={forgotButton.current}
-          onSent={recoverySent}
+          onSubmit={sendRecovery}
           onClose={() => setRecovering(false)}
         />
       )}

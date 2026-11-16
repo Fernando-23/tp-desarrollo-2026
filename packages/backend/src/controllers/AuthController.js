@@ -1,12 +1,37 @@
-import { loginSchema, registroSchema } from "../schemas/AuthSchema.js";
+import { loginSchema, registroSchema, restablecimientoSchema, solicitudRecuperacionSchema } from "../schemas/AuthSchema.js";
 import { SesionDTO } from "../dto/SesionDTO.js";
 import { ValidationError } from "../domain/errors/ValidationError.js";
 
+export const MENSAJE_RECUPERACION = "Si el email tiene una cuenta asociada, vas a recibir un enlace para restablecer tu contraseña.";
+
 export class AuthController {
-    constructor(authService, configuracion) {
+    constructor(authService, configuracion, recuperacionService = null) {
         this.authService = authService;
         this.configuracion = configuracion;
+        this.recuperacionService = recuperacionService;
     }
+
+    // Responde enseguida y siempre igual: ni el contenido ni la demora revelan si la cuenta existe.
+    // El envío sigue en segundo plano; si falla queda en el log.
+    solicitarRecuperacion = (req, res) => {
+        const validacion = solicitudRecuperacionSchema.safeParse(req.body);
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
+
+        this.recuperacionService.solicitar(validacion.data.email).catch(error => {
+            console.error("No se pudo enviar el email de recuperación de contraseña:", error);
+        });
+        res.status(202).json({ message: MENSAJE_RECUPERACION });
+    };
+
+    // Guarda la contraseña nueva y deja la sesión iniciada.
+    restablecerContrasena = async (req, res) => {
+        const validacion = restablecimientoSchema.safeParse(req.body);
+        if (!validacion.success) throw new ValidationError(validacion.error.issues);
+
+        const { usuario, token } = await this.recuperacionService.restablecer(validacion.data);
+        this._guardarCookie(res, token);
+        res.status(200).json(new SesionDTO(usuario));
+    };
 
     registrar = async (req, res) => {
         const validacion = registroSchema.safeParse(req.body);

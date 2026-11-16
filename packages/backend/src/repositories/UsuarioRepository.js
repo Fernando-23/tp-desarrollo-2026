@@ -28,6 +28,10 @@ export class UsuarioRepository {
         return doc ? this._aDominio(doc) : null;
     }
 
+    async actualizarPasswordHash(id, passwordHash) {
+        await this.model.updateOne({ _id: id }, { $set: { passwordHash } });
+    }
+
     _aDocumento(usuario) {
         return {
             _id: usuario.id,

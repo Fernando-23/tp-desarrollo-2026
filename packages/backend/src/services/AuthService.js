@@ -82,6 +82,11 @@ export class AuthService {
         return usuario;
     }
 
+    // Inicia sesión sin pedir la contraseña: lo usa el restablecimiento, que ya validó el enlace.
+    emitirSesion(usuario) {
+        return { usuario, token: this._firmar(usuario) };
+    }
+
     _firmar(usuario) {
         // Solo identificadores en el payload: el JWT se puede leer, nunca poner datos sensibles.
         return jwt.sign(

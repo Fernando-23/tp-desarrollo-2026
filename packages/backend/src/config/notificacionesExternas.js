@@ -53,7 +53,7 @@ const PROVEEDORES_EMAIL = ["gmail", "brevo"];
 const AVISO_EMAIL = "Configuración EMAIL incompleta o inválida. Canal EMAIL deshabilitado; el envío interno continúa disponible.";
 const esTimeoutValido = valor => Number.isInteger(valor) && valor > 0 && valor <= 2_147_483_647;
 
-function cargarEmail(entorno) {
+export function cargarEmail(entorno = process.env) {
     const proveedor = entorno.EMAIL_PROVEEDOR?.trim().toLowerCase() || "brevo";
     if (!PROVEEDORES_EMAIL.includes(proveedor)) {
         console.warn(`EMAIL_PROVEEDOR debe ser ${PROVEEDORES_EMAIL.join(" o ")}. Canal EMAIL deshabilitado; el envío interno continúa disponible.`);
