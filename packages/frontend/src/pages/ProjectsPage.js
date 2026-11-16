@@ -14,46 +14,6 @@ import Pagination from "../components/Pagination";
 
 export const PROYECTOS_POR_PAGINA = 6;
 
-// Valores que el catálogo acepta en la URL; coinciden con los del backend.
-const valoresValidos = {
-  modalidad: ["GRATUITA", "CON_INCENTIVO_ECONOMICO", "CON_POSIBILIDAD_CONTRATACION"],
-  orden: ["recientes", "antiguos"],
-  abiertos: ["0", "1"],
-  compatibles: ["0", "1"],
-};
-const nombresFiltros = {
-  habilidades: "Habilidades",
-  modalidad: "Modalidad",
-  orden: "Ordenar por",
-  pagina: "Página",
-  abiertos: "Con búsqueda abierta",
-  compatibles: "Compatibles conmigo",
-};
-const esValorValido = (clave, valor) =>
-  clave === "pagina" ? /^[1-9]\d*$/.test(valor) : valoresValidos[clave].includes(valor);
-
-// Quita de la URL los filtros con valores que el backend rechazaría (por ejemplo, alguien
-// la editó a mano). Así la página muestra resultados en lugar de un error sin salida.
-// Solo toca lo inválido: si todo está bien, devuelve la misma cadena.
-export function limpiarFiltrosURL(search) {
-  const params = new URLSearchParams(search);
-  const descartados = [];
-  for (const clave of ["modalidad", "orden", "pagina", "abiertos", "compatibles"]) {
-    const valores = params.getAll(clave);
-    if (!valores.length || (valores.length === 1 && esValorValido(clave, valores[0]))) continue;
-    params.delete(clave);
-    descartados.push(nombresFiltros[clave]);
-  }
-  // Las habilidades desconocidas no rompen la consulta (solo no coinciden), pero una vacía sí.
-  const habilidades = params.getAll("habilidades");
-  const conCodigo = habilidades.filter(codigo => codigo.trim());
-  if (conCodigo.length !== habilidades.length) {
-    params.delete("habilidades");
-    conCodigo.forEach(codigo => params.append("habilidades", codigo));
-    descartados.push(nombresFiltros.habilidades);
-  }
-  return { search: descartados.length ? params.toString() : search, descartados };
-}
 
 // Valores que el catálogo acepta en la URL; coinciden con los del backend.
 const valoresValidos = {
