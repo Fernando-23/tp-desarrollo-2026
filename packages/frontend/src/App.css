@@ -1661,3 +1661,10 @@ details[open] > summary {
 .toast-list li + li {
   margin-top: 2px;
 }
+/* Dos columnas de proyectos por debajo de 640 px dejan tarjetas de ~230 px, donde
+   el carrusel de perfiles no entra: a partir de ahí, una tarjeta por fila. */
+@media (max-width: 640px) {
+  .project-grid {
+    grid-template-columns: 1fr;
+  }
+}

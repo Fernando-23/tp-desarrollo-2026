@@ -42,7 +42,7 @@ export default function ProfileCarousel({ profiles, projectTitle, personalized =
 
   return (
     <section
-      className={`profile-carousel${varios ? " has-controls" : ""}`}
+      className={`profile-carousel${varios ? " has-controls" : ""}${personalized ? " is-personalized" : ""}`}
       aria-roledescription={varios ? "carrusel" : undefined}
       aria-label={`Perfiles de ${projectTitle}`}
       onKeyDown={(event) => {
