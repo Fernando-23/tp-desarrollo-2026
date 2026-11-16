@@ -18,7 +18,7 @@ import {
 } from "../components/UI";
 import { useDebouncedValue } from "../hooks/useDebounce";
 import ProjectFilters, { emptyProjectFilters } from "../components/ProjectFilters";
-import ProjectProfileSummary from "../components/ProjectProfileSummary";
+import ProfileCarousel from "../components/ProfileCarousel";
 import Pagination from "../components/Pagination";
 
 export const PROYECTOS_POR_PAGINA = 6;
@@ -35,19 +35,23 @@ export function ProjectCard({ project, index = 0, returnTo, showProfiles = true,
       </div>
       <div className="project-card-body">
         <div className="card-meta">
-          <span>{project.colectivo}</span>
+          <span className="card-meta-name" title={project.colectivo}>{project.colectivo}</span>
           <Badge tone={isSearchOpen(project) ? "green" : ""}>
             {isSearchOpen(project) ? "Búsqueda abierta" : "Sin búsqueda"}
           </Badge>
         </div>
-        <h2>
+        <h2 className="clamp-title" title={project.titulo}>
           <Link to={`/proyectos/${project.id}`} state={returnTo ? { returnTo } : undefined}>{project.titulo}</Link>
         </h2>
         <p className="clamp">{project.descripcion}</p>
         <Skills skills={skills.slice(0, 4)} />
-        {showProfiles && project.perfiles.filter(perfil => (!onlyCompatible || perfil.coincidencia) && (!project.perfilesCoincidentes || project.perfilesCoincidentes.includes(perfil.id))).map(perfil => (
-          <ProjectProfileSummary key={perfil.id} profile={perfil} personalized={personalized} />
-        ))}
+        {showProfiles && (
+          <ProfileCarousel
+            projectTitle={project.titulo}
+            personalized={personalized}
+            profiles={project.perfiles.filter(perfil => (!onlyCompatible || perfil.coincidencia) && (!project.perfilesCoincidentes || project.perfilesCoincidentes.includes(perfil.id)))}
+          />
+        )}
         <div className="card-bottom">
           <span>
             {project.perfiles.length} perfiles ·{" "}

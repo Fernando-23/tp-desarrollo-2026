@@ -1,0 +1,136 @@
+/* Carrusel de perfiles dentro de la tarjeta de proyecto.
+   Contrastes (WCAG): violeta #5639b4 sobre blanco 7,9:1; gris #524e5c sobre blanco 8,1:1. */
+
+.profile-carousel {
+  margin-top: 16px;
+  min-width: 0;
+}
+
+.profile-carousel__stage {
+  position: relative;
+}
+
+/* Todos los perfiles en la misma celda: la caja toma la altura del más alto. */
+.profile-carousel__slides {
+  display: grid;
+}
+.profile-carousel__slide {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: grid;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.profile-carousel__slide.is-active {
+  visibility: visible;
+  opacity: 1;
+}
+.profile-carousel__slide .project-profile-summary {
+  margin-top: 0;
+}
+
+/* Flechas: 44x44 de área táctil (AAA 2.5.5), círculo visible de 32 px centrado en el
+   borde de la caja del perfil, así no tapan el texto (la caja tiene 16 px de padding). */
+.profile-carousel__arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translateY(-50%);
+}
+.profile-carousel__arrow.is-prev {
+  left: -22px;
+}
+.profile-carousel__arrow.is-next {
+  right: -22px;
+}
+.profile-carousel__arrow > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #d9d1ec;
+  border-radius: 50%;
+  color: var(--purple);
+  background: #ffffff;
+  box-shadow: 0 4px 12px #3524491f;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.profile-carousel__arrow:hover > span {
+  color: #ffffff;
+  background: var(--purple);
+  border-color: var(--purple);
+}
+.profile-carousel__arrow:focus-visible {
+  outline: none;
+}
+.profile-carousel__arrow:focus-visible > span {
+  outline: 3px solid var(--purple);
+  outline-offset: 2px;
+}
+
+/* Puntos: el activo es una píldora violeta; los demás, aros grises. */
+.profile-carousel__dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 8px;
+}
+.profile-carousel__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+.profile-carousel__dot > span {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--unavailable);
+  border-radius: 999px;
+  transition: width 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.profile-carousel__dot:hover > span {
+  border-color: var(--purple);
+}
+.profile-carousel__dot[aria-current="true"] > span {
+  width: 20px;
+  border-color: var(--purple);
+  background: var(--purple);
+}
+.profile-carousel__dot:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-carousel__slide,
+  .profile-carousel__dot > span {
+    transition: none;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
