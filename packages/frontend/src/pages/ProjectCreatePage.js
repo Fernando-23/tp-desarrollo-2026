@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { proyectosService } from "../services/proyectos";
 import { habilidadesService } from "../services/habilidades";
 import { useActor } from "../hooks/useActor";
 import { useResource } from "../hooks/useResource";
-import { useAction } from "../hooks/useAction"
+import { useAction } from "../hooks/useAction";
+import { mensajeError } from "../services/api";
 import {
   ActorRequired,
   Check,
-  Feedback,
   Field,
-  Notice,
   PageHeader,
   Resource,
 } from "../components/UI";
@@ -36,6 +36,35 @@ const fieldLabels = {
   habilidadesRequeridas: "Habilidades requeridas",
   habilidadesOpcionales: "Habilidades opcionales",
 };
+
+// Errores por campo que devuelve el backend, con nombres legibles ("Perfil 2 · Cupo").
+function describirErrores(errores) {
+  if (!errores?.length) return undefined;
+  return (
+    <ul className="toast-list">
+      {errores.map((error, index) => {
+        const perfil = /^perfiles\.(\d+)\.(.+)$/.exec(error.campo || "");
+        const campo = perfil
+          ? `Perfil ${Number(perfil[1]) + 1} · ${fieldLabels[perfil[2]] || perfil[2]}`
+          : fieldLabels[error.campo] || error.campo || "Proyecto";
+        return (
+          <li key={index}>
+            {campo}: {error.mensaje}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// Un solo aviso a la vez: el id fijo hace que un error nuevo reemplace al anterior
+// en lugar de apilarse, y el formulario no se mueve.
+const avisarError = (mensaje, errores) =>
+  toast.error(mensaje, {
+    id: "crear-proyecto-error",
+    description: describirErrores(errores),
+    duration: errores?.length ? 10000 : 6000,
+  });
 
 export default function ProjectCreatePage() {
   const { actor } = useActor();
@@ -66,16 +95,12 @@ export default function ProjectCreatePage() {
     busquedaAbiertaHasta: "",
   });
   const [profiles, setProfiles] = useState([]);
-  const [validation, setValidation] = useState("");
-  const [fieldErrors, setFieldErrors] = useState([]);
   if (actor?.tipo !== "colectivo") return <ActorRequired tipo="colectivo" />;
   const update = (key) => (e) => setForm({ ...form, [key]: e.target.value });
   async function submit(e) {
     e.preventDefault();
-    setValidation("");
-    setFieldErrors([]);
     if (profiles.length && (skills.loading || skills.error)) {
-      setValidation(
+      avisarError(
         "Esperá a que se carguen las habilidades o reintentá su consulta antes de publicar los perfiles.",
       );
       return;
@@ -86,11 +111,12 @@ export default function ProjectCreatePage() {
           !p.habilidadesRequeridas.length || !p.modalidadesColaboracion.length,
       )
     ) {
-      setValidation(
+      avisarError(
         "Cada perfil necesita al menos una habilidad requerida y una modalidad.",
       );
       return;
     }
+    let fallo = null;
     const result = await action.run(async () => {
       try {
         const fechaLimite = new Date(`${form.fechaLimite}T23:59:59`);
@@ -142,10 +168,14 @@ export default function ProjectCreatePage() {
         };
         return await proyectosService.crear(body);
       } catch (error) {
-        if (active.current) setFieldErrors(error.errores || []);
+        fallo = error;
         throw error;
       }
     });
+    if (!result?.ok && fallo && active.current) {
+      avisarError(mensajeError(fallo), fallo.errores);
+      return;
+    }
     if (result?.ok && active.current)
       navigate(`/proyectos/${encodeURIComponent(result.data.id)}`, {
         state: { created: true },
@@ -290,27 +320,6 @@ export default function ProjectCreatePage() {
               </button>
             </div>
           </section>
-          {validation && <Notice kind="error">{validation}</Notice>}
-          <Feedback action={action} />
-          {fieldErrors.length > 0 && (
-            <Notice kind="error">
-              <ul>
-                {fieldErrors.map((error, index) => {
-                  const perfil = /^perfiles\.(\d+)\.(.+)$/.exec(
-                    error.campo || "",
-                  );
-                  const campo = perfil
-                    ? `Perfil ${Number(perfil[1]) + 1} · ${fieldLabels[perfil[2]] || perfil[2]}`
-                    : fieldLabels[error.campo] || error.campo || "Proyecto";
-                  return (
-                    <li key={index}>
-                      {campo}: {error.mensaje}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Notice>
-          )}
           <div className="actions">
             <button className="button" disabled={action.pending}>
               {action.pending ? "Publicando…" : "Publicar proyecto"} ↗

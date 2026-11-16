@@ -1650,3 +1650,14 @@ details[open] > summary {
 .project-card .card-meta .badge {
   flex-shrink: 0;
 }
+/* Detalle del aviso de error (lista de campos): blanco sobre el rojo, igual que el título. */
+[data-sonner-toast].app-toast--error [data-description] {
+  color: #ffffff;
+}
+.toast-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.toast-list li + li {
+  margin-top: 2px;
+}
