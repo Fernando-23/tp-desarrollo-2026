@@ -89,7 +89,7 @@ test("lista mensajes HTTP del colectivo y conserva búsqueda local y actualizaci
   expect(screen.getAllByRole("heading", { name: "Proyecto real" })).toHaveLength(2);
   expect(screen.getAllByRole("link", { name: "Ver proyecto ↗" })).toHaveLength(2);
   screen.getAllByRole("link", { name: "Ver proyecto ↗" }).forEach(link => {
-    expect(link).toHaveAttribute("href", "/proyectos/proyecto-real");
+    expect(link).toHaveAttribute("href", "/mis-proyectos/proyecto-real");
   });
   expect(screen.getAllByRole("article")[0]).toHaveTextContent(
     "Colaboración con React",
@@ -180,9 +180,7 @@ test("fallos de nombres no impiden ver el mensaje y actualizar permite recuperar
     screen.getAllByRole("heading", { name: "Proyecto proyecto" }),
   ).toHaveLength(2);
   expect(screen.getAllByRole("link", { name: "Ver proyecto ↗" })).toHaveLength(2);
-  expect(screen.getAllByRole("link", { name: "Ver proyecto ↗" })[0]).toHaveAttribute(
-    "href", "/proyectos/proyecto-real",
-  );
+  expect(screen.getAllByRole("link", { name: "Ver proyecto ↗" })[0]).toHaveAttribute("href", "/mis-proyectos/proyecto-real");
   axios.request.mockImplementation(defaultRequest);
   userEvent.click(screen.getByRole("button", { name: "Actualizar bandeja" }));
   expect(await screen.findByText(/Para Ana/)).toBeInTheDocument();

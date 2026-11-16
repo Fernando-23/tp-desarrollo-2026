@@ -87,15 +87,14 @@ const project = (changes = {}) => ({
 const response = (data) => ({ status: 200, data });
 const showPage = (entry = "/proyectos/proyecto-real") =>
   render(
-    <MemoryRouter
-      initialEntries={[entry]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={[entry]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
         <Route path="/proyectos" element={<ProjectsPage />} />
         <Route path="/mis-proyectos" element={<ProjectsPage ownOnly />} />
         <Route path="/proyectos/:id" element={<ProjectDetailPage />} />
         <Route path="/proyectos/:id/avance" element={<ProjectDetailPage />} />
+        <Route path="/mis-proyectos/:id" element={<ProjectDetailPage />} />
+        <Route path="/mis-proyectos/:id/avance" element={<ProjectDetailPage />} />
         <Route path="/postulaciones" element={<ApplicationsPage />} />
         <Route path="/comunidad" element={<CommunityPage />} />
         <Route path="/comunidad/:id" element={<PersonDetailPage />} />
