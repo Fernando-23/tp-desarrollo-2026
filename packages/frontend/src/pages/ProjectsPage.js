@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo } from "react";
 import PropTypes from "prop-types";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { proyectosService } from "../services/proyectos";
 import { colaboradoresService } from "../services/colaboradores";
 import { useResource } from "../hooks/useResource";
@@ -22,6 +23,47 @@ import ProfileCarousel from "../components/ProfileCarousel";
 import Pagination from "../components/Pagination";
 
 export const PROYECTOS_POR_PAGINA = 6;
+
+// Valores que el catálogo acepta en la URL; coinciden con los del backend.
+const valoresValidos = {
+  modalidad: ["GRATUITA", "CON_INCENTIVO_ECONOMICO", "CON_POSIBILIDAD_CONTRATACION"],
+  orden: ["recientes", "antiguos"],
+  abiertos: ["0", "1"],
+  compatibles: ["0", "1"],
+};
+const nombresFiltros = {
+  habilidades: "Habilidades",
+  modalidad: "Modalidad",
+  orden: "Ordenar por",
+  pagina: "Página",
+  abiertos: "Con búsqueda abierta",
+  compatibles: "Compatibles conmigo",
+};
+const esValorValido = (clave, valor) =>
+  clave === "pagina" ? /^[1-9]\d*$/.test(valor) : valoresValidos[clave].includes(valor);
+
+// Quita de la URL los filtros con valores que el backend rechazaría (por ejemplo, alguien
+// la editó a mano). Así la página muestra resultados en lugar de un error sin salida.
+// Solo toca lo inválido: si todo está bien, devuelve la misma cadena.
+export function limpiarFiltrosURL(search) {
+  const params = new URLSearchParams(search);
+  const descartados = [];
+  for (const clave of ["modalidad", "orden", "pagina", "abiertos", "compatibles"]) {
+    const valores = params.getAll(clave);
+    if (!valores.length || (valores.length === 1 && esValorValido(clave, valores[0]))) continue;
+    params.delete(clave);
+    descartados.push(nombresFiltros[clave]);
+  }
+  // Las habilidades desconocidas no rompen la consulta (solo no coinciden), pero una vacía sí.
+  const habilidades = params.getAll("habilidades");
+  const conCodigo = habilidades.filter(codigo => codigo.trim());
+  if (conCodigo.length !== habilidades.length) {
+    params.delete("habilidades");
+    conCodigo.forEach(codigo => params.append("habilidades", codigo));
+    descartados.push(nombresFiltros.habilidades);
+  }
+  return { search: descartados.length ? params.toString() : search, descartados };
+}
 
 export function ProjectCard({ project, index = 0, returnTo, showProfiles = true, personalized = false, onlyCompatible = false }) {
   const skills = [
@@ -85,11 +127,24 @@ ProjectCard.propTypes = {
 export default function ProjectsPage({ ownOnly = false }) {
   const { actor, isOrganization, isCollaborator, canManageProject } = useActor();
   const colectivoId = ownOnly && actor?.tipo === "colectivo" ? actor.id : null;
-  const [params, setParams] = useSearchParams();
+  const [urlParams, setParams] = useSearchParams();
   const location = useLocation();
+  const crudo = urlParams.toString();
+  // La pantalla trabaja siempre con los filtros ya limpios, así nunca consulta con valores inválidos.
+  const limpieza = useMemo(() => (ownOnly ? { search: crudo, descartados: [] } : limpiarFiltrosURL(crudo)), [ownOnly, crudo]);
+  const search = limpieza.search;
+  const params = useMemo(() => new URLSearchParams(search), [search]);
+  // replace: la URL inválida no queda en el historial, así "atrás" no vuelve a ella.
+  useEffect(() => {
+    if (search === crudo) return;
+    setParams(new URLSearchParams(search), { replace: true });
+    toast("Ignoramos filtros que no son válidos.", {
+      id: "filtros-invalidos",
+      description: `Revisá: ${limpieza.descartados.join(", ")}.`,
+    });
+  }, [search, crudo, limpieza, setParams]);
   const query = params.get("q") || "";
   const ownQuery = useDebouncedValue(ownOnly ? query : "", 400);
-  const search = params.toString();
   const applied = useMemo(() => {
     const current = new URLSearchParams(search);
     return { ...emptyProjectFilters, q: current.get("q") || "", habilidades: [...new Set(current.getAll("habilidades"))].sort(), modalidad: current.get("modalidad") || "", orden: current.get("orden") || "recientes", abiertos: current.get("abiertos") === "1", compatibles: !!isCollaborator && current.get("compatibles") === "1" };
